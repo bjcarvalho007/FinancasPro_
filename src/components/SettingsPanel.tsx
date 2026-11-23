@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Transaction } from '../types';
 import { auth, db } from '../firebase';
-import { adjustDueToMonthKey } from '../App';
+import { adjustDueToMonthKey } from '../utils/dateUtils';
 import { useLanguage, LANGUAGES } from '../utils/i18n';
 import { sendPasswordResetEmail, deleteUser } from 'firebase/auth';
 import { collection, query, where, getDocs, setDoc, doc } from 'firebase/firestore';

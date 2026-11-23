@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
+import { formatDisplayDueDate, adjustDueToMonthKey } from './utils/dateUtils';
 import {
   onAuthStateChanged,
   signOut,
@@ -126,54 +127,7 @@ function urlBase64ToUint8Array(base64String: string) {
   return outputArray;
 }
 
-// Local storage user cache helpers for instant UI loading
-export const formatDisplayDueDate = (dueStr?: string): string => {
-  if (!dueStr) return 'Sem data';
-  const clean = dueStr.trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    const [year, month, day] = clean.split('-');
-    return `${day}/${month}/${year}`;
-  }
-  if (clean.toLowerCase().startsWith('dia')) return clean;
-  if (/^\d{1,2}$/.test(clean)) return `Dia ${clean}`;
-  return clean;
-};
-
-/**
- * Converte o vencimento de uma conta para o mês específico que está sendo visualizado/calculado.
- * Mantém o mesmo DIA (ex: dia 10) e atualiza o ANO e MÊS para o targetMonthKey (ex: '2026-11' -> '2026-11-10').
- * Se o mês tiver menos dias (ex: dia 31 em fevereiro ou mês de 30 dias), ajusta com segurança para o último dia do mês.
- */
-export const adjustDueToMonthKey = (originalDue: string | undefined, targetMonthKey: string): string => {
-  if (!originalDue) return '';
-  const clean = originalDue.trim();
-  if (!targetMonthKey || !/^\d{4}-\d{2}$/.test(targetMonthKey.trim())) {
-    return clean;
-  }
-
-  const [tYear, tMonth] = targetMonthKey.trim().split('-').map(Number);
-  const maxDays = new Date(tYear, tMonth, 0).getDate();
-
-  let targetDay = 1;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
-    const parts = clean.split('-');
-    const day = parseInt(parts[2], 10);
-    if (!isNaN(day) && day >= 1) {
-      targetDay = day;
-    }
-  } else {
-    const dayMatch = clean.match(/\d+/);
-    if (dayMatch) {
-      const parsed = parseInt(dayMatch[0], 10);
-      if (!isNaN(parsed) && parsed >= 1) {
-        targetDay = parsed;
-      }
-    }
-  }
-
-  const safeDay = Math.min(Math.max(1, targetDay), maxDays);
-  return `${targetMonthKey.trim()}-${String(safeDay).padStart(2, '0')}`;
-};
+export { formatDisplayDueDate, adjustDueToMonthKey };
 
 const saveLocalUserCache = (uid: string, key: string, data: any) => {
   try {
@@ -210,6 +164,9 @@ function MainApp() {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isFirebaseOffline, setIsFirebaseOffline] = useState<boolean>(false);
   const [minSplashLoading, setMinSplashLoading] = useState<boolean>(true);
+  const pushSyncInFlightRef = useRef<boolean>(false);
+  const lastPushSubscribeAtRef = useRef<number>(0);
+  const lastSyncedBillsSignatureRef = useRef<string>('');
   
   // Instant local user data hydration from cache upon authentication
   useEffect(() => {
@@ -359,7 +316,7 @@ function MainApp() {
         setToastType('success');
         setShowToast(true);
         if (user) {
-          const sub = await silentAutoSubscribe(user, transactions);
+          const sub = await silentAutoSubscribe(user, transactions, true);
           if (sub) {
             setToastMessage('✅ Dispositivo registrado com sucesso! Você receberá alertas mesmo com o app fechado.');
           } else {
@@ -395,7 +352,7 @@ function MainApp() {
       setShowToast(true);
 
       // Re-register push subscription and sync bills first
-      const sub = await silentAutoSubscribe(user, transactions);
+      const sub = await silentAutoSubscribe(user, transactions, true);
 
       const res = await fetch('/api/push/trigger-now', {
         method: 'POST',
@@ -440,7 +397,7 @@ function MainApp() {
     if (!user) return;
     try {
       setIsTestingPush(true);
-      const sub = await silentAutoSubscribe(user, transactions);
+      const sub = await silentAutoSubscribe(user, transactions, true);
 
       const res = await fetch('/api/push/test-background', {
         method: 'POST',
@@ -491,11 +448,9 @@ function MainApp() {
       setTimeout(() => setShowToast(false), 4000);
     }
   };
-  const [prevMonthKey, setPrevMonthKey] = useState(currentMonthKey);
-  if (currentMonthKey !== prevMonthKey) {
-    setPrevMonthKey(currentMonthKey);
+  useEffect(() => {
     setDismissedAlerts({});
-  }
+  }, [currentMonthKey]);
 
   // Frequency and Silence Handlers for Expiring Bills Modal Pop-up
   const handleSnoozeAlerts = (days: number) => {
@@ -768,7 +723,24 @@ function MainApp() {
     testConnection();
   }, []);
 
-  const silentAutoSubscribe = async (currentUser: User, currentBills?: any[]) => {
+  const syncBillsToPushServer = (uid: string, billsPayload: any[]) => {
+    if (!uid || !billsPayload || billsPayload.length === 0) return;
+    const signature = `${uid}:${billsPayload.map(b => `${b.id}|${b.due}|${b.amount}|${b.paid_amount}|${b.isOverdue ? 1 : 0}`).join(';')}`;
+    if (lastSyncedBillsSignatureRef.current === signature) {
+      return;
+    }
+    lastSyncedBillsSignatureRef.current = signature;
+    fetch('/api/push/sync-bills', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: uid,
+        bills: billsPayload
+      })
+    }).catch(() => {});
+  };
+
+  const silentAutoSubscribe = async (currentUser: User, currentBills?: any[], force: boolean = false) => {
     if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
       console.warn('[PUSH] Notificações ou PushManager não suportados no ambiente.');
       return null;
@@ -777,7 +749,11 @@ function MainApp() {
       console.log('[PUSH] Permissão de notificações ainda não concedida:', Notification.permission);
       return null;
     }
+    if (!force && (pushSyncInFlightRef.current || (Date.now() - lastPushSubscribeAtRef.current < 4000))) {
+      return null;
+    }
 
+    pushSyncInFlightRef.current = true;
     try {
       let reg = await navigator.serviceWorker.getRegistration();
       if (!reg) {
@@ -866,17 +842,30 @@ function MainApp() {
         });
       } catch (e) {}
 
+      lastPushSubscribeAtRef.current = Date.now();
       console.log('👷 Auto-inscrição de push do usuário ativa no servidor e Firestore.');
       return sub;
     } catch (e) {
       console.warn('Falha silenciosa ao atualizar inscrição de push:', e);
       return null;
+    } finally {
+      pushSyncInFlightRef.current = false;
     }
   };
 
   // Listen to Auth State
   useEffect(() => {
+    let authResolved = false;
+    const authFallbackTimer = setTimeout(() => {
+      if (!authResolved) {
+        console.warn('Auth state listener timeout fallback reached; releasing splash.');
+        setLoadingUser(false);
+      }
+    }, 5500);
+
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      authResolved = true;
+      clearTimeout(authFallbackTimer);
       setUser(currentUser);
       setLoadingUser(false);
 
@@ -887,9 +876,14 @@ function MainApp() {
             silentAutoSubscribe(currentUser);
           }
         }
+      } else {
+        lastSyncedBillsSignatureRef.current = '';
       }
     });
-    return unsubscribe;
+    return () => {
+      clearTimeout(authFallbackTimer);
+      unsubscribe();
+    };
   }, []);
 
   // Handle payment modal trigger from URL parameter or ServiceWorker notification click
@@ -1141,7 +1135,18 @@ function MainApp() {
     if (!getLocalUserCache(user.uid, 'profile', null)) {
       setLoadingProfile(true);
     }
+
+    let profileResolved = false;
+    const profileFallbackTimer = setTimeout(() => {
+      if (!profileResolved) {
+        console.warn('Profile listener timeout fallback reached; releasing splash.');
+        setLoadingProfile(false);
+      }
+    }, 5500);
+
     const unsubUserProfile = onSnapshot(userRef, (docSnap) => {
+      profileResolved = true;
+      clearTimeout(profileFallbackTimer);
       let profileData = docSnap.exists() ? docSnap.data() : null;
 
       // Inicialização / Ajuste de acesso PRO para a assinante irakellygaby1@icloud.com com vencimento em 07/10/2026
@@ -1165,10 +1170,15 @@ function MainApp() {
       saveLocalUserCache(user.uid, 'profile', profileData);
       setLoadingProfile(false);
     }, (error) => {
+      profileResolved = true;
+      clearTimeout(profileFallbackTimer);
       console.error("Error reading user profile:", error);
       setLoadingProfile(false);
     });
-    return unsubUserProfile;
+    return () => {
+      clearTimeout(profileFallbackTimer);
+      unsubUserProfile();
+    };
   }, [user, VIP_EMAILS]);
 
   // Handle subscriber monthly check or update database accordingly
@@ -1242,6 +1252,14 @@ function MainApp() {
 
     const uid = user.uid;
 
+    const handleStreamError = (path: string, error: any) => {
+      console.error(`Firestore stream error (${path}):`, error);
+      const msg = String(error?.message || error || '').toLowerCase();
+      if (msg.includes('offline') || msg.includes('unavailable') || msg.includes('failed to get')) {
+        setIsFirebaseOffline(true);
+      }
+    };
+
     // Stream 1: Transactions owner-filtered query
     const transactionsPath = 'transactions';
     const qTransactions = query(collection(db, transactionsPath), where('userId', '==', uid));
@@ -1255,28 +1273,24 @@ function MainApp() {
 
       // Synchronize unpaid transactions with server for OS background push notifications when app is closed
       if (items.length > 0) {
-        fetch('/api/push/sync-bills', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            userId: uid,
-            bills: items.map(t => ({
-              id: t.id,
-              name: t.name,
-              due: t.due,
-              amount: t.amount,
-              paid_amount: t.paid_amount || 0,
-              type: t.type,
-              monthKey: t.monthKey
-            }))
-          })
-        }).catch(() => {});
+        syncBillsToPushServer(
+          uid,
+          items.map(t => ({
+            id: t.id,
+            name: t.name,
+            due: t.due,
+            amount: t.amount,
+            paid_amount: t.paid_amount || 0,
+            type: t.type,
+            monthKey: t.monthKey
+          }))
+        );
 
         // Re-ensure push subscription is synced with latest bills
         silentAutoSubscribe(user, items);
       }
     }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, transactionsPath);
+      handleStreamError(transactionsPath, error);
     });
 
     // Stream 2: Custom Categories
@@ -1290,7 +1304,7 @@ function MainApp() {
       setCategories(items);
       saveLocalUserCache(uid, 'cats', items);
     }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, categoriesPath);
+      handleStreamError(categoriesPath, error);
     });
 
     // Stream 3: Goals
@@ -1304,7 +1318,7 @@ function MainApp() {
       setGoals(items);
       saveLocalUserCache(uid, 'goals', items);
     }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, goalsPath);
+      handleStreamError(goalsPath, error);
     });
 
     // Stream 4: Settings
@@ -1330,11 +1344,11 @@ function MainApp() {
           extraEarnings: []
         };
         setDoc(doc(db, 'settings', uid), initData).catch(e => {
-          handleFirestoreError(e, OperationType.CREATE, `settings/${uid}`);
+          handleStreamError(`settings/${uid}`, e);
         });
       }
     }, (error) => {
-      handleFirestoreError(error, OperationType.GET, settingsPath);
+      handleStreamError(settingsPath, error);
     });
 
     // Stream 5: Notifications
@@ -1348,7 +1362,7 @@ function MainApp() {
       setNotifications(items);
       saveLocalUserCache(uid, 'notifs', items);
     }, (error) => {
-      handleFirestoreError(error, OperationType.LIST, notificationsPath);
+      handleStreamError(notificationsPath, error);
     });
 
     return () => {
@@ -1362,18 +1376,20 @@ function MainApp() {
 
   const [tutorialInitialView, setTutorialInitialView] = useState<'step_by_step' | 'summary' | 'faq'>('step_by_step');
 
-  // Novidades: Agrupamento Inteligente de Gastos Variáveis (exibido apenas UMA VEZ assim que o usuário entrar no sistema)
+  // Novidades: Agrupamento Inteligente de Gastos Variáveis (exibido apenas UMA VEZ após finalizar splash e sem colidir com outros modais críticos)
   useEffect(() => {
-    if (!user) return;
+    if (!user || loadingUser || loadingProfile || minSplashLoading || isBlocked || isExpiringBillsModalOpen || showUsernamePromptModal) {
+      return;
+    }
     const userKey = `novidades_agrupamento_variaveis_${user.uid}`;
     const alreadySeen = localStorage.getItem(userKey);
     if (!alreadySeen) {
       const timer = setTimeout(() => {
         setShowUpdateAlert(true);
-      }, 1000);
+      }, 600);
       return () => clearTimeout(timer);
     }
-  }, [user]);
+  }, [user, loadingUser, loadingProfile, minSplashLoading, isBlocked, isExpiringBillsModalOpen, showUsernamePromptModal]);
 
   const handleDismissUpdateAlert = () => {
     if (user) {
@@ -2216,7 +2232,21 @@ function MainApp() {
         const currentHidden = settings?.hiddenCategories || [];
         if (!currentHidden.includes(category.value)) {
           const updatedHidden = [...currentHidden, category.value];
-          await setDoc(doc(db, 'settings', user.uid), { hiddenCategories: updatedHidden }, { merge: true });
+          const payload = settings
+            ? { hiddenCategories: updatedHidden }
+            : {
+                userId: user.uid,
+                currency,
+                theme,
+                income: 0,
+                balance: 0,
+                extras: {},
+                monthlyIncome: {},
+                monthlyBalance: {},
+                extraEarnings: [],
+                hiddenCategories: updatedHidden
+              };
+          await setDoc(doc(db, 'settings', user.uid), payload, { merge: true });
         }
       }
       triggerToast(`Categoria "${category.label}" excluída com sucesso!`, 'success');
@@ -2621,7 +2651,7 @@ function MainApp() {
     });
 
     for (const tx of sortedMasters) {
-      const matchKey = tx.masterId || `name_${tx.name.trim().toLowerCase()}`;
+      const matchKey = tx.masterId || `name_${String(tx.name || '').trim().toLowerCase()}`;
       if (!mastersMap.has(matchKey)) {
         mastersMap.set(matchKey, tx);
       }
@@ -2635,7 +2665,7 @@ function MainApp() {
         if (t.id === masterTx.id) return true;
         if (masterTx.masterId && t.masterId === masterTx.masterId) return true;
         if (t.masterId === masterTx.id) return true;
-        if (t.type === masterTx.type && t.name.trim().toLowerCase() === masterTx.name.trim().toLowerCase()) return true;
+        if (t.type === masterTx.type && String(t.name || '').trim().toLowerCase() === String(masterTx.name || '').trim().toLowerCase()) return true;
         return false;
       });
 
@@ -2837,23 +2867,19 @@ function MainApp() {
     // Sync to Express backend so server can send OS notifications when app is completely closed
     if (user && transactions.length > 0) {
       const unpaidTransactions = transactions.filter(t => ((Number(t.amount) || Number(t.total_parcelado) || 0) - (Number(t.paid_amount) || 0)) > 0);
-      fetch('/api/push/sync-bills', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user.uid,
-          bills: (unpaidTransactions.length > 0 ? unpaidTransactions : transactions).map(t => ({
-            id: t.id,
-            name: t.name,
-            due: t.due,
-            amount: t.amount || t.total_parcelado || 0,
-            paid_amount: t.paid_amount || 0,
-            type: t.type,
-            monthKey: t.monthKey,
-            isOverdue: expiring.some(e => e.item.id === t.id && e.isOverdue)
-          }))
-        })
-      }).catch(() => {});
+      syncBillsToPushServer(
+        user.uid,
+        (unpaidTransactions.length > 0 ? unpaidTransactions : transactions).map(t => ({
+          id: t.id,
+          name: t.name,
+          due: t.due,
+          amount: t.amount || t.total_parcelado || 0,
+          paid_amount: t.paid_amount || 0,
+          type: t.type,
+          monthKey: t.monthKey,
+          isOverdue: expiring.some(e => e.item.id === t.id && e.isOverdue)
+        }))
+      );
     }
 
     if (expiring.length > 0) {
@@ -4809,7 +4835,7 @@ function MainApp() {
 
 
           {/* Animated Tab View Switch Container */}
-          <AnimatePresence mode="wait">
+          <AnimatePresence initial={false}>
             <motion.div
               key={activeTab}
               initial={{ opacity: 0, y: 16, scale: 0.985 }}
@@ -7647,10 +7673,61 @@ function MainApp() {
   );
 }
 
+class AppErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean; errorMessage: string }
+> {
+  declare props: { children: React.ReactNode };
+  state: { hasError: boolean; errorMessage: string };
+
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, errorMessage: error?.message || 'Erro inesperado na interface.' };
+  }
+
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    console.error('AppErrorBoundary caught error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen w-full bg-[#070a13] text-slate-100 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-3xl bg-[#0b0f1a] border border-white/10 p-7 text-center space-y-4 shadow-2xl">
+            <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <h2 className="text-lg font-black tracking-tight text-white">
+              Algo deu errado ao carregar a tela
+            </h2>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              O sistema encontrou uma falha temporária logo após iniciar. Clique abaixo para recarregar com segurança.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer border-none"
+            >
+              Recarregar Sistema
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function App() {
   return (
-    <LanguageProvider>
-      <MainApp />
-    </LanguageProvider>
+    <AppErrorBoundary>
+      <LanguageProvider>
+        <MainApp />
+      </LanguageProvider>
+    </AppErrorBoundary>
   );
 }

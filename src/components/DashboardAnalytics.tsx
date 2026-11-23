@@ -99,7 +99,7 @@ export default function DashboardAnalytics({
       return item.monthKey === currentMonthKey;
     }
     return true;
-  }).sort((a: any, b: any) => b.date.localeCompare(a.date));
+  }).sort((a: any, b: any) => String(b?.date || '').localeCompare(String(a?.date || '')));
 
   const totalExtras = filteredExtras.reduce((sum: number, item: any) => sum + item.amount, 0);
   const topSource = filteredExtras.length > 0 
@@ -742,7 +742,7 @@ export default function DashboardAnalytics({
       if (dayA !== dayB) {
         return categoryDayOrder === 'asc' ? dayA - dayB : dayB - dayA;
       }
-      return a.name.localeCompare(b.name);
+      return String(a?.name || '').localeCompare(String(b?.name || ''));
     });
   }, [selectedCategoryKey, currentModeTransactions, categoryDayOrder]);
 
@@ -2552,7 +2552,7 @@ export default function DashboardAnalytics({
                     </span>
                     <div className="flex items-center gap-2 mt-1 select-none">
                       <span className="text-[9px] text-slate-500 font-mono">
-                        {item.date.split('-').reverse().join('/')}
+                        {item.date ? String(item.date).split('-').reverse().join('/') : 'Sem data'}
                       </span>
                       {activeDashboardMode === 'history' && (
                         <span className={`px-1.5 py-0.5 text-[8px] rounded font-bold ${

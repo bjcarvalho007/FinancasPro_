@@ -38,10 +38,26 @@ if (firestoreLocalCache) {
   firestoreOptions.localCache = firestoreLocalCache;
 }
 
-export const db = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)' 
-  ? initializeFirestore(app, firestoreOptions, firebaseConfig.firestoreDatabaseId) 
-  : initializeFirestore(app, firestoreOptions);
-export const auth = getAuth();
+const initDb = () => {
+  const dbId = firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== '(default)'
+    ? firebaseConfig.firestoreDatabaseId
+    : undefined;
+
+  try {
+    return dbId
+      ? initializeFirestore(app, firestoreOptions, dbId)
+      : initializeFirestore(app, firestoreOptions);
+  } catch (e) {
+    console.warn("Firestore initialize with persistent cache failed, falling back to memory cache:", e);
+    const fallbackOptions = { ignoreUndefinedProperties: true };
+    return dbId
+      ? initializeFirestore(app, fallbackOptions, dbId)
+      : initializeFirestore(app, fallbackOptions);
+  }
+};
+
+export const db = initDb();
+export const auth = getAuth(app);
 
 export enum OperationType {
   CREATE = 'create',

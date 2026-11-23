@@ -303,10 +303,35 @@ self.addEventListener('notificationclick', (event) => {
 
 // Standard Fetch proxy event interceptor to satisfy PWA installation audits
 self.addEventListener('fetch', (event) => {
-  // Let the browser fetch standard assets naturally; fallback if completely offline
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch {
+    return;
+  }
+
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+  if (url.origin !== self.location.origin) return;
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/@vite') ||
+    url.pathname.startsWith('/@react-refresh') ||
+    url.pathname.startsWith('/@fs/') ||
+    url.pathname.startsWith('/@id/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/node_modules/')
+  ) {
+    return;
+  }
+
+  // Let the browser fetch standard assets naturally; fallback safely if completely offline
   event.respondWith(
-    fetch(event.request).catch(() => {
-      return caches.match(event.request);
+    fetch(req).catch(async () => {
+      const cached = await caches.match(req);
+      return cached || Response.error();
     })
   );
 });

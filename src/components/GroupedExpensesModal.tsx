@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Transaction, Category } from '../types';
-import { formatDisplayDueDate } from '../App';
+import { formatDisplayDueDate } from '../utils/dateUtils';
 import { 
   X, 
   Calendar, 

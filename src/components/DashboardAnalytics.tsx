@@ -93,44 +93,48 @@ export default function DashboardAnalytics({
   }, []);
 
   // Variables for extra earnings detail dashboard section
-  const extraHistory = settings?.extraEarnings || [];
+  const extraHistory = Array.isArray(settings?.extraEarnings) ? settings.extraEarnings.filter(Boolean) : [];
   const filteredExtras = extraHistory.filter((item: any) => {
     if (activeDashboardMode === 'current') {
-      return item.monthKey === currentMonthKey;
+      return item?.monthKey === currentMonthKey;
     }
     return true;
   }).sort((a: any, b: any) => String(b?.date || '').localeCompare(String(a?.date || '')));
 
-  const totalExtras = filteredExtras.reduce((sum: number, item: any) => sum + item.amount, 0);
+  const totalExtras = filteredExtras.reduce((sum: number, item: any) => sum + (Number(item?.amount) || 0), 0);
   const topSource = filteredExtras.length > 0 
-    ? [...filteredExtras].sort((a: any, b: any) => b.amount - a.amount)[0] 
+    ? [...filteredExtras].sort((a: any, b: any) => (Number(b?.amount) || 0) - (Number(a?.amount) || 0))[0] 
     : null;
 
   // Safe list fallbacks
-  const listActive = transactions;
-  const listAllRaw = allTransactions.length > 0 ? allTransactions : transactions;
+  const safeTransactions = Array.isArray(transactions) ? transactions.filter(Boolean) : [];
+  const safeAllTransactions = Array.isArray(allTransactions) ? allTransactions.filter(Boolean) : [];
+  const safeCategoriesList = Array.isArray(categoriesList) ? categoriesList.filter(Boolean) : [];
+  const listActive = safeTransactions;
+  const listAllRaw = safeAllTransactions.length > 0 ? safeAllTransactions : safeTransactions;
 
   // Normalize listAll:
   // 1. Only include transactions with monthKey <= currentMonthKey (exclude future months ahead of selected month)
   // 2. For 'parcelas' transactions, normalize their evaluated amount to use the correct monthly due value instead of the total balance.
   const listAll = listAllRaw
-    .filter(t => !t.monthKey || t.monthKey <= currentMonthKey)
+    .filter(t => !t.monthKey || (typeof t.monthKey === 'string' && t.monthKey <= currentMonthKey))
     .map(t => {
+      const safeAmount = Number(t.amount) || 0;
       if (t.type === 'parcelas') {
         const masterId = t.masterId || t.id;
         const masterTx = listAllRaw.find(m => m.id === masterId) || t;
-        const extraGasto = masterTx.extra_gasto || 0;
+        const extraGasto = Number(masterTx.extra_gasto) || 0;
 
-        const totalOriginalBase = masterTx.total_parcelado || masterTx.amount || 0;
+        const totalOriginalBase = Number(masterTx.total_parcelado) || Number(masterTx.amount) || 0;
         const totalVal = totalOriginalBase + extraGasto;
-        const count = masterTx.installmentsCount || 1;
+        const count = Number(masterTx.installmentsCount) || 1;
         
         // If the specific month transaction t has its own custom amount, prioritize it!
-        const installmentValue = (t.amount && t.amount > 0)
-          ? t.amount
-          : ( (masterTx.amount && masterTx.amount > 0 && masterTx.amount !== (masterTx.total_parcelado || 0))
-              ? masterTx.amount
-              : (totalVal / count) );
+        const installmentValue = (safeAmount > 0)
+          ? safeAmount
+          : ( (Number(masterTx.amount) > 0 && Number(masterTx.amount) !== (Number(masterTx.total_parcelado) || 0))
+              ? Number(masterTx.amount)
+              : (count > 0 ? totalVal / count : totalVal) );
 
         return {
           ...t,
@@ -138,7 +142,10 @@ export default function DashboardAnalytics({
           total_parcelado: totalOriginalBase
         };
       }
-      return t;
+      return {
+        ...t,
+        amount: safeAmount
+      };
     });
 
   // 1. DYNAMIC COLOR SCHEME REFERENCE FOR CATEGORIES
@@ -228,13 +235,13 @@ export default function DashboardAnalytics({
   // ==========================================
   // A. COMPUTE ACTIVE MONTH SCORE (MÊS ATUAL)
   // ==========================================
-  const totalSpentMonth = listActive.reduce((sum, t) => sum + t.amount, 0);
-  const totalPaidMonth = listActive.reduce((sum, t) => sum + (t.paid_amount || 0), 0);
+  const totalSpentMonth = listActive.reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const totalPaidMonth = listActive.reduce((sum, t) => sum + (Number(t?.paid_amount) || 0), 0);
 
   // Split spend typologies for month
-  const totalFixosMonth = listActive.filter(t => t.type === 'fixos').reduce((sum, t) => sum + t.amount, 0);
-  const totalVariaveisMonth = listActive.filter(t => t.type === 'variaveis').reduce((sum, t) => sum + t.amount, 0);
-  const totalParcelasMonth = listActive.filter(t => t.type === 'parcelas').reduce((sum, t) => sum + t.amount, 0);
+  const totalFixosMonth = listActive.filter(t => t.type === 'fixos').reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const totalVariaveisMonth = listActive.filter(t => t.type === 'variaveis').reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const totalParcelasMonth = listActive.filter(t => t.type === 'parcelas').reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
 
   // Exact pending obligations to pay of the month across fixos, variáveis, and parcelas
   // Calculated per item deficit so excess or settled items never zero out other unpaid bills!
@@ -400,15 +407,15 @@ export default function DashboardAnalytics({
   }
 
   // Find category leakage for current month
-  categoriesList.forEach(c => {
-    const totalCat = listActive.filter(t => t.cat === c.value).reduce((sum, t) => sum + t.amount, 0);
+  safeCategoriesList.forEach(c => {
+    const totalCat = listActive.filter(t => t.cat === c.value).reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
     const catRatio = totalSpentMonth > 0 ? (totalCat / totalSpentMonth) * 100 : 0;
     if (catRatio > 40 && totalCat > 100) {
       monthAlerts.push({
         id: `month-leak-${c.value}`,
         type: 'warning',
-        text: `Gasto concentrado em: ${c.label}`,
-        details: `A categoria ${c.icon} ${c.label} representa ${Math.round(catRatio)}% de tudo que você gastou neste mês.`
+        text: `Gasto concentrado em: ${c.label || c.value || 'Outros'}`,
+        details: `A categoria ${c.icon || '📦'} ${c.label || c.value || 'Outros'} representa ${Math.round(catRatio)}% de tudo que você gastou neste mês.`
       });
     }
   });
@@ -426,13 +433,19 @@ export default function DashboardAnalytics({
   // B. COMPUTE LIFETIME HISTORICAL SCORE (VISÃO GERAL)
   // ==========================================
   // 1. Unique Months in recorded transactions
-  const allUniqueMonths = Array.from(new Set(listAllRaw.map(t => t.monthKey).filter(Boolean)));
+  const allUniqueMonths = Array.from(
+    new Set(
+      listAllRaw
+        .map(t => t?.monthKey)
+        .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+    )
+  );
 
   // 2. Média de Gastos Fixos anteriores e futuros per month
   const monthlyFixosTotals = allUniqueMonths.map(mKey => {
     return listAllRaw
       .filter(t => t.monthKey === mKey && t.type === 'fixos')
-      .reduce((sum, t) => sum + (t.amount || 0), 0);
+      .reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
   });
   const totalFixosSumAllMonths = monthlyFixosTotals.reduce((a, b) => a + b, 0);
   const mediaFixosMensal = monthlyFixosTotals.length > 0 
@@ -561,26 +574,33 @@ export default function DashboardAnalytics({
   }
 
   // Find negative months in historical balance
-  const uniqueMonths = Array.from(new Set(listAll.map(t => t.monthKey)));
+  const uniqueMonths = Array.from(
+    new Set(
+      listAll
+        .map(t => t?.monthKey)
+        .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+    )
+  );
+  const safeCobrancasList = Array.isArray(settings?.cobrancas) ? settings.cobrancas.filter(Boolean) : [];
   let deficitMonthsCount = 0;
   uniqueMonths.forEach(mKey => {
     const listMonth = listAll.filter(t => t.monthKey === mKey);
-    const spentMonth = listMonth.reduce((sum, t) => sum + t.amount, 0);
-    const mIncome = settings?.monthlyIncome?.[mKey] || settings?.income || 0;
-    const mBalance = settings?.monthlyBalance?.[mKey] || settings?.balance || 0;
-    const mCobranca = (settings?.cobrancas || []).reduce((sum: number, c: any) => {
-      if (c.payments && c.payments.length > 0) {
+    const spentMonth = listMonth.reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+    const mIncome = Number(settings?.monthlyIncome?.[mKey] ?? settings?.income) || 0;
+    const mBalance = Number(settings?.monthlyBalance?.[mKey] ?? settings?.balance) || 0;
+    const mCobranca = safeCobrancasList.reduce((sum: number, c: any) => {
+      if (Array.isArray(c?.payments) && c.payments.length > 0) {
         const pSum = c.payments
-          .filter((p: any) => p.monthKey === mKey)
-          .reduce((acc: number, p: any) => acc + (p.amount || 0), 0);
+          .filter((p: any) => p?.monthKey === mKey)
+          .reduce((acc: number, p: any) => acc + (Number(p?.amount) || 0), 0);
         return sum + pSum;
       }
-      if (c.status === 'pago' && (c.paidMonthKey === mKey || (!c.paidMonthKey && c.monthKey === mKey))) {
-        return sum + (c.paidAmount || c.amount || 0);
+      if (c?.status === 'pago' && (c.paidMonthKey === mKey || (!c.paidMonthKey && c.monthKey === mKey))) {
+        return sum + (Number(c.paidAmount ?? c.amount) || 0);
       }
       return sum;
     }, 0);
-    const mExtra = settings?.extras?.[mKey] ?? 0;
+    const mExtra = Number(settings?.extras?.[mKey]) || 0;
     const totalInflows = mIncome + mBalance + mExtra + mCobranca;
     if (spentMonth > totalInflows && totalInflows > 0) {
       deficitMonthsCount++;
@@ -646,16 +666,19 @@ export default function DashboardAnalytics({
   let modeTotalSpent = 0;
   
   currentModeTransactions.forEach(t => {
-    const catKey = t.cat || 'outros';
-    modeCategoryTotals[catKey] = (modeCategoryTotals[catKey] || 0) + t.amount;
-    modeTotalSpent += t.amount;
+    const catKey = t?.cat || 'outros';
+    const txAmt = Number(t?.amount) || 0;
+    modeCategoryTotals[catKey] = (modeCategoryTotals[catKey] || 0) + txAmt;
+    modeTotalSpent += txAmt;
   });
 
   const modeSortedCategories = Object.entries(modeCategoryTotals)
     .map(([key, value]) => {
-      const catObj = categoriesList.find(c => c.value === key) || { icon: '📦', label: 'Outros', value: 'outros', id: '', userId: '' };
+      const catObj = safeCategoriesList.find(c => c.value === key) || { icon: '📦', label: 'Outros', value: 'outros', id: '', userId: '' };
       return {
         ...catObj,
+        label: String(catObj.label || catObj.value || 'Outros'),
+        icon: catObj.icon || '📦',
         key,
         amountValue: value,
         pct: modeTotalSpent > 0 ? Math.round((value / modeTotalSpent) * 100) : 0
@@ -666,8 +689,9 @@ export default function DashboardAnalytics({
   // Highest expense item based on mode
   let highestExpenseItem = { name: 'Nenhum', amount: 0, cat: 'outros' };
   currentModeTransactions.forEach(t => {
-    if (t.amount > highestExpenseItem.amount) {
-      highestExpenseItem = { name: t.name, amount: t.amount, cat: t.cat };
+    const txAmt = Number(t?.amount) || 0;
+    if (txAmt > highestExpenseItem.amount) {
+      highestExpenseItem = { name: String(t?.name || 'Despesa'), amount: txAmt, cat: t?.cat || 'outros' };
     }
   });
 
@@ -776,7 +800,8 @@ export default function DashboardAnalytics({
   // Deduplicate and combine all system alerts to meet "e que nada se repita" requirement
   const allSystemAlerts = [...historyAlerts, ...monthAlerts];
   const uniqueSystemAlerts = allSystemAlerts.reduce((acc, current) => {
-    const isDuplicate = acc.some(item => item.text.trim().toLowerCase() === current.text.trim().toLowerCase());
+    const currText = String(current?.text || '').trim().toLowerCase();
+    const isDuplicate = acc.some(item => String(item?.text || '').trim().toLowerCase() === currText);
     if (!isDuplicate) {
       acc.push(current);
     }
@@ -790,25 +815,25 @@ export default function DashboardAnalytics({
   // Evolution of balance for the last months
   const monthlyBalanceEvolution = uniqueMonths.map(mKey => {
     const monthTx = listAll.filter(t => t.monthKey === mKey);
-    const spent = monthTx.reduce((sum, t) => sum + t.amount, 0);
-    const paid = monthTx.reduce((sum, t) => sum + (t.paid_amount || 0), 0);
+    const spent = monthTx.reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+    const paid = monthTx.reduce((sum, t) => sum + (Number(t?.paid_amount) || 0), 0);
     
     // Dynamic per-month metrics using settings mappings
-    const mIncome = settings?.monthlyIncome?.[mKey] || settings?.income || 0;
-    const mBalance = settings?.monthlyBalance?.[mKey] || settings?.balance || 0;
-    const mCobranca = (settings?.cobrancas || []).reduce((sum: number, c: any) => {
-      if (c.payments && c.payments.length > 0) {
+    const mIncome = Number(settings?.monthlyIncome?.[mKey] ?? settings?.income) || 0;
+    const mBalance = Number(settings?.monthlyBalance?.[mKey] ?? settings?.balance) || 0;
+    const mCobranca = safeCobrancasList.reduce((sum: number, c: any) => {
+      if (Array.isArray(c?.payments) && c.payments.length > 0) {
         const pSum = c.payments
-          .filter((p: any) => p.monthKey === mKey)
-          .reduce((acc: number, p: any) => acc + (p.amount || 0), 0);
+          .filter((p: any) => p?.monthKey === mKey)
+          .reduce((acc: number, p: any) => acc + (Number(p?.amount) || 0), 0);
         return sum + pSum;
       }
-      if (c.status === 'pago' && (c.paidMonthKey === mKey || (!c.paidMonthKey && c.monthKey === mKey))) {
-        return sum + (c.paidAmount || c.amount || 0);
+      if (c?.status === 'pago' && (c.paidMonthKey === mKey || (!c.paidMonthKey && c.monthKey === mKey))) {
+        return sum + (Number(c.paidAmount ?? c.amount) || 0);
       }
       return sum;
     }, 0);
-    const mExtra = settings?.extras?.[mKey] ?? 0;
+    const mExtra = Number(settings?.extras?.[mKey]) || 0;
     const totalInflows = mIncome + mBalance + mExtra + mCobranca;
     const leftoverMargin = totalInflows - spent;
 
@@ -820,16 +845,17 @@ export default function DashboardAnalytics({
       balance: leftoverMargin,
       txCount: monthTx.length
     };
-  }).sort((a, b) => b.monthKey.localeCompare(a.monthKey)).slice(0, 5); // display 5 newest months
+  }).sort((a, b) => String(b?.monthKey || '').localeCompare(String(a?.monthKey || ''))).slice(0, 5); // display 5 newest months
 
   // ========================================================
   // PREVIOUS MONTH VS CURRENT MONTH COMPARISON LOGIC
   // ========================================================
   const getPreviousMonthKey = (monthKey: string) => {
-    if (!monthKey || !monthKey.includes('-')) return '';
+    if (!monthKey || typeof monthKey !== 'string' || !monthKey.includes('-')) return '';
     const [yearStr, monthStr] = monthKey.split('-');
     let year = parseInt(yearStr, 10);
     let month = parseInt(monthStr, 10);
+    if (isNaN(year) || isNaN(month)) return '';
     month--;
     if (month === 0) {
       month = 12;
@@ -846,14 +872,14 @@ export default function DashboardAnalytics({
   const prevMonthTransactions = listAll.filter(t => t.monthKey === prevMonthKey);
 
   // Compute stats for previous month
-  const prevSpent = prevMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
-  const prevPaid = prevMonthTransactions.reduce((sum, t) => sum + (t.paid_amount || 0), 0);
-  const prevIncome = settings?.monthlyIncome?.[prevMonthKey] || settings?.income || 0;
-  const prevBalanceOld = settings?.monthlyBalance?.[prevMonthKey] || settings?.balance || 0;
-  const prevExtra = settings?.extras?.[prevMonthKey] || 0;
-  const prevCobranca = (settings?.cobrancas || [])
-    .filter((c: any) => c.status === 'pago' && (c.paidMonthKey === prevMonthKey || (!c.paidMonthKey && c.monthKey === prevMonthKey)))
-    .reduce((sum: number, c: any) => sum + (c.paidAmount || c.amount || 0), 0);
+  const prevSpent = prevMonthTransactions.reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const prevPaid = prevMonthTransactions.reduce((sum, t) => sum + (Number(t?.paid_amount) || 0), 0);
+  const prevIncome = Number(settings?.monthlyIncome?.[prevMonthKey] ?? settings?.income) || 0;
+  const prevBalanceOld = Number(settings?.monthlyBalance?.[prevMonthKey] ?? settings?.balance) || 0;
+  const prevExtra = Number(settings?.extras?.[prevMonthKey]) || 0;
+  const prevCobranca = safeCobrancasList
+    .filter((c: any) => c?.status === 'pago' && (c.paidMonthKey === prevMonthKey || (!c.paidMonthKey && c.monthKey === prevMonthKey)))
+    .reduce((sum: number, c: any) => sum + (Number(c.paidAmount ?? c.amount) || 0), 0);
   const prevTotalAvailable = prevIncome + prevBalanceOld + prevExtra + prevCobranca;
   const prevLeftover = prevTotalAvailable - prevSpent;
 
@@ -2407,8 +2433,8 @@ export default function DashboardAnalytics({
                             style={{ width: `${100 / modeSortedCategories.length}%`, maxWidth: '58px' }}
                             title={item.label}
                           >
-                            <span className="sm:inline hidden">{item.label.split(' ')[0]}</span>
-                            <span className="sm:hidden inline">{item.label.substring(0, 3).toUpperCase()}</span>
+                            <span className="sm:inline hidden">{String(item?.label || 'Outros').split(' ')[0]}</span>
+                            <span className="sm:hidden inline">{String(item?.label || 'OUT').substring(0, 3).toUpperCase()}</span>
                           </span>
                         );
                       })}

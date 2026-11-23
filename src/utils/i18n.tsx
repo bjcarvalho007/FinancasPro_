@@ -2729,10 +2729,32 @@ const defaultCurrencyMap: Record<Language, string> = {
   fr: 'EUR'
 };
 
+const SUPPORTED_CURRENCIES = new Set(['BRL', 'USD', 'EUR', 'GBP', 'ARS', 'CLP', 'MXN', 'COP', 'PEN', 'UYU', 'PYG', 'CAD', 'CHF', 'JPY']);
+
+export function normalizeSafeCurrency(customCurrency?: unknown, lang: Language = 'pt'): string {
+  const fallback = defaultCurrencyMap[lang] || 'BRL';
+  if (typeof customCurrency !== 'string') return fallback;
+  const upper = customCurrency.trim().toUpperCase();
+  if (SUPPORTED_CURRENCIES.has(upper)) return upper;
+  if (upper === 'R$' || upper === 'REAIS' || upper === 'REAL') return 'BRL';
+  if (upper === '$' || upper === 'US$' || upper === 'DOLAR' || upper === 'DOLLAR') return 'USD';
+  if (upper === '€' || upper === 'EURO') return 'EUR';
+  return fallback;
+}
+
 export function formatCurrencyByLang(val: number, lang: Language, customCurrency?: string): string {
-  const currency = customCurrency || defaultCurrencyMap[lang] || 'BRL';
+  const safeVal = Number.isFinite(Number(val)) ? Number(val) : 0;
+  const currency = normalizeSafeCurrency(customCurrency, lang);
   const locale = localeMap[lang] || 'pt-BR';
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(val);
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(safeVal);
+  } catch {
+    try {
+      return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(safeVal);
+    } catch {
+      return `R$ ${safeVal.toFixed(2)}`;
+    }
+  }
 }
 
 export interface LanguageContextType {
@@ -2770,13 +2792,14 @@ export const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }
   const monthsList = monthsByLang[lang] || monthsByLang['pt'];
 
   const formatMonthKey = (key: string): string => {
-    if (!key || !key.includes('-')) return key;
-    const [year, month] = key.split('-');
+    const safeKey = typeof key === 'string' ? key : String(key ?? '');
+    if (!safeKey || !safeKey.includes('-')) return safeKey;
+    const [year, month] = safeKey.split('-');
     const idx = parseInt(month, 10) - 1;
     if (idx >= 0 && idx < 12) {
       return `${monthsList[idx]} ${year}`;
     }
-    return key;
+    return safeKey;
   };
 
   const formatCurrency = (val: number, customCurrency?: string): string => {
@@ -2802,10 +2825,11 @@ export const useLanguage = (): LanguageContextType => {
       t: (key: string, fallback?: string) => translations['pt'][key] || fallback || key,
       monthsList,
       formatMonthKey: (key: string) => {
-        if (!key || !key.includes('-')) return key;
-        const [year, month] = key.split('-');
+        const safeKey = typeof key === 'string' ? key : String(key ?? '');
+        if (!safeKey || !safeKey.includes('-')) return safeKey;
+        const [year, month] = safeKey.split('-');
         const idx = parseInt(month, 10) - 1;
-        return (idx >= 0 && idx < 12) ? `${monthsList[idx]} ${year}` : key;
+        return (idx >= 0 && idx < 12) ? `${monthsList[idx]} ${year}` : safeKey;
       },
       formatCurrency: (val: number, customCurrency?: string) => formatCurrencyByLang(val, 'pt', customCurrency)
     };

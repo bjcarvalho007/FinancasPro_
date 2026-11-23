@@ -76,7 +76,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { LANGUAGES, Language, useLanguage, LanguageProvider } from './utils/i18n';
+import { LANGUAGES, Language, useLanguage, LanguageProvider, normalizeSafeCurrency } from './utils/i18n';
 
 // Default built-in categories
 const defaultCategories = [
@@ -174,36 +174,49 @@ function MainApp() {
     const uid = user.uid;
 
     const cachedProfile = getLocalUserCache(uid, 'profile', null);
-    if (cachedProfile) {
+    if (cachedProfile && typeof cachedProfile === 'object') {
       setUserProfile(cachedProfile);
       setLoadingProfile(false);
     }
 
     const cachedTxs = getLocalUserCache(uid, 'txs', null);
     if (cachedTxs && Array.isArray(cachedTxs) && cachedTxs.length > 0) {
-      setTransactions(cachedTxs);
+      const sanitizedTxs = cachedTxs
+        .filter((t: any) => t && typeof t === 'object')
+        .map((t: any, idx: number) => ({
+          ...t,
+          id: String(t.id || `cached_tx_${idx}`),
+          name: String(t.name || 'Despesa'),
+          amount: Number(t.amount) || 0,
+          paid_amount: Number(t.paid_amount) || 0
+        }));
+      if (sanitizedTxs.length > 0) setTransactions(sanitizedTxs);
     }
 
     const cachedCats = getLocalUserCache(uid, 'cats', null);
     if (cachedCats && Array.isArray(cachedCats) && cachedCats.length > 0) {
-      setCategories(cachedCats);
+      setCategories(cachedCats.filter((c: any) => c && typeof c === 'object'));
     }
 
     const cachedGoals = getLocalUserCache(uid, 'goals', null);
     if (cachedGoals && Array.isArray(cachedGoals) && cachedGoals.length > 0) {
-      setGoals(cachedGoals);
+      setGoals(cachedGoals.filter((g: any) => g && typeof g === 'object'));
     }
 
     const cachedSettings = getLocalUserCache(uid, 'settings', null);
-    if (cachedSettings) {
+    if (cachedSettings && typeof cachedSettings === 'object') {
       setSettings(cachedSettings);
-      if (cachedSettings.theme) setTheme(cachedSettings.theme);
-      if (cachedSettings.currency) setCurrency(cachedSettings.currency);
+      if (cachedSettings.theme === 'light' || cachedSettings.theme === 'dark') {
+        setTheme(cachedSettings.theme);
+      }
+      if (cachedSettings.currency) {
+        setCurrency(normalizeSafeCurrency(cachedSettings.currency));
+      }
     }
 
     const cachedNotifs = getLocalUserCache(uid, 'notifs', null);
     if (cachedNotifs && Array.isArray(cachedNotifs) && cachedNotifs.length > 0) {
-      setNotifications(cachedNotifs);
+      setNotifications(cachedNotifs.filter((n: any) => n && typeof n === 'object'));
     }
   }, [user?.uid]);
   
@@ -575,14 +588,16 @@ function MainApp() {
   }, [t, lang]);
 
   const formattedUserName = useMemo(() => {
-    if (userProfile?.username && userProfile.username.trim() !== '') {
-      return userProfile.username.trim();
+    const rawUsername = typeof userProfile?.username === 'string' ? userProfile.username.trim() : '';
+    if (rawUsername !== '') {
+      return rawUsername;
     }
-    if (user?.displayName && user.displayName.trim() !== '') {
-      return user.displayName.trim();
+    const rawDisplay = typeof user?.displayName === 'string' ? user.displayName.trim() : '';
+    if (rawDisplay !== '') {
+      return rawDisplay;
     }
-    if (user?.email) {
-      const emailPrefix = user.email.split('@')[0];
+    if (typeof user?.email === 'string' && user.email.trim() !== '') {
+      const emailPrefix = user.email.split('@')[0] || 'Usuário';
       return emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1);
     }
     return 'Usuário';
@@ -1266,7 +1281,14 @@ function MainApp() {
     const unsubTransactions = onSnapshot(qTransactions, (snapshot) => {
       const items: Transaction[] = [];
       snapshot.forEach(docSnap => {
-        items.push(docSnap.data() as Transaction);
+        const raw = docSnap.data() || {};
+        items.push({
+          ...raw,
+          id: String(raw.id || docSnap.id),
+          name: String(raw.name || 'Despesa'),
+          amount: Number(raw.amount) || 0,
+          paid_amount: Number(raw.paid_amount) || 0
+        } as Transaction);
       });
       setTransactions(items);
       saveLocalUserCache(uid, 'txs', items);
@@ -1299,7 +1321,8 @@ function MainApp() {
     const unsubCategories = onSnapshot(qCategories, (snapshot) => {
       const items: Category[] = [];
       snapshot.forEach(docSnap => {
-        items.push(docSnap.data() as Category);
+        const raw = docSnap.data() || {};
+        items.push({ ...raw, id: String(raw.id || docSnap.id) } as Category);
       });
       setCategories(items);
       saveLocalUserCache(uid, 'cats', items);
@@ -1313,7 +1336,8 @@ function MainApp() {
     const unsubGoals = onSnapshot(qGoals, (snapshot) => {
       const items: Goal[] = [];
       snapshot.forEach(docSnap => {
-        items.push(docSnap.data() as Goal);
+        const raw = docSnap.data() || {};
+        items.push({ ...raw, id: String(raw.id || docSnap.id) } as Goal);
       });
       setGoals(items);
       saveLocalUserCache(uid, 'goals', items);
@@ -1328,8 +1352,8 @@ function MainApp() {
         const data = docSnap.data() as Setting;
         setSettings(data);
         saveLocalUserCache(uid, 'settings', data);
-        if (data.theme) setTheme(data.theme);
-        if (data.currency) setCurrency(data.currency);
+        if (data?.theme === 'light' || data?.theme === 'dark') setTheme(data.theme);
+        if (data?.currency) setCurrency(normalizeSafeCurrency(data.currency));
       } else {
         // Bootstrap standard empty settings if none present
         const initData: Setting = {
@@ -1357,7 +1381,8 @@ function MainApp() {
     const unsubNotifications = onSnapshot(qNotifications, (snapshot) => {
       const items: AppNotification[] = [];
       snapshot.forEach(docSnap => {
-        items.push(docSnap.data() as AppNotification);
+        const raw = docSnap.data() || {};
+        items.push({ ...raw, id: String(raw.id || docSnap.id) } as AppNotification);
       });
       setNotifications(items);
       saveLocalUserCache(uid, 'notifs', items);
@@ -1846,7 +1871,8 @@ function MainApp() {
   };
 
   const pendingCobrancasCount = useMemo(() => {
-    return (settings?.cobrancas || []).filter(c => c.status !== 'pago').length;
+    const list = Array.isArray(settings?.cobrancas) ? settings.cobrancas : [];
+    return list.filter(c => c && c.status !== 'pago').length;
   }, [settings?.cobrancas]);
 
   const handleSaveIncomeConfigs = async () => {
@@ -2624,7 +2650,7 @@ function MainApp() {
     });
 
     // Find the absolute earliest month key where the user actually created/wrote a real transaction
-    const nonVirtualUserTxs = transactions.filter(t => !t.id.startsWith('v_') && !t.is_skipped && getTxMonth(t));
+    const nonVirtualUserTxs = transactions.filter(t => t && !String(t.id || '').startsWith('v_') && !t.is_skipped && getTxMonth(t));
     const earliestRealMonthKey = nonVirtualUserTxs.length > 0 
       ? nonVirtualUserTxs.reduce((min, t) => {
           const m = getTxMonth(t);
@@ -2638,15 +2664,15 @@ function MainApp() {
     }
 
     // 2. Find all unique master transaction templates (fixed and installments) in database
-    const masterTransactions = transactions.filter(t => (t.type === 'fixos' || (t.type as string) === 'contas' || t.type === 'parcelas') && !t.id.startsWith('v_'));
+    const masterTransactions = transactions.filter(t => t && (t.type === 'fixos' || (t.type as string) === 'contas' || t.type === 'parcelas') && !String(t.id || '').startsWith('v_'));
     
     // Group them uniquely by recurring identity to avoid duplicates.
     const mastersMap = new Map<string, Transaction>();
     
     // Sort so the latest updated templates come first
     const sortedMasters = [...masterTransactions].sort((a, b) => {
-      const dateA = a.updatedAt || a.createdAt || '';
-      const dateB = b.updatedAt || b.createdAt || '';
+      const dateA = String(a?.updatedAt || a?.createdAt || '');
+      const dateB = String(b?.updatedAt || b?.createdAt || '');
       return dateB.localeCompare(dateA);
     });
 
@@ -2788,19 +2814,22 @@ function MainApp() {
     const thresholdDays = settings?.alertThresholdDays !== undefined ? settings.alertThresholdDays : 3;
 
     activeMonthTransactions.forEach(item => {
+      if (!item) return;
+      const itemId = String(item.id || '');
       // Avoid alerting if already dismissed by user
-      if (dismissedAlerts[item.id]) return;
+      if (itemId && dismissedAlerts[itemId]) return;
 
-      const itemAmount = item.amount;
-      const remainingDeficit = itemAmount - (item.paid_amount || 0);
+      const itemAmount = Number(item.amount) || 0;
+      const remainingDeficit = itemAmount - (Number(item.paid_amount) || 0);
+      const safeDue = typeof item.due === 'string' ? item.due.trim() : String(item.due || '').trim();
 
-      if (remainingDeficit > 0 && item.due) {
+      if (remainingDeficit > 0 && safeDue) {
         let diffInDays = 0;
         let isOverdue = false;
         let isWithinUpcomingThreshold = false;
 
-        if (/^\d{4}-\d{2}-\d{2}$/.test(item.due.trim())) {
-          const parts = item.due.trim().split('-');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(safeDue)) {
+          const parts = safeDue.split('-');
           const dueYear = parseInt(parts[0], 10);
           const dueMonth = parseInt(parts[1], 10) - 1;
           const dueDay = parseInt(parts[2], 10);
@@ -2812,7 +2841,7 @@ function MainApp() {
           isOverdue = diffInDays < 0;
           isWithinUpcomingThreshold = diffInDays >= 0 && diffInDays <= thresholdDays;
         } else {
-          const dayMatch = item.due.match(/\d+/);
+          const dayMatch = safeDue.match(/\d+/);
           if (dayMatch) {
             const dueDay = parseInt(dayMatch[0], 10);
             const currentYear = calendarDate.getFullYear();
@@ -2994,18 +3023,18 @@ function MainApp() {
 
     const sorted = [...filtered];
     if (tabSortBy === 'nome') {
-      sorted.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      sorted.sort((a, b) => String(a?.name || '').localeCompare(String(b?.name || ''), 'pt-BR'));
     } else if (tabSortBy === 'valor') {
-      sorted.sort((a, b) => b.amount - a.amount);
+      sorted.sort((a, b) => (Number(b?.amount) || 0) - (Number(a?.amount) || 0));
     } else if (tabSortBy === 'vencimento') {
-      sorted.sort((a, b) => parseDueDay(a.due) - parseDueDay(b.due));
+      sorted.sort((a, b) => parseDueDay(String(a?.due || '')) - parseDueDay(String(b?.due || '')));
     }
     return sorted;
   }, [activeMonthTransactions, activeTab, tabSortBy]);
 
   const parseDueDayHelper = (dueStr?: string): number => {
     if (!dueStr) return 99;
-    const clean = dueStr.trim();
+    const clean = String(dueStr).trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
       const parts = clean.split('-');
       const day = parseInt(parts[2], 10);
@@ -3021,9 +3050,9 @@ function MainApp() {
         key: tx.id,
         isGroup: false,
         tx,
-        name: tx.name,
-        amount: tx.amount,
-        paid_amount: tx.paid_amount || 0,
+        name: String(tx?.name || 'Despesa'),
+        amount: Number(tx?.amount) || 0,
+        paid_amount: Number(tx?.paid_amount) || 0,
         count: 1,
         transactions: [tx]
       }));
@@ -3032,7 +3061,7 @@ function MainApp() {
     // Group activeTabTransactions by description (normalized lowercase trimmed)
     const nameGroups = new Map<string, Transaction[]>();
     for (const tx of activeTabTransactions) {
-      const norm = tx.name.trim().toLowerCase();
+      const norm = String(tx?.name || 'Despesa').trim().toLowerCase();
       if (!nameGroups.has(norm)) {
         nameGroups.set(norm, []);
       }
@@ -3052,30 +3081,32 @@ function MainApp() {
     }> = [];
 
     for (const tx of activeTabTransactions) {
-      const norm = tx.name.trim().toLowerCase();
+      const norm = String(tx?.name || 'Despesa').trim().toLowerCase();
       if (seen.has(norm)) continue;
       seen.add(norm);
 
       const groupTxs = nameGroups.get(norm) || [tx];
       // Sort transactions inside the group by date
       const sortedGroupTxs = [...groupTxs].sort((a, b) => {
-        if (a.due && b.due && a.due.length >= 10 && b.due.length >= 10) {
-          return a.due.localeCompare(b.due);
+        const dueA = String(a?.due || '');
+        const dueB = String(b?.due || '');
+        if (dueA.length >= 10 && dueB.length >= 10) {
+          return dueA.localeCompare(dueB);
         }
-        return parseDueDayHelper(a.due) - parseDueDayHelper(b.due);
+        return parseDueDayHelper(dueA) - parseDueDayHelper(dueB);
       });
 
       const isGroup = sortedGroupTxs.length > 1;
-      const totalAmount = sortedGroupTxs.reduce((sum, t) => sum + (t.amount || 0), 0);
-      const totalPaid = sortedGroupTxs.reduce((sum, t) => sum + (t.paid_amount || 0), 0);
+      const totalAmount = sortedGroupTxs.reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+      const totalPaid = sortedGroupTxs.reduce((sum, t) => sum + (Number(t?.paid_amount) || 0), 0);
 
       result.push({
         key: isGroup ? `group_${norm}` : tx.id,
         isGroup,
         tx: sortedGroupTxs[0],
-        name: sortedGroupTxs[0].name.trim(),
-        amount: isGroup ? totalAmount : tx.amount,
-        paid_amount: isGroup ? totalPaid : (tx.paid_amount || 0),
+        name: String(sortedGroupTxs[0]?.name || 'Despesa').trim(),
+        amount: isGroup ? totalAmount : (Number(tx?.amount) || 0),
+        paid_amount: isGroup ? totalPaid : (Number(tx?.paid_amount) || 0),
         count: sortedGroupTxs.length,
         transactions: sortedGroupTxs
       });
@@ -3086,36 +3117,38 @@ function MainApp() {
 
   const activeGroupTransactions = useMemo(() => {
     if (!selectedGroupedExpenseName) return [];
-    const targetNorm = selectedGroupedExpenseName.trim().toLowerCase();
+    const targetNorm = String(selectedGroupedExpenseName).trim().toLowerCase();
     return activeMonthTransactions
-      .filter(t => t.type === 'variaveis' && t.name.trim().toLowerCase() === targetNorm)
+      .filter(t => t?.type === 'variaveis' && String(t?.name || '').trim().toLowerCase() === targetNorm)
       .sort((a, b) => {
-        if (a.due && b.due && a.due.length >= 10 && b.due.length >= 10) {
-          return a.due.localeCompare(b.due);
+        const dueA = String(a?.due || '');
+        const dueB = String(b?.due || '');
+        if (dueA.length >= 10 && dueB.length >= 10) {
+          return dueA.localeCompare(dueB);
         }
-        return parseDueDayHelper(a.due) - parseDueDayHelper(b.due);
+        return parseDueDayHelper(dueA) - parseDueDayHelper(dueB);
       });
   }, [selectedGroupedExpenseName, activeMonthTransactions]);
 
   // Summaries Calculations
-  const inc = settings?.monthlyIncome?.[currentMonthKey] || settings?.income || 0;
-  const bal = settings?.monthlyBalance?.[currentMonthKey] || settings?.balance || 0;
-  const ext = settings?.extras?.[currentMonthKey] || 0;
+  const inc = Number(settings?.monthlyIncome?.[currentMonthKey] ?? settings?.income) || 0;
+  const bal = Number(settings?.monthlyBalance?.[currentMonthKey] ?? settings?.balance) || 0;
+  const ext = Number(settings?.extras?.[currentMonthKey]) || 0;
 
   // Cobranças pagas no mês corrente (somadas à renda deste mês)
   const cobrancasRecebidasNoMes = useMemo(() => {
-    const list = settings?.cobrancas || [];
+    const list = Array.isArray(settings?.cobrancas) ? settings.cobrancas.filter(Boolean) : [];
     return list.reduce((sum, c) => {
       // If it has recorded payments (installments or partial payments)
-      if (c.payments && c.payments.length > 0) {
+      if (Array.isArray(c?.payments) && c.payments.length > 0) {
         const monthPayments = c.payments
-          .filter(p => p.monthKey === currentMonthKey)
-          .reduce((pSum, p) => pSum + (p.amount || 0), 0);
+          .filter(p => p?.monthKey === currentMonthKey)
+          .reduce((pSum, p) => pSum + (Number(p?.amount) || 0), 0);
         return sum + monthPayments;
       }
       // Fallback for legacy single payment
-      if (c.status === 'pago' && (c.paidMonthKey === currentMonthKey || (!c.paidMonthKey && c.monthKey === currentMonthKey))) {
-        return sum + (c.paidAmount || c.amount || 0);
+      if (c?.status === 'pago' && (c.paidMonthKey === currentMonthKey || (!c.paidMonthKey && c.monthKey === currentMonthKey))) {
+        return sum + (Number(c.paidAmount ?? c.amount) || 0);
       }
       return sum;
     }, 0);
@@ -3124,11 +3157,11 @@ function MainApp() {
   // Total funds active (Renda base + Reserva + Ganhos Extras + Cobranças Pagas)
   const totalInflowsSum = inc + bal + ext + cobrancasRecebidasNoMes;
 
-  const totalSpentInMonth = activeMonthTransactions.reduce((sum, t) => sum + t.amount, 0);
-  const totalPaidInMonth = activeMonthTransactions.reduce((sum, t) => sum + (t?.paid_amount || 0), 0);
+  const totalSpentInMonth = activeMonthTransactions.reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const totalPaidInMonth = activeMonthTransactions.reduce((sum, t) => sum + (Number(t?.paid_amount) || 0), 0);
   const totalSpentFixoAndVariavel = activeMonthTransactions
-    .filter(t => t.type === 'fixos' || t.type === 'variaveis')
-    .reduce((sum, t) => sum + t.amount, 0);
+    .filter(t => t?.type === 'fixos' || t?.type === 'variaveis')
+    .reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
   const leftoverCash = totalInflowsSum - totalSpentInMonth;
 
   // Unpaid total estimate for fixed, variables, and installments of the month
@@ -3189,9 +3222,9 @@ function MainApp() {
   const pendingTotalDebt = pendingFixos + pendingVariaveis + pendingParcelas;
 
   // Categorical summaries for quick widgets
-  const fixosSum = activeMonthTransactions.filter(t => t.type === 'fixos' || (t.type as string) === 'contas').reduce((sum, t) => sum + t.amount, 0);
-  const variableSum = activeMonthTransactions.filter(t => t.type === 'variaveis').reduce((sum, t) => sum + t.amount, 0);
-  const parcelasSum = activeMonthTransactions.filter(t => t.type === 'parcelas').reduce((sum, t) => sum + t.amount, 0);
+  const fixosSum = activeMonthTransactions.filter(t => t?.type === 'fixos' || (t?.type as string) === 'contas').reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const variableSum = activeMonthTransactions.filter(t => t?.type === 'variaveis').reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
+  const parcelasSum = activeMonthTransactions.filter(t => t?.type === 'parcelas').reduce((sum, t) => sum + (Number(t?.amount) || 0), 0);
   const renderSummaryCardsMobile = () => {
     if (activeTab === 'goals' || activeTab === 'settings' || activeTab === 'admin') {
       return null;
@@ -7693,6 +7726,22 @@ class AppErrorBoundary extends React.Component<
     console.error('AppErrorBoundary caught error:', error, info);
   }
 
+  handleClearCacheAndReload = () => {
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('finpro_cache_')) {
+          keysToRemove.push(k);
+        }
+      }
+      keysToRemove.forEach(k => localStorage.removeItem(k));
+    } catch {
+      // Ignore storage cleanup errors
+    }
+    window.location.reload();
+  };
+
   render() {
     if (this.state.hasError) {
       return (
@@ -7707,13 +7756,27 @@ class AppErrorBoundary extends React.Component<
             <p className="text-xs text-slate-400 leading-relaxed">
               O sistema encontrou uma falha temporária logo após iniciar. Clique abaixo para recarregar com segurança.
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer border-none"
-            >
-              Recarregar Sistema
-            </button>
+            {this.state.errorMessage && (
+              <p className="text-[11px] font-mono text-rose-300/80 bg-rose-950/30 border border-rose-500/20 rounded-xl px-3 py-2 break-words">
+                {this.state.errorMessage}
+              </p>
+            )}
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="w-full py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer border-none"
+              >
+                Recarregar Sistema
+              </button>
+              <button
+                type="button"
+                onClick={this.handleClearCacheAndReload}
+                className="w-full py-2.5 px-4 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold text-[11px] uppercase tracking-wider transition-all cursor-pointer border border-white/10"
+              >
+                Limpar Cache Local e Recarregar
+              </button>
+            </div>
           </div>
         </div>
       );

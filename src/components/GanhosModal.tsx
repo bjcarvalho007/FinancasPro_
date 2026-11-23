@@ -328,46 +328,53 @@ export default function GanhosModal({
   const activeMonthBalance = settings?.monthlyBalance?.[currentMonthKey] ?? settings?.balance ?? 0;
   const activeMonthExtras = settings?.extras?.[currentMonthKey] ?? 0;
 
-  const cobrancasAll = useMemo(() => settings?.cobrancas || [], [settings?.cobrancas]);
+  const cobrancasAll = useMemo(
+    () => (Array.isArray(settings?.cobrancas) ? settings.cobrancas.filter(Boolean) : []),
+    [settings?.cobrancas]
+  );
 
   // Cobranças pagas no mês ativo (somadas na renda do mês)
   const cobrancasPagasNoMes = useMemo(() => {
     return cobrancasAll.reduce((sum, c) => {
-      if (c.payments && c.payments.length > 0) {
+      if (Array.isArray(c?.payments) && c.payments.length > 0) {
         const monthSum = c.payments
-          .filter(p => p.monthKey === currentMonthKey)
-          .reduce((pAcc, p) => pAcc + (p.amount || 0), 0);
+          .filter(p => p?.monthKey === currentMonthKey)
+          .reduce((pAcc, p) => pAcc + (Number(p?.amount) || 0), 0);
         return sum + monthSum;
       }
-      if (c.status === 'pago' && (c.paidMonthKey === currentMonthKey || (!c.paidMonthKey && c.monthKey === currentMonthKey))) {
-        return sum + (c.paidAmount || c.amount || 0);
+      if (c?.status === 'pago' && (c.paidMonthKey === currentMonthKey || (!c.paidMonthKey && c.monthKey === currentMonthKey))) {
+        return sum + (Number(c.paidAmount ?? c.amount) || 0);
       }
       return sum;
     }, 0);
   }, [cobrancasAll, currentMonthKey]);
 
   // Total de Entradas no Mês
-  const totalGanhosMes = activeMonthIncome + activeMonthBalance + activeMonthExtras + cobrancasPagasNoMes;
+  const totalGanhosMes = (Number(activeMonthIncome) || 0) + (Number(activeMonthBalance) || 0) + (Number(activeMonthExtras) || 0) + cobrancasPagasNoMes;
 
   // Extra earnings list
-  const extraEarningsAll = useMemo(() => settings?.extraEarnings || [], [settings?.extraEarnings]);
+  const extraEarningsAll = useMemo(
+    () => (Array.isArray(settings?.extraEarnings) ? settings.extraEarnings.filter(Boolean) : []),
+    [settings?.extraEarnings]
+  );
   const filteredExtraEarnings = useMemo(() => {
     return extraEarningsAll.filter(item => {
       if (extrasFilterMode === 'current') {
-        return item.monthKey === currentMonthKey;
+        return item?.monthKey === currentMonthKey;
       }
       return true;
-    }).sort((a, b) => b.date.localeCompare(a.date));
+    }).sort((a, b) => String(b?.date || '').localeCompare(String(a?.date || '')));
   }, [extraEarningsAll, extrasFilterMode, currentMonthKey]);
 
-  const totalFilteredExtras = filteredExtraEarnings.reduce((acc, it) => acc + it.amount, 0);
+  const totalFilteredExtras = filteredExtraEarnings.reduce((acc, it) => acc + (Number(it?.amount) || 0), 0);
 
   // Cobranças list filtered
   const filteredCobrancas = useMemo(() => {
     return cobrancasAll.filter(item => {
-      const hasMonthPayment = (item.payments || []).some(p => p.monthKey === currentMonthKey);
-      const isRefMonth = item.monthKey === currentMonthKey || item.paidMonthKey === currentMonthKey;
-      const isPending = item.status !== 'pago';
+      const payments = Array.isArray(item?.payments) ? item.payments : [];
+      const hasMonthPayment = payments.some(p => p?.monthKey === currentMonthKey);
+      const isRefMonth = item?.monthKey === currentMonthKey || item?.paidMonthKey === currentMonthKey;
+      const isPending = item?.status !== 'pago';
 
       // Scope filter
       if (cobrancasScopeFilter === 'current') {
@@ -375,63 +382,64 @@ export default function GanhosModal({
       }
       // Status filter
       if (cobrancasStatusFilter !== 'all') {
-        if (cobrancasStatusFilter === 'pago' && item.status !== 'pago') return false;
-        if (cobrancasStatusFilter === 'pendente' && item.status === 'pago') return false;
+        if (cobrancasStatusFilter === 'pago' && item?.status !== 'pago') return false;
+        if (cobrancasStatusFilter === 'pendente' && item?.status === 'pago') return false;
       }
       // Search filter
       if (cobrancaSearch.trim()) {
         const query = cobrancaSearch.toLowerCase();
-        const matchName = item.debtorName.toLowerCase().includes(query);
-        const matchDesc = item.description?.toLowerCase().includes(query);
+        const matchName = String(item?.debtorName || '').toLowerCase().includes(query);
+        const matchDesc = String(item?.description || '').toLowerCase().includes(query);
         if (!matchName && !matchDesc) return false;
       }
       return true;
     }).sort((a, b) => {
       // Pending/parcial first, then by date
-      if (a.status !== b.status) {
-        return a.status !== 'pago' ? -1 : 1;
+      if (a?.status !== b?.status) {
+        return a?.status !== 'pago' ? -1 : 1;
       }
-      return (b.dueDate || b.createdAt).localeCompare(a.dueDate || a.createdAt);
+      return String(b?.dueDate || b?.createdAt || '').localeCompare(String(a?.dueDate || a?.createdAt || ''));
     });
   }, [cobrancasAll, cobrancasScopeFilter, cobrancasStatusFilter, cobrancaSearch, currentMonthKey]);
 
   // Cobranças metrics
   const totalCobrancasPendentes = useMemo(() => {
     return cobrancasAll.reduce((sum, c) => {
-      if (c.status === 'pago') return sum;
-      const targetTotal = c.totalWithInterest || c.totalAmount || c.amount;
-      const paid = c.paidAmount ?? ((c.payments || []).reduce((s, p) => s + (p.amount || 0), 0));
-      const remaining = c.remainingAmount !== undefined ? c.remainingAmount : Math.max(0, targetTotal - paid);
+      if (c?.status === 'pago') return sum;
+      const targetTotal = Number(c?.totalWithInterest ?? c?.totalAmount ?? c?.amount) || 0;
+      const payments = Array.isArray(c?.payments) ? c.payments : [];
+      const paid = c?.paidAmount !== undefined ? Number(c.paidAmount) || 0 : payments.reduce((s, p) => s + (Number(p?.amount) || 0), 0);
+      const remaining = c?.remainingAmount !== undefined ? Number(c.remainingAmount) || 0 : Math.max(0, targetTotal - paid);
       return sum + remaining;
     }, 0);
   }, [cobrancasAll]);
 
   const totalCobrancasQuitadas = useMemo(() => {
     return cobrancasAll.reduce((sum, c) => {
-      if (c.payments && c.payments.length > 0) {
-        return sum + c.payments.reduce((s, p) => s + (p.amount || 0), 0);
+      if (Array.isArray(c?.payments) && c.payments.length > 0) {
+        return sum + c.payments.reduce((s, p) => s + (Number(p?.amount) || 0), 0);
       }
-      if (c.status === 'pago') {
-        return sum + (c.paidAmount || c.amount || 0);
+      if (c?.status === 'pago') {
+        return sum + (Number(c.paidAmount ?? c.amount) || 0);
       }
-      return sum + (c.paidAmount || 0);
+      return sum + (Number(c?.paidAmount) || 0);
     }, 0);
   }, [cobrancasAll]);
 
   const totalCobrancasGeral = useMemo(() => {
-    return cobrancasAll.reduce((sum, c) => sum + (c.totalWithInterest || c.totalAmount || c.amount), 0);
+    return cobrancasAll.reduce((sum, c) => sum + (Number(c?.totalWithInterest ?? c?.totalAmount ?? c?.amount) || 0), 0);
   }, [cobrancasAll]);
 
   // Monthly income history list
   const incomeHistoryEntries = useMemo(() => {
-    const map = settings?.monthlyIncome || {};
+    const map = settings?.monthlyIncome && typeof settings.monthlyIncome === 'object' ? settings.monthlyIncome : {};
     const entries = Object.entries(map).map(([mKey, val]) => ({
       monthKey: mKey,
-      income: val,
-      balance: settings?.monthlyBalance?.[mKey] || 0
+      income: Number(val) || 0,
+      balance: Number(settings?.monthlyBalance?.[mKey]) || 0
     }));
     // Sort descending by monthKey
-    return entries.sort((a, b) => b.monthKey.localeCompare(a.monthKey));
+    return entries.sort((a, b) => String(b?.monthKey || '').localeCompare(String(a?.monthKey || '')));
   }, [settings?.monthlyIncome, settings?.monthlyBalance]);
 
   if (!isOpen) return null;

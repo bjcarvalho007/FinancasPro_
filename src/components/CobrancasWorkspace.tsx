@@ -28,7 +28,9 @@ import {
   X,
   MessageCircle,
   UserCheck,
-  ArrowUpDown
+  ArrowUpDown,
+  Copy,
+  Send
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -92,6 +94,7 @@ export default function CobrancasWorkspace({
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [expandedDebtors, setExpandedDebtors] = useState<Record<string, boolean>>({});
   const [expandedHistories, setExpandedHistories] = useState<Record<string, boolean>>({});
 
   // Create / Edit Modal State
@@ -115,6 +118,11 @@ export default function CobrancasWorkspace({
   const [paymentDate, setPaymentDate] = useState<string>(todayIso);
   const [paymentNote, setPaymentNote] = useState<string>('');
   const [isSubmittingPayment, setIsSubmittingPayment] = useState<boolean>(false);
+
+  // WhatsApp Billing Modal State
+  const [whatsappCobranca, setWhatsappCobranca] = useState<CobrancaItem | null>(null);
+  const [whatsappMode, setWhatsappMode] = useState<'parcela' | 'total' | 'custom'>('parcela');
+  const [whatsappCustomAmountStr, setWhatsappCustomAmountStr] = useState<string>('');
 
   // Delete Confirmation Modal State
   const [deletingCobranca, setDeletingCobranca] = useState<CobrancaItem | null>(null);
@@ -274,6 +282,10 @@ export default function CobrancasWorkspace({
       });
   }, [cobrancasAll, scopeFilter, statusFilter, sortBy, searchQuery, currentMonthKey, todayIso]);
 
+  const toggleDebtorDetails = (cobId: string) => {
+    setExpandedDebtors(prev => ({ ...prev, [cobId]: !prev[cobId] }));
+  };
+
   const toggleHistory = (cobId: string) => {
     setExpandedHistories(prev => ({ ...prev, [cobId]: !prev[cobId] }));
   };
@@ -423,11 +435,54 @@ export default function CobrancasWorkspace({
     }
   };
 
-  const buildWhatsAppHref = (item: CobrancaItem, remaining: number) => {
-    const dueStr = item.dueDate ? ` com vencimento em ${item.dueDate.split('-').reverse().join('/')}` : '';
-    const descStr = item.description ? ` (${item.description})` : '';
-    const msg = `Olá, ${item.debtorName}! Tudo bem? Passando para lembrar da cobrança${descStr} no valor restante de ${formatCurrency(remaining)}${dueStr}. Qualquer dúvida me avise!`;
-    return `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  const openWhatsappModal = (item: CobrancaItem) => {
+    const m = getItemMetrics(item);
+    const defaultParcel = Math.min(m.installmentVal, m.remaining);
+    setWhatsappCobranca(item);
+    setWhatsappMode(m.installments > 1 ? 'parcela' : 'total');
+    setWhatsappCustomAmountStr(formatCurrency(defaultParcel > 0 ? defaultParcel : m.remaining));
+  };
+
+  const generateWhatsappMessage = (
+    item: CobrancaItem,
+    mode: 'parcela' | 'total' | 'custom',
+    customAmount: number
+  ): string => {
+    const m = getItemMetrics(item);
+    const parcelValue = Math.min(m.installmentVal, m.remaining);
+    const nextInstallmentNumber = Math.min(m.installments, m.paymentsList.length + 1);
+    const descPart = item.description ? ` referente a ${item.description}` : '';
+    const duePart = item.dueDate ? `\nVencimento previsto: ${item.dueDate.split('-').reverse().join('/')}.` : '';
+    const monthLabel = formatMonthKey(currentMonthKey);
+
+    if (mode === 'parcela') {
+      const parcelTag =
+        m.installments > 1 ? `parcela ${nextInstallmentNumber}/${m.installments} (${monthLabel})` : `cobrança de ${monthLabel}`;
+      return (
+        `Olá, ${item.debtorName}! Tudo bem?\n\n` +
+        `Passando com cordialidade para lembrar sobre a ${parcelTag}${descPart}, no valor de ${formatCurrency(parcelValue)}.` +
+        `${duePart}\n\n` +
+        `Assim que o pagamento for realizado, por gentileza me avise para que eu possa registrar a baixa por aqui. Muito obrigado pela atenção!`
+      );
+    }
+
+    if (mode === 'total') {
+      return (
+        `Olá, ${item.debtorName}! Tudo bem?\n\n` +
+        `Passando com cordialidade para alinharmos sobre o valor total em aberto${descPart}, atualmente em ${formatCurrency(m.remaining)}.` +
+        `${duePart}\n\n` +
+        `Caso já tenha efetuado o pagamento ou precise combinar a melhor forma, fico à disposição. Muito obrigado pela atenção!`
+      );
+    }
+
+    const validCustom = Math.max(0, customAmount);
+    return (
+      `Olá, ${item.debtorName}! Tudo bem?\n\n` +
+      `Passando com cordialidade para lembrar sobre o pagamento${descPart}, no valor combinado de ${formatCurrency(validCustom)}.` +
+      `\nSaldo total em aberto: ${formatCurrency(m.remaining)}.` +
+      `${duePart}\n\n` +
+      `Assim que realizar o pagamento, por gentileza me avise para que eu dê baixa por aqui. Muito obrigado pela atenção!`
+    );
   };
 
   if (!isOpen) return null;
@@ -782,7 +837,7 @@ export default function CobrancasWorkspace({
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pb-8">
+            <div className="space-y-3 pb-8">
               {filteredCobrancas.map(item => {
                 const m = getItemMetrics(item);
                 const paymentsCount = m.paymentsList.length;
@@ -797,12 +852,14 @@ export default function CobrancasWorkspace({
                     ? Number(item.paidAmount || item.amount) || 0
                     : 0);
 
-                const isExpanded = !!expandedHistories[item.id];
+                const isDetailsOpen = !!expandedDebtors[item.id];
+                const isHistoryOpen = !!expandedHistories[item.id];
+                const isPaidInMonth = paidInCurrentMonth > 0;
 
                 return (
                   <div
                     key={item.id}
-                    className={`p-4 sm:p-5 rounded-2xl border flex flex-col justify-between gap-3.5 transition-colors ${
+                    className={`rounded-2xl border transition-colors overflow-hidden ${
                       m.isQuitado
                         ? isLight
                           ? 'bg-emerald-50/40 border-emerald-200'
@@ -816,22 +873,38 @@ export default function CobrancasWorkspace({
                         : 'bg-[#0d1323] border-white/10'
                     }`}
                   >
-                    {/* Card Header */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
+                    {/* Compact Summary Row (Click to Expand All Details) */}
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => toggleDebtorDetails(item.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          toggleDebtorDetails(item.id);
+                        }
+                      }}
+                      className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition-colors ${
+                        isLight ? 'hover:bg-slate-50/80' : 'hover:bg-white/[0.02]'
+                      }`}
+                    >
+                      {/* Left: Avatar + Name + Payment Status */}
+                      <div className="flex items-center gap-3 min-w-0">
                         <div
                           className={`w-10 h-10 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border ${
                             m.isQuitado
                               ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                               : m.isOverdue
                               ? 'bg-rose-500/15 text-rose-400 border-rose-500/30'
+                              : isPaidInMonth
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
                               : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
                           }`}
                         >
                           {item.debtorName.charAt(0).toUpperCase()}
                         </div>
 
-                        <div className="min-w-0 space-y-1">
+                        <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-bold text-sm sm:text-base leading-tight truncate">
                               {item.debtorName}
@@ -841,258 +914,318 @@ export default function CobrancasWorkspace({
                               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 inline-flex items-center gap-1">
                                 <CheckCircle2 className="w-3 h-3" /> Quitado
                               </span>
+                            ) : isPaidInMonth ? (
+                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 inline-flex items-center gap-1">
+                                <CheckCircle2 className="w-3 h-3" /> Pago no mês
+                              </span>
                             ) : m.isOverdue ? (
                               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-400 inline-flex items-center gap-1">
                                 <AlertTriangle className="w-3 h-3" /> Vencida
                               </span>
-                            ) : paymentsCount > 0 ? (
-                              <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 inline-flex items-center gap-1">
-                                <Clock className="w-3 h-3" /> Em Andamento ({paymentsCount}/{m.installments})
-                              </span>
                             ) : (
                               <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 inline-flex items-center gap-1">
-                                <Clock className="w-3 h-3" /> Pendente ({m.installments}x)
+                                <Clock className="w-3 h-3" /> Não pago
                               </span>
                             )}
-
-                            {item.interestRatePercent && item.interestRatePercent > 0 ? (
-                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 inline-flex items-center gap-0.5">
-                                <Percent className="w-2.5 h-2.5" /> +{item.interestRatePercent}% juros
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {item.description && (
-                            <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
-                              {item.description}
-                            </p>
-                          )}
-
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 pt-0.5">
-                            {item.startDate && (
-                              <span className="inline-flex items-center gap-1 font-mono">
-                                <Calendar className="w-3 h-3" />
-                                Início: {item.startDate.split('-').reverse().join('/')}
-                              </span>
-                            )}
-                            {item.dueDate && (
-                              <span
-                                className={`inline-flex items-center gap-1 font-mono font-bold ${
-                                  m.isOverdue ? 'text-rose-500' : 'text-amber-500'
-                                }`}
-                              >
-                                <Clock className="w-3 h-3" />
-                                Venc.: {item.dueDate.split('-').reverse().join('/')}
-                              </span>
-                            )}
-                            {item.monthKey && (
-                              <span className="inline-flex items-center gap-1 font-semibold text-sky-400">
-                                Comp.: {formatMonthKey(item.monthKey)}
-                              </span>
-                            )}
-                            <span className="inline-flex items-center gap-1 font-mono">
-                              <Layers className="w-3 h-3" />
-                              {m.installments}x de {formatCurrency(m.installmentVal)}
-                            </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Top-right Quick Icon Tools: Edit, WhatsApp, Delete */}
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => openEditModal(item)}
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center cursor-pointer transition-colors ${
-                            isLight
-                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-600'
-                              : 'bg-white/5 hover:bg-white/10 text-slate-300'
-                          }`}
-                          title="Editar cobrança"
-                          aria-label="Editar cobrança"
-                        >
-                          <Pencil className="w-3.5 h-3.5" />
-                        </button>
-
-                        {!m.isQuitado && (
-                          <a
-                            href={buildWhatsAppHref(item, m.remaining)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="w-8 h-8 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 flex items-center justify-center transition-colors"
-                            title="Enviar lembrete pelo WhatsApp"
-                            aria-label="Enviar lembrete pelo WhatsApp"
-                          >
-                            <MessageCircle className="w-3.5 h-3.5" />
-                          </a>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setDeletingCobranca(item)}
-                          className="w-8 h-8 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 flex items-center justify-center cursor-pointer transition-colors"
-                          title="Excluir cobrança"
-                          aria-label="Excluir cobrança"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Financial Progress Box */}
-                    <div
-                      className={`p-3.5 rounded-xl border space-y-2.5 ${
-                        isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/60 border-white/5'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between text-xs font-bold">
-                        <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>
-                          Progresso: <strong className="text-emerald-400 font-mono">{m.progressPercent}%</strong>
-                        </span>
-                        <span className="text-[11px] text-slate-400 font-mono">
-                          {paymentsCount} de {m.installments} {m.installments === 1 ? 'parcela' : 'parcelas'}
-                        </span>
-                      </div>
-
-                      <div className={`w-full h-2 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-slate-800'}`}>
-                        <div
-                          className={`h-full transition-all duration-500 ${
-                            m.isQuitado ? 'bg-emerald-500' : m.isOverdue ? 'bg-rose-500' : 'bg-amber-500'
-                          }`}
-                          style={{ width: `${m.progressPercent}%` }}
-                        />
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 pt-0.5">
-                        <div>
-                          <div className="text-[9.5px] uppercase font-bold text-slate-500">Total Devido</div>
-                          <div className="text-xs sm:text-sm font-black font-mono tabular-nums mt-0.5">
-                            {formatCurrency(m.totalTarget)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[9.5px] uppercase font-bold text-emerald-500">Já Recebido</div>
-                          <div className="text-xs sm:text-sm font-black font-mono tabular-nums text-emerald-400 mt-0.5">
-                            {formatCurrency(m.totalPaid)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[9.5px] uppercase font-bold text-amber-500">Restante</div>
-                          <div className="text-xs sm:text-sm font-black font-mono tabular-nums text-amber-400 mt-0.5">
-                            {formatCurrency(m.remaining)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {paidInCurrentMonth > 0 && (
-                        <div className="pt-2 border-t border-white/5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-400">
-                          <Sparkles className="w-3.5 h-3.5 shrink-0" />
-                          <span>
-                            +{formatCurrency(paidInCurrentMonth)} recebido em {formatMonthKey(currentMonthKey)} (somado à renda)
-                          </span>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Primary Action Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {!m.isQuitado ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleOpenPayModal(item)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-                            >
-                              <Check className="w-4 h-4" />
-                              <span>Pagar Parcela ({formatCurrency(Math.min(m.installmentVal, m.remaining))})</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => onToggleCobrancaStatus(item.id, currentMonthKey)}
-                              className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
-                                isLight
-                                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
-                                  : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/10'
+                      {/* Right: Valor Devido + Valor Pago no Mês + Quick WhatsApp + Expand Chevron */}
+                      <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-5 shrink-0 pl-13 sm:pl-0">
+                        <div className="flex items-center gap-4 sm:gap-6">
+                          <div>
+                            <div className="text-[9.5px] uppercase font-bold text-slate-500">Valor Devido</div>
+                            <div
+                              className={`text-xs sm:text-sm font-black font-mono tabular-nums ${
+                                m.isQuitado ? 'text-slate-400 line-through' : 'text-amber-400'
                               }`}
                             >
-                              Quitar Total
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => onToggleCobrancaStatus(item.id)}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border ${
-                              isLight
-                                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
-                                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/10'
-                            }`}
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Reabrir Cobrança</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {m.paymentsList.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => toggleHistory(item.id)}
-                          className={`text-[11px] font-bold flex items-center gap-1 cursor-pointer py-1.5 px-2.5 rounded-xl transition-colors ${
-                            isLight ? 'hover:bg-slate-100 text-slate-600' : 'hover:bg-white/5 text-slate-400'
-                          }`}
-                        >
-                          <History className="w-3.5 h-3.5" />
-                          <span>Histórico ({m.paymentsList.length})</span>
-                          {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Expandable Payment History */}
-                    {isExpanded && m.paymentsList.length > 0 && (
-                      <div className="space-y-1.5 pt-2 border-t border-white/5">
-                        {m.paymentsList.map((p, idx) => (
-                          <div
-                            key={p.id}
-                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
-                              isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-950/70 border-white/5'
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">
-                                ✓
-                              </div>
-                              <div className="min-w-0">
-                                <div className="font-bold text-[11px] truncate">
-                                  {p.note || `Parcela ${p.installmentNumber || idx + 1}`}
-                                </div>
-                                <div className="text-[10px] text-slate-500 flex items-center gap-2">
-                                  <span>{p.date ? p.date.split('-').reverse().join('/') : '-'}</span>
-                                  <span className="text-emerald-400 font-semibold">
-                                    Renda de {formatMonthKey(p.monthKey)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="font-mono font-bold text-emerald-400 text-xs">
-                                +{formatCurrency(p.amount)}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => onDeleteCobrancaPayment(item.id, p.id)}
-                                className="w-6 h-6 rounded-md hover:bg-rose-500/20 text-rose-500 flex items-center justify-center cursor-pointer transition-colors"
-                                title="Desfazer pagamento"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+                              {formatCurrency(m.isQuitado ? m.totalTarget : m.remaining)}
                             </div>
                           </div>
-                        ))}
+
+                          <div>
+                            <div className="text-[9.5px] uppercase font-bold text-slate-500">Pago no Mês</div>
+                            <div
+                              className={`text-xs sm:text-sm font-black font-mono tabular-nums ${
+                                isPaidInMonth ? 'text-emerald-400' : isLight ? 'text-slate-400' : 'text-slate-500'
+                              }`}
+                            >
+                              {formatCurrency(paidInCurrentMonth)}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          {!m.isQuitado && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openWhatsappModal(item);
+                              }}
+                              className="h-8 px-2.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/25 flex items-center gap-1.5 text-[11px] font-bold cursor-pointer transition-colors"
+                              title="Cobrar via WhatsApp"
+                              aria-label="Cobrar via WhatsApp"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                              <span className="hidden sm:inline">Cobrar</span>
+                            </button>
+                          )}
+
+                          <div
+                            className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                              isLight ? 'bg-slate-100 text-slate-500' : 'bg-white/5 text-slate-400'
+                            }`}
+                          >
+                            {isDetailsOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Expanded Details Panel (Visible ONLY when user clicks the debtor) */}
+                    {isDetailsOpen && (
+                      <div
+                        className={`px-4 pb-4 pt-3 border-t space-y-3.5 ${
+                          isLight ? 'border-slate-200 bg-slate-50/60' : 'border-white/5 bg-slate-950/30'
+                        }`}
+                      >
+                        {/* Description, Dates & Toolbar */}
+                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                          <div className="space-y-1.5 min-w-0">
+                            {item.description && (
+                              <p className={`text-xs font-medium ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
+                                {item.description}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
+                              {item.startDate && (
+                                <span className="inline-flex items-center gap-1 font-mono">
+                                  <Calendar className="w-3 h-3" />
+                                  Início: {item.startDate.split('-').reverse().join('/')}
+                                </span>
+                              )}
+                              {item.dueDate && (
+                                <span
+                                  className={`inline-flex items-center gap-1 font-mono font-bold ${
+                                    m.isOverdue ? 'text-rose-500' : 'text-amber-500'
+                                  }`}
+                                >
+                                  <Clock className="w-3 h-3" />
+                                  Venc.: {item.dueDate.split('-').reverse().join('/')}
+                                </span>
+                              )}
+                              {item.monthKey && (
+                                <span className="inline-flex items-center gap-1 font-semibold text-sky-400">
+                                  Comp.: {formatMonthKey(item.monthKey)}
+                                </span>
+                              )}
+                              <span className="inline-flex items-center gap-1 font-mono">
+                                <Layers className="w-3 h-3" />
+                                {m.installments}x de {formatCurrency(m.installmentVal)}
+                              </span>
+                              {item.interestRatePercent && item.interestRatePercent > 0 ? (
+                                <span className="inline-flex items-center gap-0.5 text-indigo-400 font-bold">
+                                  <Percent className="w-3 h-3" />+{item.interestRatePercent}% juros
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          {/* Edit / Delete quick tools */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className={`px-2.5 h-8 rounded-xl flex items-center gap-1.5 text-[11px] font-bold cursor-pointer transition-colors border ${
+                                isLight
+                                  ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                                  : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                              }`}
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Editar</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setDeletingCobranca(item)}
+                              className="px-2.5 h-8 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 flex items-center gap-1.5 text-[11px] font-bold cursor-pointer transition-colors"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              <span>Excluir</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Financial Progress Box */}
+                        <div
+                          className={`p-3.5 rounded-xl border space-y-2.5 ${
+                            isLight ? 'bg-white border-slate-200' : 'bg-slate-950/60 border-white/5'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between text-xs font-bold">
+                            <span className={isLight ? 'text-slate-600' : 'text-slate-400'}>
+                              Progresso: <strong className="text-emerald-400 font-mono">{m.progressPercent}%</strong>
+                            </span>
+                            <span className="text-[11px] text-slate-400 font-mono">
+                              {paymentsCount} de {m.installments} {m.installments === 1 ? 'parcela' : 'parcelas'}
+                            </span>
+                          </div>
+
+                          <div className={`w-full h-2 rounded-full overflow-hidden ${isLight ? 'bg-slate-200' : 'bg-slate-800'}`}>
+                            <div
+                              className={`h-full transition-all duration-500 ${
+                                m.isQuitado ? 'bg-emerald-500' : m.isOverdue ? 'bg-rose-500' : 'bg-amber-500'
+                              }`}
+                              style={{ width: `${m.progressPercent}%` }}
+                            />
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2 pt-0.5">
+                            <div>
+                              <div className="text-[9.5px] uppercase font-bold text-slate-500">Total Devido</div>
+                              <div className="text-xs sm:text-sm font-black font-mono tabular-nums mt-0.5">
+                                {formatCurrency(m.totalTarget)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9.5px] uppercase font-bold text-emerald-500">Já Recebido</div>
+                              <div className="text-xs sm:text-sm font-black font-mono tabular-nums text-emerald-400 mt-0.5">
+                                {formatCurrency(m.totalPaid)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-[9.5px] uppercase font-bold text-amber-500">Restante</div>
+                              <div className="text-xs sm:text-sm font-black font-mono tabular-nums text-amber-400 mt-0.5">
+                                {formatCurrency(m.remaining)}
+                              </div>
+                            </div>
+                          </div>
+
+                          {paidInCurrentMonth > 0 && (
+                            <div className="pt-2 border-t border-white/5 flex items-center gap-1.5 text-[11px] font-bold text-emerald-400">
+                              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                              <span>
+                                +{formatCurrency(paidInCurrentMonth)} recebido em {formatMonthKey(currentMonthKey)} (somado à renda)
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Primary Action Row */}
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!m.isQuitado ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenPayModal(item)}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+                                >
+                                  <Check className="w-4 h-4" />
+                                  <span>Pagar Parcela ({formatCurrency(Math.min(m.installmentVal, m.remaining))})</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => onToggleCobrancaStatus(item.id, currentMonthKey)}
+                                  className={`px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
+                                    isLight
+                                      ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/10'
+                                  }`}
+                                >
+                                  Quitar Total
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => openWhatsappModal(item)}
+                                  className="px-3 py-2 rounded-xl text-xs font-bold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 cursor-pointer transition-colors"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" />
+                                  <span>Cobrar no WhatsApp</span>
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onToggleCobrancaStatus(item.id)}
+                                className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                                  isLight
+                                    ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-white/10'
+                                }`}
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>Reabrir Cobrança</span>
+                              </button>
+                            )}
+                          </div>
+
+                          {m.paymentsList.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => toggleHistory(item.id)}
+                              className={`text-[11px] font-bold flex items-center gap-1 cursor-pointer py-1.5 px-2.5 rounded-xl transition-colors ${
+                                isLight ? 'hover:bg-slate-200/70 text-slate-600' : 'hover:bg-white/5 text-slate-400'
+                              }`}
+                            >
+                              <History className="w-3.5 h-3.5" />
+                              <span>Histórico ({m.paymentsList.length})</span>
+                              {isHistoryOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Expandable Payment History */}
+                        {isHistoryOpen && m.paymentsList.length > 0 && (
+                          <div className="space-y-1.5 pt-2 border-t border-white/5">
+                            {m.paymentsList.map((p, idx) => (
+                              <div
+                                key={p.id}
+                                className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs ${
+                                  isLight ? 'bg-white border-slate-200' : 'bg-slate-950/70 border-white/5'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] font-bold shrink-0">
+                                    ✓
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="font-bold text-[11px] truncate">
+                                      {p.note || `Parcela ${p.installmentNumber || idx + 1}`}
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 flex items-center gap-2">
+                                      <span>{p.date ? p.date.split('-').reverse().join('/') : '-'}</span>
+                                      <span className="text-emerald-400 font-semibold">
+                                        Renda de {formatMonthKey(p.monthKey)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="font-mono font-bold text-emerald-400 text-xs">
+                                    +{formatCurrency(p.amount)}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => onDeleteCobrancaPayment(item.id, p.id)}
+                                    className="w-6 h-6 rounded-md hover:bg-rose-500/20 text-rose-500 flex items-center justify-center cursor-pointer transition-colors"
+                                    title="Desfazer pagamento"
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -1619,6 +1752,210 @@ export default function CobrancasWorkspace({
                     </button>
                   </div>
                 </form>
+              </motion.div>
+            </div>
+          );
+        })()}
+      </AnimatePresence>
+
+      {/* Modal: WhatsApp Cobrança Personalizada */}
+      <AnimatePresence>
+        {whatsappCobranca && (() => {
+          const item = whatsappCobranca;
+          const m = getItemMetrics(item);
+          const parcelValue = Math.min(m.installmentVal, m.remaining);
+          const customAmount = parseMoney(whatsappCustomAmountStr);
+          const messageText = generateWhatsappMessage(item, whatsappMode, customAmount);
+          const isValidAmount = whatsappMode !== 'custom' || customAmount > 0;
+          const waUrl = `https://wa.me/?text=${encodeURIComponent(messageText)}`;
+
+          return (
+            <div className="fixed inset-0 z-[75] flex items-center justify-center p-4 overflow-y-auto">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setWhatsappCobranca(null)}
+                className="fixed inset-0 bg-slate-950/80 backdrop-blur-md"
+              />
+
+              <motion.div
+                initial={{ scale: 0.95, y: 15 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.95, y: 15 }}
+                className={`w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 space-y-4 border ${
+                  isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-slate-900 border-white/10 text-white'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
+                      <MessageCircle className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm leading-tight">Cobrar via WhatsApp</h3>
+                      <p className="text-[11px] text-slate-400">
+                        Para: <strong>{item.debtorName}</strong>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWhatsappCobranca(null)}
+                    className="text-slate-400 hover:text-white cursor-pointer"
+                    aria-label="Fechar"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Option Selection */}
+                <div className="space-y-2">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Escolha o que cobrar
+                  </label>
+
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setWhatsappMode('parcela')}
+                      className={`p-3 rounded-xl border text-left flex items-center justify-between cursor-pointer transition-colors ${
+                        whatsappMode === 'parcela'
+                          ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
+                          : isLight
+                          ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                          : 'bg-slate-950/60 border-white/10 text-slate-300 hover:bg-white/5'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-bold">Parcela do mês</div>
+                        <div className="text-[10.5px] opacity-75">
+                          Cobra apenas a parcela atual ({formatMonthKey(currentMonthKey)})
+                        </div>
+                      </div>
+                      <span className="font-mono font-black text-xs">{formatCurrency(parcelValue)}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setWhatsappMode('total')}
+                      className={`p-3 rounded-xl border text-left flex items-center justify-between cursor-pointer transition-colors ${
+                        whatsappMode === 'total'
+                          ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
+                          : isLight
+                          ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                          : 'bg-slate-950/60 border-white/10 text-slate-300 hover:bg-white/5'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-bold">Todo valor em aberto</div>
+                        <div className="text-[10.5px] opacity-75">Cobra o saldo total restante da dívida</div>
+                      </div>
+                      <span className="font-mono font-black text-xs">{formatCurrency(m.remaining)}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setWhatsappMode('custom')}
+                      className={`p-3 rounded-xl border text-left flex items-center justify-between cursor-pointer transition-colors ${
+                        whatsappMode === 'custom'
+                          ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'
+                          : isLight
+                          ? 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                          : 'bg-slate-950/60 border-white/10 text-slate-300 hover:bg-white/5'
+                      }`}
+                    >
+                      <div>
+                        <div className="text-xs font-bold">Valor específico</div>
+                        <div className="text-[10.5px] opacity-75">Digite manualmente quanto deseja cobrar</div>
+                      </div>
+                      <span className="font-mono font-bold text-[11px]">Personalizado</span>
+                    </button>
+                  </div>
+
+                  {whatsappMode === 'custom' && (
+                    <div className="pt-1">
+                      <label className="block text-[10px] font-bold uppercase tracking-wider mb-1 text-slate-400">
+                        Informe o valor a cobrar *
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={whatsappCustomAmountStr}
+                        onChange={(e) => setWhatsappCustomAmountStr(handleMaskMoney(e.target.value))}
+                        placeholder="R$ 0,00"
+                        autoFocus
+                        className={`w-full text-sm font-mono font-black px-3.5 py-2.5 rounded-xl border focus:outline-none ${
+                          isLight
+                            ? 'bg-white border-slate-300 text-slate-900 focus:border-emerald-500'
+                            : 'bg-slate-950 border-white/10 text-emerald-400 focus:border-emerald-500'
+                        }`}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Live Polite Message Preview */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Prévia da Mensagem
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!isValidAmount}
+                      onClick={() => {
+                        navigator.clipboard?.writeText(messageText);
+                        showToast('Mensagem copiada!', 'success');
+                      }}
+                      className="text-[11px] font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer disabled:opacity-40"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copiar texto</span>
+                    </button>
+                  </div>
+                  <div
+                    className={`p-3 rounded-xl border text-xs whitespace-pre-line leading-relaxed max-h-40 overflow-y-auto ${
+                      isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-slate-950/70 border-white/10 text-slate-300'
+                    }`}
+                  >
+                    {messageText}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setWhatsappCobranca(null)}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer ${
+                      isLight ? 'bg-slate-200 text-slate-700' : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    Voltar
+                  </button>
+
+                  {isValidAmount ? (
+                    <a
+                      href={waUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setWhatsappCobranca(null)}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-xs flex items-center gap-1.5 shadow-md transition-colors"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Enviar no WhatsApp</span>
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => showToast('Informe um valor maior que zero para cobrar.', 'warning')}
+                      className="bg-emerald-600/50 text-white/70 font-bold px-5 py-2.5 rounded-xl text-xs flex items-center gap-1.5 cursor-not-allowed"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Enviar no WhatsApp</span>
+                    </button>
+                  )}
+                </div>
               </motion.div>
             </div>
           );

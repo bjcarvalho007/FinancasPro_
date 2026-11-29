@@ -6411,51 +6411,113 @@ function MainApp() {
                   </div>
                 </button>
 
-                {/* Option: Status do Plano (Clique para renovar ou escolher plano) */}
+                {/* Option: Status do Plano (Quantidade de dias a vencer + aviso para renovação antecipada) */}
                 {(() => {
+                  const daysLeft = hasActiveSubscription
+                    ? (subExpiryDetails?.diffDays ?? 0)
+                    : isWithinFiveDaysTrial
+                    ? (freeTrialExpiryDetails?.diffDays ?? 0)
+                    : 0;
+
+                  const daysLabel = isVIP
+                    ? 'VIP'
+                    : hasActiveSubscription && subExpiryDetails
+                    ? subExpiryDetails.diffHours <= 24
+                      ? 'Vence hoje'
+                      : subExpiryDetails.diffDays === 1
+                      ? '1 dia'
+                      : `${subExpiryDetails.diffDays} dias`
+                    : isWithinFiveDaysTrial && freeTrialExpiryDetails
+                    ? freeTrialExpiryDetails.diffHours <= 24
+                      ? 'Últimas horas'
+                      : freeTrialExpiryDetails.diffDays === 1
+                      ? '1 dia'
+                      : `${freeTrialExpiryDetails.diffDays} dias`
+                    : 'Expirado';
+
+                  const isUrgent = hasActiveSubscription && subExpiryDetails ? subExpiryDetails.diffDays <= 5 : !isVIP && !hasActiveSubscription;
+
                   const statusTitle = isVIP
                     ? 'Plano VIP Ativo'
                     : hasActiveSubscription
-                    ? subExpiryDetails?.isEndingSoon
-                      ? `Premium • Vence em ${subExpiryDetails.daysText}`
-                      : 'Plano Premium Ativo'
+                    ? 'Plano Premium Ativo'
                     : isWithinFiveDaysTrial
-                    ? 'Teste Gratuito Ativo'
+                    ? 'Teste Gratuito'
                     : 'Plano Expirado';
 
                   const statusSubtitle = isVIP
-                    ? 'Acesso liberado • Ver opções de planos'
-                    : hasActiveSubscription
-                    ? `Válido até ${subExpiryDetails?.expiryFormatted || '—'} • Clique para renovar`
+                    ? 'Acesso ilimitado • Ver planos'
+                    : hasActiveSubscription && subExpiryDetails
+                    ? `Vence em ${subExpiryDetails.expiryFormatted} • ${
+                        subExpiryDetails.diffDays <= 5 ? 'Renovar agora' : 'Clique para renovar'
+                      }`
                     : isWithinFiveDaysTrial && freeTrialExpiryDetails
-                    ? `Restam ${freeTrialExpiryDetails.daysText} • Escolher plano`
-                    : 'Clique para assinar ou renovar';
+                    ? `Expira em ${freeTrialExpiryDetails.expiryFormatted} • Assinar plano`
+                    : '0 dias restantes • Ativar plano';
 
-                  const badgeText = hasActiveSubscription || isVIP ? 'Renovar' : 'Assinar';
+                  const handlePlanCardClick = () => {
+                    setIsMobileMenuOpen(false);
+
+                    if (isVIP) {
+                      setConfirmModal({
+                        isOpen: true,
+                        title: 'Você já possui acesso VIP',
+                        message:
+                          'Sua conta já tem acesso VIP liberado sem necessidade de renovação. Deseja mesmo visualizar os planos de pagamento?',
+                        confirmText: 'Ver Planos',
+                        cancelText: 'Voltar',
+                        classNameConfirm: 'bg-amber-500 hover:bg-amber-600 text-slate-950',
+                        onConfirm: () => {
+                          setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                          setShowPaymentInfoModal(true);
+                        }
+                      });
+                      return;
+                    }
+
+                    if (hasActiveSubscription && subExpiryDetails && subExpiryDetails.diffDays > 5) {
+                      setConfirmModal({
+                        isOpen: true,
+                        title: `Ainda restam ${subExpiryDetails.diffDays} dias ativos`,
+                        message: `Seu plano Premium ainda está ativo por ${subExpiryDetails.daysText} (válido até ${subExpiryDetails.expiryFormatted}). Tem certeza que deseja renovar antecipadamente ou escolher outro plano agora?`,
+                        confirmText: 'Sim, Quero Renovar',
+                        cancelText: 'Manter Atual',
+                        classNameConfirm: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                        onConfirm: () => {
+                          setConfirmModal(prev => ({ ...prev, isOpen: false }));
+                          setShowPaymentInfoModal(true);
+                        }
+                      });
+                      return;
+                    }
+
+                    setShowPaymentInfoModal(true);
+                  };
 
                   return (
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsMobileMenuOpen(false);
-                        setShowPaymentInfoModal(true);
-                      }}
+                      onClick={handlePlanCardClick}
                       className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer text-left border ${
                         isVIP
                           ? theme === 'light'
                             ? 'bg-amber-50/90 hover:bg-amber-100/80 text-amber-900 border-amber-200'
                             : 'bg-amber-500/10 hover:bg-amber-500/15 text-amber-200 border-amber-500/25'
                           : hasActiveSubscription
-                          ? subExpiryDetails?.isEndingSoon
+                          ? isUrgent
                             ? theme === 'light'
                               ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
                               : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border-amber-500/30'
                             : theme === 'light'
                             ? 'bg-emerald-50/90 hover:bg-emerald-100/80 text-emerald-900 border-emerald-200'
                             : 'bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-200 border-emerald-500/25'
+                          : isWithinFiveDaysTrial
+                          ? theme === 'light'
+                            ? 'bg-sky-50/80 hover:bg-sky-100/80 text-sky-900 border-sky-200'
+                            : 'bg-sky-500/10 hover:bg-sky-500/15 text-sky-200 border-sky-500/25'
                           : theme === 'light'
-                          ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-700 border-slate-200/80'
-                          : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                          ? 'bg-rose-50 hover:bg-rose-100 text-rose-900 border-rose-200'
+                          : 'bg-rose-500/10 hover:bg-rose-500/15 text-rose-200 border-rose-500/25'
                       }`}
                     >
                       <div
@@ -6463,7 +6525,7 @@ function MainApp() {
                           isVIP
                             ? 'bg-amber-500/20 text-amber-400'
                             : hasActiveSubscription
-                            ? subExpiryDetails?.isEndingSoon
+                            ? isUrgent
                               ? 'bg-amber-500/20 text-amber-400'
                               : 'bg-emerald-500/20 text-emerald-400'
                             : isWithinFiveDaysTrial
@@ -6485,13 +6547,19 @@ function MainApp() {
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="text-xs font-extrabold truncate">{statusTitle}</span>
                           <span
-                            className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 ${
-                              hasActiveSubscription || isVIP
-                                ? 'bg-emerald-500/20 text-emerald-400'
-                                : 'bg-amber-500/20 text-amber-400'
+                            className={`text-[9.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 font-mono ${
+                              isVIP
+                                ? 'bg-amber-500/20 text-amber-400'
+                                : hasActiveSubscription
+                                ? daysLeft <= 5
+                                  ? 'bg-amber-500/20 text-amber-400'
+                                  : 'bg-emerald-500/20 text-emerald-400'
+                                : isWithinFiveDaysTrial
+                                ? 'bg-sky-500/20 text-sky-400'
+                                : 'bg-rose-500/20 text-rose-400'
                             }`}
                           >
-                            {badgeText}
+                            {daysLabel}
                           </span>
                         </div>
                         <span className="block text-[10px] font-normal text-slate-400 truncate mt-0.5">

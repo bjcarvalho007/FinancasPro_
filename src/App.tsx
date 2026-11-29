@@ -29,6 +29,8 @@ import ExtraEarningsManager from './components/ExtraEarningsManager';
 import AdminPanel from './components/AdminPanel';
 import GanhosModal from './components/GanhosModal';
 import GroupedExpensesModal from './components/GroupedExpensesModal';
+import UserProfileModal from './components/UserProfileModal';
+import CobrancasWorkspace from './components/CobrancasWorkspace';
 import { 
   TrendingUp, 
   Plus, 
@@ -73,7 +75,8 @@ import {
   HandCoins,
   MoreVertical,
   HelpCircle,
-  ExternalLink
+  ExternalLink,
+  User as UserIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LANGUAGES, Language, useLanguage, LanguageProvider, normalizeSafeCurrency } from './utils/i18n';
@@ -537,7 +540,9 @@ function MainApp() {
 
   // Income parameters custom configuration trigger modal
   const [isIncomeOpen, setIsIncomeOpen] = useState<boolean>(false);
-  const [ganhosInitialEnv, setGanhosInitialEnv] = useState<'renda' | 'extras' | 'cobrancas'>('renda');
+  const [ganhosInitialEnv, setGanhosInitialEnv] = useState<'renda' | 'extras'>('renda');
+  const [isCobrancasOpen, setIsCobrancasOpen] = useState<boolean>(false);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [isLogoutOpen, setIsLogoutOpen] = useState<boolean>(false);
   const [tempIncomeStr, setTempIncomeStr] = useState<string>('');
@@ -1859,15 +1864,7 @@ function MainApp() {
   };
 
   const handleOpenCobrancas = () => {
-    setGanhosInitialEnv('cobrancas');
-    const incVal = settings?.monthlyIncome?.[currentMonthKey] || settings?.income || 0;
-    const balVal = settings?.monthlyBalance?.[currentMonthKey] || settings?.balance || 0;
-    const ext = settings?.extras?.[currentMonthKey] || 0;
-
-    setTempIncomeStr(incVal > 0 ? formatCurrency(incVal) : '');
-    setTempBalanceStr(balVal > 0 ? formatCurrency(balVal) : '');
-    setTempExtraStr(ext > 0 ? formatCurrency(ext) : '');
-    setIsIncomeOpen(true);
+    setIsCobrancasOpen(true);
   };
 
   const pendingCobrancasCount = useMemo(() => {
@@ -2045,6 +2042,73 @@ function MainApp() {
         cobrancas: updatedList
       });
       triggerToast(`Cobrança de ${cobrancaData.debtorName} cadastrada (${installments}x de ${formatCurrency(perInstallment)})!`, 'success');
+    } catch (e) {
+      handleFirestoreError(e, OperationType.UPDATE, path);
+    }
+  };
+
+  const handleEditCobranca = async (
+    id: string,
+    updates: {
+      debtorName: string;
+      description?: string;
+      totalAmount: number;
+      installmentsCount: number;
+      interestRatePercent: number;
+      startDate?: string;
+      dueDate?: string;
+      monthKey: string;
+    }
+  ) => {
+    if (!user || !settings) return;
+    const path = `settings/${user.uid}`;
+    const currentList = settings.cobrancas || [];
+    const itemIndex = currentList.findIndex(c => c.id === id);
+    if (itemIndex === -1) return;
+
+    const existing = currentList[itemIndex];
+    const principal = Math.max(0, updates.totalAmount || 0);
+    const installments = Math.max(1, updates.installmentsCount || 1);
+    const interest = Math.max(0, updates.interestRatePercent || 0);
+    const withInterest =
+      interest > 0 ? Math.round(principal * (1 + interest / 100) * 100) / 100 : principal;
+    const perInstallment = Math.round((withInterest / installments) * 100) / 100;
+
+    const payments = existing.payments || [];
+    const totalPaid =
+      payments.length > 0
+        ? Math.round(payments.reduce((sum, p) => sum + (p.amount || 0), 0) * 100) / 100
+        : existing.paidAmount || 0;
+    const remaining = Math.max(0, Math.round((withInterest - totalPaid) * 100) / 100);
+    const newStatus: 'pendente' | 'parcial' | 'pago' =
+      remaining <= 0.01 ? 'pago' : totalPaid > 0 ? 'parcial' : 'pendente';
+
+    const updatedItem: CobrancaItem = {
+      ...existing,
+      debtorName: updates.debtorName,
+      description: updates.description,
+      amount: withInterest,
+      totalAmount: principal,
+      installmentsCount: installments,
+      interestRatePercent: interest,
+      totalWithInterest: withInterest,
+      installmentAmount: perInstallment,
+      paidAmount: totalPaid,
+      remainingAmount: remaining,
+      status: newStatus,
+      startDate: updates.startDate,
+      dueDate: updates.dueDate,
+      monthKey: updates.monthKey
+    };
+
+    const updatedList = [...currentList];
+    updatedList[itemIndex] = updatedItem;
+
+    try {
+      await updateDoc(doc(db, 'settings', user.uid), {
+        cobrancas: updatedList
+      });
+      triggerToast(`Cobrança de ${updates.debtorName} atualizada!`, 'success');
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, path);
     }
@@ -6193,7 +6257,7 @@ function MainApp() {
         </AnimatePresence>
       )}
 
-      {/* Central de Ganhos: Renda Mensal, Ganhos Extras e Cobranças */}
+      {/* Central de Ganhos: Renda Mensal e Ganhos Extras */}
       <GanhosModal
         isOpen={isIncomeOpen}
         onClose={() => setIsIncomeOpen(false)}
@@ -6205,11 +6269,56 @@ function MainApp() {
         onSaveMonthlyIncomeForMonth={handleSaveMonthlyIncomeForMonth}
         onAddExtraEarning={handleAddExtraEarning}
         onDeleteExtraEarning={handleDeleteExtraEarning}
+        showToast={triggerToast}
+      />
+
+      {/* Ambiente Completo em Tela Cheia: Cobranças & Valores a Receber */}
+      <CobrancasWorkspace
+        isOpen={isCobrancasOpen}
+        onClose={() => setIsCobrancasOpen(false)}
+        currentMonthKey={currentMonthKey}
+        onChangeMonth={handleMonthTurn}
+        settings={settings}
+        theme={theme}
         onAddCobranca={handleAddCobranca}
+        onEditCobranca={handleEditCobranca}
         onRegisterCobrancaPayment={handleRegisterCobrancaPayment}
         onDeleteCobrancaPayment={handleDeleteCobrancaPayment}
         onToggleCobrancaStatus={handleToggleCobrancaStatus}
         onDeleteCobranca={handleDeleteCobranca}
+        showToast={triggerToast}
+      />
+
+      {/* Área do Usuário: Meu Perfil (Nome de usuário, dados da conta e senha) */}
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        user={user}
+        userProfile={userProfile}
+        theme={theme}
+        isVIP={isVIP}
+        hasActiveSubscription={hasActiveSubscription}
+        subExpiryFormatted={subExpiryDetails?.expiryFormatted || null}
+        onProfileUpdated={(newUsername: string) => {
+          setUserProfile((prev: any) => {
+            const updated = {
+              ...(prev || {}),
+              uid: user?.uid || '',
+              email: user?.email || '',
+              username: newUsername,
+              displayName: newUsername,
+              username_configured: true,
+              needs_username_prompt: false
+            };
+            if (user?.uid) {
+              saveLocalUserCache(user.uid, 'profile', updated);
+            }
+            return updated;
+          });
+          try {
+            localStorage.setItem('finpro_last_username', newUsername);
+          } catch {}
+        }}
         showToast={triggerToast}
       />
 
@@ -6243,11 +6352,11 @@ function MainApp() {
               <div className="p-4 border-b border-slate-100 dark:border-white/5 flex items-center justify-between">
                 <div className="flex items-center gap-2.5 truncate">
                   <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-400 font-black text-sm shrink-0">
-                    {userProfile?.name?.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || 'F'}
+                    {(userProfile?.username || userProfile?.name || user?.displayName || user?.email || 'F').charAt(0).toUpperCase()}
                   </div>
                   <div className="truncate text-left">
                     <p className="text-xs font-bold truncate leading-tight">
-                      {userProfile?.name || user?.displayName || 'Minha Conta'}
+                      {userProfile?.username || userProfile?.name || user?.displayName || 'Minha Conta'}
                     </p>
                     <p className="text-[10px] text-slate-400 truncate mt-0.5">
                       {user?.email || ''}
@@ -6273,6 +6382,125 @@ function MainApp() {
                 <div className="px-2 py-1 text-[10px] font-black uppercase tracking-widest text-slate-400 text-left">
                   Menu Principal
                 </div>
+
+                {/* Option: Meu Perfil */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    setIsProfileModalOpen(true);
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer text-left border ${
+                    isProfileModalOpen
+                      ? theme === 'light'
+                        ? 'bg-indigo-50 text-indigo-700 border-indigo-200 shadow-xs'
+                        : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                      : theme === 'light'
+                      ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-700 border-slate-200/60'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/5'
+                  }`}
+                >
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                    <UserIcon className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 truncate">
+                    <span className="block text-xs font-extrabold">Meu Perfil</span>
+                    <span className="block text-[10px] font-normal text-slate-400 truncate">
+                      Nome de usuário, conta e senha
+                    </span>
+                  </div>
+                </button>
+
+                {/* Option: Status do Plano (Clique para renovar ou escolher plano) */}
+                {(() => {
+                  const statusTitle = isVIP
+                    ? 'Plano VIP Ativo'
+                    : hasActiveSubscription
+                    ? subExpiryDetails?.isEndingSoon
+                      ? `Premium • Vence em ${subExpiryDetails.daysText}`
+                      : 'Plano Premium Ativo'
+                    : isWithinFiveDaysTrial
+                    ? 'Teste Gratuito Ativo'
+                    : 'Plano Expirado';
+
+                  const statusSubtitle = isVIP
+                    ? 'Acesso liberado • Ver opções de planos'
+                    : hasActiveSubscription
+                    ? `Válido até ${subExpiryDetails?.expiryFormatted || '—'} • Clique para renovar`
+                    : isWithinFiveDaysTrial && freeTrialExpiryDetails
+                    ? `Restam ${freeTrialExpiryDetails.daysText} • Escolher plano`
+                    : 'Clique para assinar ou renovar';
+
+                  const badgeText = hasActiveSubscription || isVIP ? 'Renovar' : 'Assinar';
+
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setShowPaymentInfoModal(true);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer text-left border ${
+                        isVIP
+                          ? theme === 'light'
+                            ? 'bg-amber-50/90 hover:bg-amber-100/80 text-amber-900 border-amber-200'
+                            : 'bg-amber-500/10 hover:bg-amber-500/15 text-amber-200 border-amber-500/25'
+                          : hasActiveSubscription
+                          ? subExpiryDetails?.isEndingSoon
+                            ? theme === 'light'
+                              ? 'bg-amber-50 hover:bg-amber-100 text-amber-900 border-amber-200'
+                              : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-200 border-amber-500/30'
+                            : theme === 'light'
+                            ? 'bg-emerald-50/90 hover:bg-emerald-100/80 text-emerald-900 border-emerald-200'
+                            : 'bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-200 border-emerald-500/25'
+                          : theme === 'light'
+                          ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-700 border-slate-200/80'
+                          : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                      }`}
+                    >
+                      <div
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                          isVIP
+                            ? 'bg-amber-500/20 text-amber-400'
+                            : hasActiveSubscription
+                            ? subExpiryDetails?.isEndingSoon
+                              ? 'bg-amber-500/20 text-amber-400'
+                              : 'bg-emerald-500/20 text-emerald-400'
+                            : isWithinFiveDaysTrial
+                            ? 'bg-sky-500/15 text-sky-400'
+                            : 'bg-rose-500/15 text-rose-400'
+                        }`}
+                      >
+                        {isVIP ? (
+                          <Crown className="w-4 h-4" />
+                        ) : hasActiveSubscription ? (
+                          <Sparkles className="w-4 h-4" />
+                        ) : isWithinFiveDaysTrial ? (
+                          <Clock className="w-4 h-4" />
+                        ) : (
+                          <AlertCircle className="w-4 h-4" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-extrabold truncate">{statusTitle}</span>
+                          <span
+                            className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md shrink-0 ${
+                              hasActiveSubscription || isVIP
+                                ? 'bg-emerald-500/20 text-emerald-400'
+                                : 'bg-amber-500/20 text-amber-400'
+                            }`}
+                          >
+                            {badgeText}
+                          </span>
+                        </div>
+                        <span className="block text-[10px] font-normal text-slate-400 truncate mt-0.5">
+                          {statusSubtitle}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })()}
 
                 {/* Option: Ajustes (Configurações) */}
                 <button

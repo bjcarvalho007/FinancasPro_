@@ -231,15 +231,12 @@ function MainApp() {
     return () => clearTimeout(timer);
   }, []);
 
-  // Cache user name for instant personalized greeting on next start
+  // Remove any legacy unauthenticated username cache so logged-out startup never leaks names
   useEffect(() => {
-    const name = userProfile?.name || userProfile?.displayName || user?.displayName;
-    if (name) {
-      try {
-        localStorage.setItem('finpro_last_username', name);
-      } catch (e) {}
-    }
-  }, [userProfile?.name, userProfile?.displayName, user?.displayName]);
+    try {
+      localStorage.removeItem('finpro_last_username');
+    } catch (e) {}
+  }, []);
   
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [currency, setCurrency] = useState<'BRL' | 'USD' | 'EUR'>('BRL');
@@ -593,20 +590,29 @@ function MainApp() {
   }, [t, lang]);
 
   const formattedUserName = useMemo(() => {
+    if (!user) return '';
     const rawUsername = typeof userProfile?.username === 'string' ? userProfile.username.trim() : '';
     if (rawUsername !== '') {
       return rawUsername;
     }
-    const rawDisplay = typeof user?.displayName === 'string' ? user.displayName.trim() : '';
+    const rawProfileName = typeof userProfile?.name === 'string' ? userProfile.name.trim() : '';
+    if (rawProfileName !== '') {
+      return rawProfileName;
+    }
+    const rawProfileDisplay = typeof userProfile?.displayName === 'string' ? userProfile.displayName.trim() : '';
+    if (rawProfileDisplay !== '') {
+      return rawProfileDisplay;
+    }
+    const rawDisplay = typeof user.displayName === 'string' ? user.displayName.trim() : '';
     if (rawDisplay !== '') {
       return rawDisplay;
     }
-    if (typeof user?.email === 'string' && user.email.trim() !== '') {
+    if (typeof user.email === 'string' && user.email.trim() !== '') {
       const emailPrefix = user.email.split('@')[0] || 'Usuário';
       return emailPrefix.charAt(0).toUpperCase() + emailPrefix.slice(1);
     }
     return 'Usuário';
-  }, [userProfile?.username, user?.displayName, user?.email]);
+  }, [user, userProfile?.username, userProfile?.name, userProfile?.displayName]);
 
   const isWithinFiveDaysTrial = useMemo(() => {
     if (!user) return false;
@@ -898,6 +904,9 @@ function MainApp() {
         }
       } else {
         lastSyncedBillsSignatureRef.current = '';
+        try {
+          localStorage.removeItem('finpro_last_username');
+        } catch (e) {}
       }
     });
     return () => {
@@ -2513,7 +2522,11 @@ function MainApp() {
   const executeLogout = async () => {
     setIsLogoutOpen(false);
     try {
+      try {
+        localStorage.removeItem('finpro_last_username');
+      } catch (e) {}
       await signOut(auth);
+      setUserProfile(null);
       triggerToast('Sessão encerrada com sucesso.', 'success');
     } catch (e) {
       triggerToast('Ocorreu uma falha ao desconectar.', 'error');
@@ -3597,7 +3610,12 @@ function MainApp() {
   const isLoadingAll = loadingUser || (user ? loadingProfile : false) || minSplashLoading;
 
   if (isLoadingAll) {
-    return <SplashLoader userName={userProfile?.name || userProfile?.displayName || user?.displayName} />;
+    return (
+      <SplashLoader
+        isLoggedIn={Boolean(user)}
+        userName={user ? formattedUserName : undefined}
+      />
+    );
   }
 
   if (!user) {
@@ -6315,9 +6333,6 @@ function MainApp() {
             }
             return updated;
           });
-          try {
-            localStorage.setItem('finpro_last_username', newUsername);
-          } catch {}
         }}
         showToast={triggerToast}
       />

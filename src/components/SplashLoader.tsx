@@ -3,10 +3,11 @@ import { motion } from 'motion/react';
 import { TrendingUp, Sun, Sunset, Moon, Sparkles, ShieldCheck } from 'lucide-react';
 
 interface SplashLoaderProps {
+  isLoggedIn?: boolean;
   userName?: string;
 }
 
-export default function SplashLoader({ userName }: SplashLoaderProps) {
+export default function SplashLoader({ isLoggedIn = false, userName }: SplashLoaderProps) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [statusText, setStatusText] = useState('Iniciando ambiente seguro...');
@@ -24,7 +25,7 @@ export default function SplashLoader({ userName }: SplashLoaderProps) {
     };
   }, []);
 
-  // Time-of-day greeting determination
+  // Time-of-day greeting determination (only displayed when user is logged in)
   const greetingInfo = useMemo(() => {
     const hour = new Date().getHours();
     
@@ -43,23 +44,15 @@ export default function SplashLoader({ userName }: SplashLoaderProps) {
       salutation = 'Boa noite';
     }
 
-    // Determine first name if available
-    let name = userName?.trim();
-    if (!name && typeof window !== 'undefined') {
-      try {
-        const cached = localStorage.getItem('finpro_last_username');
-        if (cached) name = cached.trim();
-      } catch (e) {}
-    }
-
-    const firstName = name ? name.split(' ')[0] : '';
+    // Only expose username when the user is actively authenticated
+    const cleanUserName = isLoggedIn && typeof userName === 'string' ? userName.trim() : '';
     
     return {
       period,
       salutation,
-      firstName
+      displayUserName: cleanUserName
     };
-  }, [userName]);
+  }, [isLoggedIn, userName]);
 
   // Subtle floating background particles
   const particles = useMemo(() => {
@@ -197,37 +190,57 @@ export default function SplashLoader({ userName }: SplashLoaderProps) {
         </div>
 
         {/* ==================================================== */}
-        {/* 2. TIME-BASED GREETING ("Bom dia / Boa noite") */}
+        {/* 2. GREETING (ONLY WHEN LOGGED IN) OR NEUTRAL INTRO */}
         {/* ==================================================== */}
         <motion.div
+          key={isLoggedIn ? 'authenticated-intro' : 'guest-intro'}
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2, ease: "easeOut" }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
           className="text-center flex flex-col items-center"
         >
-          {/* Small Time Kicker Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-bold tracking-wide mb-2 shadow-sm">
-            {greetingInfo.period === 'morning' && <Sun className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
-            {greetingInfo.period === 'afternoon' && <Sunset className="w-3.5 h-3.5 text-orange-400 animate-pulse" />}
-            {greetingInfo.period === 'night' && <Moon className="w-3.5 h-3.5 text-indigo-300 animate-pulse" />}
-            <span>{greetingInfo.salutation}!</span>
-          </div>
+          {isLoggedIn ? (
+            <>
+              {/* Small Time Kicker Badge */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-bold tracking-wide mb-2 shadow-sm">
+                {greetingInfo.period === 'morning' && <Sun className="w-3.5 h-3.5 text-amber-400 animate-pulse" />}
+                {greetingInfo.period === 'afternoon' && <Sunset className="w-3.5 h-3.5 text-orange-400 animate-pulse" />}
+                {greetingInfo.period === 'night' && <Moon className="w-3.5 h-3.5 text-indigo-300 animate-pulse" />}
+                <span>{greetingInfo.salutation}!</span>
+              </div>
 
-          {/* Main Welcome Message */}
-          <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
-            {greetingInfo.firstName ? (
-              <>
-                Olá, <span className="text-emerald-400">{greetingInfo.firstName}</span>!
-              </>
-            ) : (
-              'Bem-vindo de volta!'
-            )}
-          </h2>
+              {/* Main Welcome Message with Username */}
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
+                {greetingInfo.displayUserName ? (
+                  <>
+                    Olá, <span className="text-emerald-400">{greetingInfo.displayUserName}</span>!
+                  </>
+                ) : (
+                  'Bem-vindo de volta!'
+                )}
+              </h2>
 
-          {greetingInfo.firstName && (
-            <p className="text-xs text-slate-400 font-medium mt-0.5">
-              Bem-vindo de volta ao seu painel
-            </p>
+              <p className="text-xs text-slate-400 font-medium mt-0.5">
+                Bem-vindo de volta ao seu painel
+              </p>
+            </>
+          ) : (
+            <>
+              {/* Neutral Kicker Badge when not logged in */}
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-bold tracking-wide mb-2 shadow-sm">
+                <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                <span>Ambiente Seguro</span>
+              </div>
+
+              {/* Neutral Title */}
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-snug">
+                Finanças<span className="text-emerald-400">Pro</span>
+              </h2>
+
+              <p className="text-xs text-slate-400 font-medium mt-0.5">
+                Seu controle financeiro inteligente
+              </p>
+            </>
           )}
 
           {/* Brand Signature */}

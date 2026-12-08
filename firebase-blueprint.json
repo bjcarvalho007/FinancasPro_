@@ -129,6 +129,36 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["userId"]
+    },
+    "admin_notification": {
+      "title": "Admin Notification",
+      "description": "Alerts delivered to the administrator when new users register",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["new_user"] },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "maxLength": 200 },
+        "username": { "type": "string", "maxLength": 150 },
+        "planType": { "type": "string", "maxLength": 40 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 100 },
+        "readAt": { "type": "string", "format": "date-time", "maxLength": 100 }
+      },
+      "required": ["id", "type", "userId", "userEmail", "read", "createdAt"]
+    },
+    "deleted_account": {
+      "title": "Deleted Account",
+      "description": "Tombstone records for inactive accounts deleted by administrator",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "deletedBy": { "type": "string", "maxLength": 200 },
+        "deletedAt": { "type": "string", "format": "date-time", "maxLength": 100 },
+        "reason": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["uid", "email", "deletedBy", "deletedAt"]
     }
   },
   "firestore": {
@@ -167,6 +197,14 @@
     "/user_sync_cache/{userId}": {
       "schema": "user_sync_cache",
       "description": "Persistent financial cache for background notifications"
+    },
+    "/admin_notifications/{notifId}": {
+      "schema": "admin_notification",
+      "description": "New user registration alerts restricted to the system administrator"
+    },
+    "/deleted_accounts/{userId}": {
+      "schema": "deleted_account",
+      "description": "Removed inactive user tombstones preventing accidental recreation"
     }
   }
 }

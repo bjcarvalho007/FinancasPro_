@@ -225,10 +225,14 @@ export default function SettingsPanel({
           : null;
 
       if (auth.currentUser && sub) {
+        const idToken = await auth.currentUser.getIdToken().catch(() => null);
         // 1. Send subscription & current bills/cobrancas/goals to Express API for background sweeps
         await fetch('/api/push/subscribe', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+          },
           body: JSON.stringify({
             userId: auth.currentUser.uid,
             subscription: sub,

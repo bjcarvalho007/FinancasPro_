@@ -1,13 +1,13 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
     // Global Safety Net: Default to deny all
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Phase 3: Primitives Definition
+    // Primitives Definition
     function isSignedIn() {
       return request.auth != null;
     }
@@ -28,11 +28,19 @@ service cloud.firestore {
       return resource.data;
     }
 
+    // Strict Admin Check: ONLY bjcarvalho07@gmail.com with verified email
+    function isAdminUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'bjcarvalho07@gmail.com';
+    }
+
     // Entity validator definitions
     function isValidUser(data) {
       return (!data.keys().hasAny(['uid']) || data.uid == request.auth.uid)
         && (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 200))
         && (!data.keys().hasAny(['displayName']) || (data.displayName is string && data.displayName.size() <= 150))
+        && (!data.keys().hasAny(['username']) || (data.username is string && data.username.size() <= 150))
         && (!data.keys().hasAny(['photoURL']) || (data.photoURL is string && data.photoURL.size() <= 1000));
     }
 
@@ -102,104 +110,172 @@ service cloud.firestore {
         && data.read is bool;
     }
 
-    function isValidTokenPago(data) {
-      return data.token is string && data.token.size() <= 128
-        && data.email is string && data.email.size() <= 200
-        && data.used is bool
-        && (!data.keys().hasAny(['userId']) || (data.userId is string && data.userId.size() <= 128))
-        && (!data.keys().hasAny(['usedAt']) || (data.usedAt is string && data.usedAt.size() <= 100))
-        && (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 100));
+    function isValidPushSubscription(data) {
+      return data.userId == request.auth.uid
+        && data.id is string && data.id.size() <= 128
+        && data.subscription is string && data.subscription.size() > 0 && data.subscription.size() <= 4096
+        && (!data.keys().hasAny(['createdAt']) || (data.createdAt is string && data.createdAt.size() <= 100))
+        && (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 100));
     }
 
-    function isAdminUser() {
-      return isSignedIn() 
-        && request.auth.token.email_verified == true 
-        && request.auth.token.email == 'bjcarvalho07@gmail.com';
+    function isValidAdminNotification(data) {
+      return data.keys().hasAll(['id', 'type', 'userId', 'userEmail', 'read', 'createdAt'])
+        && data.keys().hasOnly(['id', 'type', 'userId', 'userEmail', 'username', 'planType', 'read', 'createdAt', 'readAt'])
+        && isValidId(data.id)
+        && data.type is string && data.type == 'new_user'
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() > 0 && data.userEmail.size() <= 200
+        && data.read is bool
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 100
+        && (!data.keys().hasAny(['username']) || (data.username is string && data.username.size() <= 150))
+        && (!data.keys().hasAny(['planType']) || (data.planType is string && data.planType.size() <= 40))
+        && (!data.keys().hasAny(['readAt']) || (data.readAt is string && data.readAt.size() <= 100));
+    }
+
+    function isValidDeletedAccount(data) {
+      return data.keys().hasAll(['uid', 'email', 'deletedBy', 'deletedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'deletedBy', 'deletedAt', 'reason'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 200
+        && data.email != 'bjcarvalho07@gmail.com'
+        && data.deletedBy is string && data.deletedBy == 'bjcarvalho07@gmail.com'
+        && data.deletedAt is string && data.deletedAt.size() > 0 && data.deletedAt.size() <= 100
+        && (!data.keys().hasAny(['reason']) || (data.reason is string && data.reason.size() <= 200));
     }
 
     // Rules for Collections
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdminUser();
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdminUser());
       allow list: if isAdminUser();
-      allow create: if isOwner(userId) && isValidUser(incoming());
-      allow update: if isOwner(userId) && isValidUser(incoming()) || isAdminUser();
-      allow delete: if isAdminUser();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUser(incoming());
+      allow update: if isValidId(userId) && ((isOwner(userId) && isValidUser(incoming())) || isAdminUser());
+      allow delete: if isValidId(userId) && isAdminUser() && userId != request.auth.uid;
 
       match /login_history/{logId} {
-        allow read, list, create, update: if isOwner(userId) || isAdminUser();
+        allow get: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
+        allow list: if isOwner(userId) || isAdminUser();
+        allow create: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
+        allow update: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
+        allow delete: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
       }
     }
 
     match /transactions/{transactionId} {
-      allow get, delete: if isSignedIn() && existing().userId == request.auth.uid;
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isValidId(transactionId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(transactionId) && isValidTransaction(incoming());
       allow update: if isSignedIn() && isValidId(transactionId) && existing().userId == request.auth.uid && isValidTransaction(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(transactionId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
     match /categories/{categoryId} {
-      allow get, delete: if isSignedIn() && existing().userId == request.auth.uid;
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isValidId(categoryId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(categoryId) && isValidCategory(incoming());
       allow update: if isSignedIn() && isValidId(categoryId) && existing().userId == request.auth.uid && isValidCategory(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(categoryId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
     match /goals/{goalId} {
-      allow get, delete: if isSignedIn() && existing().userId == request.auth.uid;
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isValidId(goalId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(goalId) && isValidGoal(incoming());
       allow update: if isSignedIn() && isValidId(goalId) && existing().userId == request.auth.uid && isValidGoal(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(goalId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
     match /settings/{userId} {
-      allow get: if isOwner(userId);
-      allow create: if isOwner(userId) && isValidSetting(incoming());
-      allow update: if isOwner(userId) && isValidSetting(incoming()) && incoming().userId == existing().userId;
-      allow delete: if isOwner(userId);
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+      allow create: if isValidId(userId) && isOwner(userId) && isValidSetting(incoming());
+      allow update: if isValidId(userId) && isOwner(userId) && isValidSetting(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdminUser());
     }
 
     match /notifications/{notificationId} {
-      allow get, delete: if isSignedIn() && existing().userId == request.auth.uid;
-      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get: if isValidId(notificationId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming());
       allow update: if isSignedIn() && isValidId(notificationId) && existing().userId == request.auth.uid && isValidNotification(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(notificationId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
     match /push_subscriptions/{subId} {
-      allow get: if true;
-      allow list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get: if isValidId(subId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidId(subId) && isValidPushSubscription(incoming());
+      allow update: if isSignedIn() && isValidId(subId) && existing().userId == request.auth.uid && isValidPushSubscription(incoming()) && incoming().userId == existing().userId;
+      allow delete: if isValidId(subId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
     match /user_sync_cache/{userId} {
-      allow get: if true;
-      allow list: if true;
-      allow create, update, delete: if isSignedIn();
+      allow get, delete: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+      allow list: if isAdminUser();
+      allow create, update: if isValidId(userId) && isOwner(userId);
     }
 
     match /notified_alerts/{alertId} {
-      allow get: if true;
-      allow list: if true;
-      allow create, update, delete: if true;
+      allow get, delete: if isValidId(alertId) && isAdminUser();
+      allow list: if isAdminUser();
+      allow create, update: if false;
     }
 
     match /registrations/{registrationId} {
-      allow get: if true;
+      allow get: if isValidId(registrationId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn() && isValidId(registrationId) && isValidRegistration(incoming());
       allow update: if isSignedIn() && isValidId(registrationId) && existing().userId == request.auth.uid && isValidRegistration(incoming()) && incoming().userId == existing().userId;
-      allow delete: if isSignedIn() && isValidId(registrationId) && existing().userId == request.auth.uid;
+      allow delete: if isValidId(registrationId) && (isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
     }
 
     match /tokens_pagos/{tokenId} {
-      allow get: if true;
+      allow get: if isValidId(tokenId);
+      allow list: if isAdminUser();
       allow create: if false; // Only server (firebase-admin) can create tokens
-      allow update: if isSignedIn()
+      allow update: if isValidId(tokenId)
+        && isSignedIn()
         && existing().used == false
         && incoming().used == true
         && incoming().userId == request.auth.uid
         && incoming().token == existing().token
         && incoming().email == existing().email;
       allow delete: if false;
+    }
+
+    match /admin_notifications/{notifId} {
+      allow get, delete: if isValidId(notifId) && isAdminUser();
+      allow list: if isAdminUser();
+      allow create: if isSignedIn()
+        && isValidId(notifId)
+        && notifId == ('new_user_' + request.auth.uid)
+        && isValidAdminNotification(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().read == false
+        && (!request.auth.token.keys().hasAny(['email']) || incoming().userEmail == request.auth.token.email);
+      allow update: if isValidId(notifId)
+        && isAdminUser()
+        && isValidAdminNotification(incoming())
+        && incoming().id == existing().id
+        && incoming().type == existing().type
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readAt']);
+    }
+
+    match /deleted_accounts/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+      allow list: if isAdminUser();
+      allow create: if isValidId(userId)
+        && isAdminUser()
+        && userId != request.auth.uid
+        && isValidDeletedAccount(incoming())
+        && incoming().uid == userId;
+      allow update: if isValidId(userId)
+        && isAdminUser()
+        && userId != request.auth.uid
+        && isValidDeletedAccount(incoming())
+        && incoming().uid == existing().uid;
+      allow delete: if isValidId(userId) && isAdminUser();
     }
   }
 }

@@ -327,6 +327,39 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
         needs_username_prompt: true
       }, { merge: true });
 
+      // Notify administrator of new user registration (Firestore alert + server Web Push / SMTP)
+      const normalizedRegisteredEmail = (registeredUser.email || email).toLowerCase().trim();
+      const signupPlanType = isTrialSignUp ? 'Trial' : 'MercadoPago';
+      try {
+        await setDoc(doc(db, 'admin_notifications', `new_user_${registeredUser.uid}`), {
+          id: `new_user_${registeredUser.uid}`,
+          type: 'new_user',
+          userId: registeredUser.uid,
+          userEmail: normalizedRegisteredEmail,
+          planType: signupPlanType,
+          read: false,
+          createdAt: nowIso
+        });
+      } catch (notifErr) {
+        console.warn('Aviso: falha ao gravar alerta de novo cadastro no Firestore:', notifErr);
+      }
+
+      registeredUser
+        .getIdToken()
+        .then((idToken) =>
+          fetch('/api/notify/new-user', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+              planType: signupPlanType
+            })
+          })
+        )
+        .catch(() => {});
+
       // Clean URL params after successful registration
       try {
         const cleanUrl = window.location.origin + window.location.pathname;

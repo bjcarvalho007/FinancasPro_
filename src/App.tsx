@@ -15,8 +15,10 @@ import {
   onSnapshot,
   setDoc,
   deleteDoc,
+  getDoc,
   getDocFromServer,
-  updateDoc
+  updateDoc,
+  limit
 } from 'firebase/firestore';
 import { Transaction, Category, Goal, Setting, AppNotification, ExtraEarning, ExtraGastoHistoryItem, CobrancaItem, CobrancaPayment } from './types';
 import AuthScreen from './components/AuthScreen';
@@ -171,11 +173,14 @@ function MainApp() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [settings, setSettings] = useState<Setting | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [adminUnreadNewUsersCount, setAdminUnreadNewUsersCount] = useState<number>(0);
   const [isFirebaseOffline, setIsFirebaseOffline] = useState<boolean>(false);
   const [minSplashLoading, setMinSplashLoading] = useState<boolean>(true);
   const pushSyncInFlightRef = useRef<boolean>(false);
   const lastPushSubscribeAtRef = useRef<number>(0);
   const lastSyncedBillsSignatureRef = useRef<string>('');
+  const adminSeenNotifIdsRef = useRef<Set<string>>(new Set());
+  const adminNotifInitializedRef = useRef<boolean>(false);
   
   // Instant local user data hydration from cache upon authentication
   useEffect(() => {
@@ -934,9 +939,13 @@ function MainApp() {
 
       // 1. Post subscription and complete current bills/cobrancas/goals to Express backend for OS background push
       const billsToSend = (currentBills && currentBills.length > 0) ? currentBills : transactions;
+      const idToken = await currentUser.getIdToken().catch(() => null);
       const subscribeRes = await fetch('/api/push/subscribe', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+        },
         body: JSON.stringify({
           userId: currentUser.uid,
           subscription: sub,
@@ -1233,41 +1242,63 @@ function MainApp() {
       syncData.paymentStatus = 'vip_access';
     }
 
-    setDoc(userRef, syncData, { merge: true }).catch((err) => {
-      console.warn("Erro ao sincronizar documento do usuário no Firestore:", err);
-    });
-
-    // Registrar histórico de login/acesso no Firestore
-    try {
-      const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
-      const platform = typeof navigator !== 'undefined' ? navigator.platform : '';
-      let device = 'Navegador Web';
-      if (/iphone/i.test(userAgent)) device = 'iPhone (iOS)';
-      else if (/ipad/i.test(userAgent)) device = 'iPad (iOS)';
-      else if (/android/i.test(userAgent)) device = 'Android (Mobile)';
-      else if (/windows/i.test(userAgent)) device = 'Windows (PC)';
-      else if (/macintosh|mac os x/i.test(userAgent)) device = 'Macintosh (Mac)';
-      else if (/linux/i.test(userAgent)) device = 'Linux (PC)';
-
-      const lastLoggedKey = `financas_last_login_log_${user.uid}`;
-      const lastLoggedTs = localStorage.getItem(lastLoggedKey);
-      const fiveMinsMs = 5 * 60 * 1000;
-
-      if (!lastLoggedTs || (Date.now() - parseInt(lastLoggedTs, 10)) > fiveMinsMs) {
-        localStorage.setItem(lastLoggedKey, Date.now().toString());
-        const logRef = doc(collection(db, 'users', user.uid, 'login_history'));
-        setDoc(logRef, {
-          timestamp: nowIso,
-          userAgent,
-          platform,
-          device,
-          screen: typeof window !== 'undefined' ? `${window.screen.width}x${window.screen.height}` : '',
-          type: 'Acesso / Login'
-        }).catch(() => {});
+    let cancelled = false;
+    const syncAndLogUserAccess = async () => {
+      try {
+        if (!ADMIN_EMAILS.includes(userEmail.toLowerCase().trim())) {
+          const deletedSnap = await getDoc(doc(db, 'deleted_accounts', user.uid)).catch(() => null);
+          if (deletedSnap && deletedSnap.exists()) {
+            if (!cancelled) {
+              triggerToast('Esta conta foi removida pelo administrador por inatividade.', 'warning');
+              await signOut(auth).catch(() => {});
+            }
+            return;
+          }
+        }
+      } catch {
+        // Proceed cleanly if tombstone check unavailable
       }
-    } catch (e) {
-      // Ignorar erros de log de login
-    }
+
+      if (cancelled) return;
+
+      setDoc(userRef, syncData, { merge: true }).catch((err) => {
+        console.warn("Erro ao sincronizar documento do usuário no Firestore:", err);
+      });
+
+      // Registrar histórico de login/acesso no Firestore
+      try {
+        const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+        const platform = typeof navigator !== 'undefined' ? navigator.platform : '';
+        let device = 'Navegador Web';
+        if (/iphone/i.test(userAgent)) device = 'iPhone (iOS)';
+        else if (/ipad/i.test(userAgent)) device = 'iPad (iOS)';
+        else if (/android/i.test(userAgent)) device = 'Android (Mobile)';
+        else if (/windows/i.test(userAgent)) device = 'Windows (PC)';
+        else if (/macintosh|mac os x/i.test(userAgent)) device = 'Macintosh (Mac)';
+        else if (/linux/i.test(userAgent)) device = 'Linux (PC)';
+
+        const lastLoggedKey = `financas_last_login_log_${user.uid}`;
+        const lastLoggedTs = localStorage.getItem(lastLoggedKey);
+        const fiveMinsMs = 5 * 60 * 1000;
+
+        if (!lastLoggedTs || (Date.now() - parseInt(lastLoggedTs, 10)) > fiveMinsMs) {
+          localStorage.setItem(lastLoggedKey, Date.now().toString());
+          const logRef = doc(collection(db, 'users', user.uid, 'login_history'));
+          setDoc(logRef, {
+            timestamp: nowIso,
+            userAgent,
+            platform,
+            device,
+            screen: typeof window !== 'undefined' ? `${window.screen.width}x${window.screen.height}` : '',
+            type: 'Acesso / Login'
+          }).catch(() => {});
+        }
+      } catch (e) {
+        // Ignorar erros de log de login
+      }
+    };
+
+    syncAndLogUserAccess();
 
     if (!getLocalUserCache(user.uid, 'profile', null)) {
       setLoadingProfile(true);
@@ -1313,10 +1344,75 @@ function MainApp() {
       setLoadingProfile(false);
     });
     return () => {
+      cancelled = true;
       clearTimeout(profileFallbackTimer);
       unsubUserProfile();
     };
   }, [user, VIP_EMAILS]);
+
+  // Live Admin stream for unread new-user signup alerts (strictly gated for bjcarvalho07@gmail.com)
+  useEffect(() => {
+    if (!user || !isAdmin) {
+      setAdminUnreadNewUsersCount(0);
+      adminSeenNotifIdsRef.current = new Set();
+      adminNotifInitializedRef.current = false;
+      return;
+    }
+
+    const qAdminAlerts = query(collection(db, 'admin_notifications'), limit(100));
+    const unsubAdminAlerts = onSnapshot(
+      qAdminAlerts,
+      (snapshot) => {
+        let unread = 0;
+        const newlyArrived: Array<{ id: string; userEmail: string; planType?: string }> = [];
+
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          if (data.read !== true) {
+            unread++;
+            if (adminNotifInitializedRef.current && !adminSeenNotifIdsRef.current.has(docSnap.id)) {
+              newlyArrived.push({
+                id: docSnap.id,
+                userEmail: String(data.userEmail || ''),
+                planType: String(data.planType || 'Trial')
+              });
+            }
+          }
+          adminSeenNotifIdsRef.current.add(docSnap.id);
+        });
+
+        adminNotifInitializedRef.current = true;
+        setAdminUnreadNewUsersCount(unread);
+
+        if (newlyArrived.length > 0) {
+          const latest = newlyArrived[0];
+          triggerToast(`👤 Novo usuário cadastrado: ${latest.userEmail}`, 'success', {
+            label: 'Ver no Admin',
+            onClick: () => setActiveTab('admin')
+          });
+
+          if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+            try {
+              const title = '👤 Novo Usuário no FinançasPro!';
+              const body = `${latest.userEmail} acabou de criar uma conta (${latest.planType || 'Trial'}).`;
+              if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.ready
+                  .then((reg) => reg.showNotification(title, { body, icon: '/app_icon.png', badge: '/app_icon.png', tag: `admin-new-user-${latest.id}` }))
+                  .catch(() => new Notification(title, { body, icon: '/app_icon.png' }));
+              } else {
+                new Notification(title, { body, icon: '/app_icon.png' });
+              }
+            } catch {}
+          }
+        }
+      },
+      (err) => {
+        console.warn('Aviso stream admin_notifications:', err);
+      }
+    );
+
+    return () => unsubAdminAlerts();
+  }, [user, isAdmin]);
 
   // Handle subscriber monthly check or update database accordingly
   useEffect(() => {
@@ -4208,7 +4304,12 @@ function MainApp() {
                     />
                   )}
                   <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? (theme === 'light' ? 'text-white' : 'text-indigo-400') : 'text-slate-400'}`} />
-                  <span className="truncate relative z-10">{item.label}</span>
+                  <span className="truncate relative z-10 flex-1">{item.label}</span>
+                  {item.id === 'admin' && adminUnreadNewUsersCount > 0 && (
+                    <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black leading-none shadow-sm animate-pulse">
+                      {adminUnreadNewUsersCount > 99 ? '99+' : adminUnreadNewUsersCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -4888,7 +4989,7 @@ function MainApp() {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
-            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+            className={`relative w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
               theme === 'light'
                 ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
                 : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
@@ -4897,6 +4998,14 @@ function MainApp() {
             aria-label="Menu de Opções"
           >
             <MoreVertical className="w-4.5 h-4.5 text-slate-400 group-hover:text-white" />
+            {isAdmin && adminUnreadNewUsersCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-white text-[9px] font-black flex items-center justify-center shadow-md ring-2 ring-slate-950 animate-pulse"
+                title={`${adminUnreadNewUsersCount} novo(s) cadastro(s)`}
+              >
+                {adminUnreadNewUsersCount > 9 ? '9+' : adminUnreadNewUsersCount}
+              </span>
+            )}
           </button>
 
           {/* Desktop Logout Button (PC) */}
@@ -7186,7 +7295,14 @@ function MainApp() {
                       <Crown className="w-4 h-4" />
                     </div>
                     <div className="flex-1 truncate">
-                      <span className="block text-xs font-extrabold">Painel Admin</span>
+                      <span className="flex items-center gap-2 text-xs font-extrabold">
+                        <span>Painel Admin</span>
+                        {adminUnreadNewUsersCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black leading-none">
+                            {adminUnreadNewUsersCount} novo{adminUnreadNewUsersCount > 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </span>
                       <span className="block text-[10px] font-normal text-slate-400 truncate">
                         Gerenciamento administrativo
                       </span>

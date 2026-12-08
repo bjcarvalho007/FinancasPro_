@@ -194,6 +194,60 @@ async function ensureVapidKeys() {
 const PUSH_SUBS_FILE = path.join(storageBaseDir, "push-subscriptions.json");
 const USER_BILLS_FILE = path.join(storageBaseDir, "user-bills-cache.json");
 const NOTIFIED_ALERTS_FILE = path.join(storageBaseDir, "notified-alerts-cache.json");
+const ADMIN_UIDS_FILE = path.join(storageBaseDir, "admin-uids-cache.json");
+const STRICT_ADMIN_EMAIL = "bjcarvalho07@gmail.com";
+
+function getLocalAdminUids(): string[] {
+  try {
+    if (fs.existsSync(ADMIN_UIDS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ADMIN_UIDS_FILE, "utf8"));
+      if (Array.isArray(parsed)) {
+        return parsed.filter((id) => typeof id === "string" && id.trim().length > 0);
+      }
+    }
+  } catch (e) {}
+  return [];
+}
+
+function saveLocalAdminUid(uid: string) {
+  try {
+    if (!uid || typeof uid !== "string") return;
+    const clean = uid.trim();
+    if (!clean) return;
+    const current = getLocalAdminUids();
+    if (!current.includes(clean)) {
+      current.push(clean);
+      fs.writeFileSync(ADMIN_UIDS_FILE, JSON.stringify(current, null, 2), "utf8");
+    }
+  } catch (e) {}
+}
+
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+async function verifyBearerFirebaseToken(req: express.Request): Promise<admin.auth.DecodedIdToken | null> {
+  try {
+    const authHeader = req.headers.authorization || "";
+    const match = typeof authHeader === "string" ? authHeader.match(/^Bearer\s+(.+)$/i) : null;
+    if (!match || !match[1]) return null;
+    const decoded = await admin.auth().verifyIdToken(match[1].trim());
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function isDecodedStrictAdmin(decoded: admin.auth.DecodedIdToken | null): boolean {
+  if (!decoded) return false;
+  const email = (decoded.email || "").toLowerCase().trim();
+  return decoded.email_verified === true && email === STRICT_ADMIN_EMAIL;
+}
 
 function getLocalSubscriptions(): { [userId: string]: any[] } {
   try {
@@ -1464,6 +1518,12 @@ app.post("/api/push/subscribe", async (req, res) => {
 
     saveLocalSubscription(userId, subscription);
 
+    // If caller authenticated as the strict admin, record this UID as an admin push receiver
+    const decoded = await verifyBearerFirebaseToken(req);
+    if (decoded && decoded.uid === userId && isDecodedStrictAdmin(decoded)) {
+      saveLocalAdminUid(userId);
+    }
+
     if (Array.isArray(bills) || Array.isArray(cobrancas) || Array.isArray(goals) || settingsSummary !== undefined || alertThresholdDays !== undefined) {
       saveLocalUserBills(userId, bills, { cobrancas, goals, settingsSummary, alertThresholdDays });
     }
@@ -1879,6 +1939,192 @@ app.post("/api/notify/email-and-push", async (req, res) => {
     emailStatus: emailDeliveryResult,
     pushStatus: pushDeliveryResult
   });
+});
+
+// API route 4: Notify administrator (Web Push + SMTP Email) when a new user completes registration
+app.post("/api/notify/new-user", async (req, res) => {
+  try {
+    const decoded = await verifyBearerFirebaseToken(req);
+    if (!decoded || !decoded.uid) {
+      return res.status(401).json({ error: "Autenticação obrigatória para registrar evento de cadastro." });
+    }
+
+    const uid = String(decoded.uid).trim();
+    if (!/^[a-zA-Z0-9_-]{1,128}$/.test(uid)) {
+      return res.status(400).json({ error: "Identificador de usuário inválido." });
+    }
+
+    const verifiedEmail = (decoded.email || "").toLowerCase().trim();
+    if (!verifiedEmail || verifiedEmail === STRICT_ADMIN_EMAIL) {
+      return res.json({ success: true, skipped: true });
+    }
+
+    // Strict per-UID deduplication to prevent replay/spam
+    const alertKey = `admin_new_user_${uid}`;
+    const notifiedAlerts = getLocalNotifiedAlerts();
+    if (notifiedAlerts[alertKey]?.notified) {
+      return res.json({ success: true, deduplicated: true });
+    }
+    markLocalAlertNotified(alertKey, { slot: "new_user_signup", count: 1 });
+
+    const rawUsername = typeof req.body?.username === "string" ? req.body.username : "";
+    const safeUsername = rawUsername.replace(/[\r\n\t]+/g, " ").trim().slice(0, 80);
+    const rawPlan = typeof req.body?.planType === "string" ? req.body.planType : "";
+    const allowedPlans = ["Trial", "MercadoPago", "Pro"];
+    const safePlan = allowedPlans.includes(rawPlan) ? rawPlan : "Trial";
+
+    await ensureVapidKeys();
+    const allSubs = getLocalSubscriptions();
+    const adminUids = getLocalAdminUids();
+    let pushSentCount = 0;
+
+    const br = getBrasiliaDate();
+    const pushTitle = "👤 Novo Usuário Cadastrado!";
+    const displayLabel = safeUsername ? `${safeUsername} (${verifiedEmail})` : verifiedEmail;
+    const planLabel = safePlan === "Trial" ? "Teste Grátis (5 dias)" : `Plano ${safePlan}`;
+    const pushBody = `${displayLabel} acabou de se cadastrar no FinançasPro • ${planLabel} (${br.timeStr}).`;
+
+    for (const adminUid of adminUids) {
+      const subs = allSubs[adminUid] || [];
+      if (subs.length > 0) {
+        pushSentCount += await dispatchPushToSubscriptions(
+          adminUid,
+          subs,
+          pushTitle,
+          pushBody,
+          `financaspro-new-user-${uid}`
+        );
+      }
+    }
+
+    let emailSent = false;
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASSWORD;
+    const smtpPort = parseInt(process.env.SMTP_PORT || "587", 10);
+    const smtpFromAddress = process.env.SMTP_FROM_ADDRESS || "suporte@financaspro.com";
+    const smtpFromName = process.env.SMTP_FROM_NAME || "FinançasPro Admin Alerts";
+
+    if (smtpUser && smtpPass && smtpHost) {
+      try {
+        const transporter = nodemailer.createTransport({
+          host: smtpHost,
+          port: smtpPort,
+          secure: smtpPort === 465,
+          auth: { user: smtpUser, pass: smtpPass }
+        });
+
+        await transporter.sendMail({
+          from: `"${smtpFromName}" <${smtpFromAddress}>`,
+          to: STRICT_ADMIN_EMAIL,
+          subject: `👤 Novo Cadastro no FinançasPro: ${verifiedEmail}`,
+          html: `
+            <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 14px; background: #ffffff; color: #0f172a;">
+              <h2 style="margin: 0 0 12px 0; color: #4f46e5;">Novo Usuário Cadastrado!</h2>
+              <p style="margin: 0 0 16px 0; font-size: 14px; color: #475569;">
+                Um novo usuário acabou de criar conta no <strong>FinançasPro</strong>.
+              </p>
+              <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; font-size: 13px; line-height: 1.7;">
+                <div><strong>E-mail:</strong> ${escapeHtml(verifiedEmail)}</div>
+                ${safeUsername ? `<div><strong>Nome:</strong> ${escapeHtml(safeUsername)}</div>` : ""}
+                <div><strong>Modalidade:</strong> ${escapeHtml(planLabel)}</div>
+                <div><strong>UID:</strong> <code>${escapeHtml(uid)}</code></div>
+                <div><strong>Data/Hora (Brasília):</strong> ${escapeHtml(br.dateStr)} às ${escapeHtml(br.timeStr)}</div>
+              </div>
+            </div>
+          `
+        });
+        emailSent = true;
+      } catch (mailErr) {
+        console.warn("⚠️ Erro ao enviar e-mail de novo usuário para admin:", mailErr);
+      }
+    }
+
+    res.json({ success: true, pushSentCount, emailSent });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Erro interno" });
+  }
+});
+
+// API route 5: Clean up local server push/bills caches when strict Admin deletes an inactive user
+app.post("/api/admin/cleanup-deleted-user", async (req, res) => {
+  try {
+    const decoded = await verifyBearerFirebaseToken(req);
+    if (!decoded) {
+      return res.status(401).json({ error: "Autenticação necessária." });
+    }
+    if (!isDecodedStrictAdmin(decoded)) {
+      return res.status(403).json({ error: "Acesso restrito ao administrador autorizado." });
+    }
+
+    const rawUids = req.body?.uids;
+    if (!Array.isArray(rawUids) || rawUids.length === 0 || rawUids.length > 20) {
+      return res.status(400).json({ error: "Lista de UIDs inválida." });
+    }
+
+    const cleanUids = rawUids
+      .filter((u): u is string => typeof u === "string" && /^[a-zA-Z0-9_-]{1,128}$/.test(u.trim()))
+      .map((u) => u.trim());
+
+    if (cleanUids.length === 0) {
+      return res.status(400).json({ error: "Nenhum UID válido informado." });
+    }
+
+    if (cleanUids.includes(decoded.uid)) {
+      return res.status(400).json({ error: "A conta do administrador não pode ser excluída." });
+    }
+
+    // 1. Clean PUSH_SUBS_FILE
+    const allSubs = getLocalSubscriptions();
+    let subsChanged = false;
+    for (const targetUid of cleanUids) {
+      if (Object.prototype.hasOwnProperty.call(allSubs, targetUid)) {
+        delete allSubs[targetUid];
+        subsChanged = true;
+      }
+    }
+    if (subsChanged) {
+      try {
+        fs.writeFileSync(PUSH_SUBS_FILE, JSON.stringify(allSubs, null, 2), "utf8");
+      } catch (e) {}
+    }
+
+    // 2. Clean USER_BILLS_FILE
+    try {
+      if (fs.existsSync(USER_BILLS_FILE)) {
+        const billsRaw = JSON.parse(fs.readFileSync(USER_BILLS_FILE, "utf8")) || {};
+        let billsChanged = false;
+        for (const targetUid of cleanUids) {
+          if (Object.prototype.hasOwnProperty.call(billsRaw, targetUid)) {
+            delete billsRaw[targetUid];
+            billsChanged = true;
+          }
+        }
+        if (billsChanged) {
+          fs.writeFileSync(USER_BILLS_FILE, JSON.stringify(billsRaw, null, 2), "utf8");
+        }
+      }
+    } catch (e) {}
+
+    // 3. Clean NOTIFIED_ALERTS_FILE entries scoped to deleted UIDs
+    try {
+      const alertsRaw = getLocalNotifiedAlerts();
+      let alertsChanged = false;
+      for (const key of Object.keys(alertsRaw)) {
+        if (cleanUids.some((targetUid) => key.includes(`_${targetUid}_`) || key.endsWith(`_${targetUid}`))) {
+          delete alertsRaw[key];
+          alertsChanged = true;
+        }
+      }
+      if (alertsChanged) {
+        fs.writeFileSync(NOTIFIED_ALERTS_FILE, JSON.stringify(alertsRaw, null, 2), "utf8");
+      }
+    } catch (e) {}
+
+    res.json({ success: true, cleanedUids: cleanUids });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || "Erro interno" });
+  }
 });
 
 export default app;

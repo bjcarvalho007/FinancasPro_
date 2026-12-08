@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo } from 'react';
-import { collection, onSnapshot, doc, setDoc, updateDoc, getDocs, query, orderBy, limit } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, onSnapshot, doc, setDoc, updateDoc, deleteDoc, getDocs, query, where, orderBy, limit } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import { 
   ShieldCheck, Crown, Users, UserCheck, UserX, Search, Mail, Copy, Check, 
   Calendar, Sparkles, Clock, TrendingUp, Edit3, Zap, RefreshCw, Send,
-  AlertTriangle, Filter, History, Laptop, Smartphone, Monitor, Globe, Activity, ChevronRight, X
+  AlertTriangle, Filter, History, Laptop, Smartphone, Monitor, Globe, Activity, ChevronRight, X,
+  Trash2, BellRing, UserPlus, CheckCheck, UserMinus
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
@@ -51,14 +52,32 @@ export default function AdminPanel({
   const [usersList, setUsersList] = useState<UserProfileData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'premium' | 'free' | 'expiring' | 'recent_login'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'premium' | 'free' | 'expiring' | 'inactive' | 'recent_login'>('all');
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
+
+  // Admin New-User Notifications State
+  const [adminNotifications, setAdminNotifications] = useState<Array<{
+    id: string;
+    type: string;
+    userId: string;
+    userEmail: string;
+    username?: string;
+    planType?: string;
+    read: boolean;
+    createdAt: string;
+    readAt?: string;
+  }>>([]);
+  const [showAdminNotifsPanel, setShowAdminNotifsPanel] = useState<boolean>(true);
 
   // Edit Modal State
   const [editingUser, setEditingUser] = useState<UserProfileData | null>(null);
   const [customDays, setCustomDays] = useState<number>(30);
   const [customExpiryDate, setCustomExpiryDate] = useState<string>('');
   const [isUpdating, setIsUpdating] = useState<boolean>(false);
+
+  // Delete User Modal State
+  const [userToDelete, setUserToDelete] = useState<UserProfileData | null>(null);
+  const [isDeletingUser, setIsDeletingUser] = useState<boolean>(false);
 
   // Email Selection Modal State
   const [emailUserModal, setEmailUserModal] = useState<UserProfileData | null>(null);
@@ -521,9 +540,36 @@ export default function AdminPanel({
       }
     );
 
+    const unsubAdminNotifs = onSnapshot(
+      query(collection(db, 'admin_notifications'), limit(100)),
+      (notifSnap) => {
+        const items: Array<any> = [];
+        notifSnap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          items.push({
+            id: docSnap.id,
+            type: data.type || 'new_user',
+            userId: data.userId || '',
+            userEmail: data.userEmail || '',
+            username: data.username || '',
+            planType: data.planType || 'Trial',
+            read: Boolean(data.read),
+            createdAt: data.createdAt || '',
+            readAt: data.readAt || ''
+          });
+        });
+        items.sort((a, b) => (parseDateToMs(b.createdAt) || 0) - (parseDateToMs(a.createdAt) || 0));
+        setAdminNotifications(items);
+      },
+      (err) => {
+        console.warn('Aviso: admin_notifications listener:', err);
+      }
+    );
+
     return () => {
       unsubUsers();
       unsubTokens();
+      unsubAdminNotifs();
     };
   }, [isAuthorized]);
 
@@ -602,40 +648,6 @@ export default function AdminPanel({
     }
   };
 
-  // Metrics summary
-  const metrics = useMemo(() => {
-    const total = usersList.length;
-    let premiumCount = 0;
-    let freeCount = 0;
-    let expiringSoonCount = 0;
-
-    usersList.forEach((u) => {
-      const days = calculateDaysRemaining(u.dataVencimento);
-      const isPremium = isUserPro(u);
-      
-      if (isPremium) {
-        premiumCount++;
-        if (days !== null && days <= 5) {
-          expiringSoonCount++;
-        }
-      } else {
-        freeCount++;
-      }
-    });
-
-    const conversionRate = total > 0 ? ((premiumCount / total) * 100).toFixed(1) : '0';
-    const totalRevenue = premiumCount * 11.99; // MRR estimado R$ 11,99 por assinante
-
-    return {
-      total,
-      premiumCount,
-      freeCount,
-      expiringSoonCount,
-      conversionRate,
-      totalRevenue
-    };
-  }, [usersList]);
-
   // Helper to extract timestamp ms for latest login
   const getLastLoginTimeMs = (u: UserProfileData) => {
     if (u.lastLoginAt) {
@@ -648,6 +660,74 @@ export default function AdminPanel({
     }
     return 0;
   };
+
+  const getInactiveDays = (u: UserProfileData): number | null => {
+    const lastMs = getLastLoginTimeMs(u);
+    if (!lastMs) return null;
+    return Math.max(0, Math.floor((Date.now() - lastMs) / (1000 * 60 * 60 * 24)));
+  };
+
+  const isUserInactiveAccount = (u: UserProfileData): boolean => {
+    const emailLower = (u.email || '').toLowerCase().trim();
+    if (ALLOWED_ADMIN_EMAILS.includes(emailLower) || KNOWN_VIP_EMAILS.includes(emailLower)) return false;
+    if (isUserPro(u)) return false;
+    const inactiveDays = getInactiveDays(u);
+    if (inactiveDays !== null && inactiveDays >= 15) return true;
+    const effectiveFreeVenc = u.dataVencimento || (u.createdAt ? new Date((parseDateToMs(u.createdAt) || Date.now()) + 5 * 24 * 60 * 60 * 1000).toISOString() : null);
+    const freeDays = calculateDaysRemaining(effectiveFreeVenc || undefined);
+    return freeDays !== null && freeDays <= 0;
+  };
+
+  const isRecentlyRegistered = (u: UserProfileData): boolean => {
+    const createdMs = parseDateToMs(u.createdAt);
+    if (!createdMs) return false;
+    return (Date.now() - createdMs) <= 72 * 60 * 60 * 1000;
+  };
+
+  // Metrics summary
+  const metrics = useMemo(() => {
+    const total = usersList.length;
+    let premiumCount = 0;
+    let freeCount = 0;
+    let expiringSoonCount = 0;
+    let inactiveCount = 0;
+
+    usersList.forEach((u) => {
+      const days = calculateDaysRemaining(u.dataVencimento);
+      const isPremium = isUserPro(u);
+
+      if (isPremium) {
+        premiumCount++;
+        if (days !== null && days <= 5) {
+          expiringSoonCount++;
+        }
+      } else {
+        freeCount++;
+      }
+
+      if (isUserInactiveAccount(u)) {
+        inactiveCount++;
+      }
+    });
+
+    const conversionRate = total > 0 ? ((premiumCount / total) * 100).toFixed(1) : '0';
+    const totalRevenue = premiumCount * 11.99; // MRR estimado R$ 11,99 por assinante
+
+    return {
+      total,
+      premiumCount,
+      freeCount,
+      expiringSoonCount,
+      inactiveCount,
+      conversionRate,
+      totalRevenue
+    };
+  }, [usersList]);
+
+  const unreadAdminNotifications = useMemo(
+    () => adminNotifications.filter((n) => !n.read),
+    [adminNotifications]
+  );
 
   // Filtered users list
   const filteredUsers = useMemo(() => {
@@ -667,6 +747,7 @@ export default function AdminPanel({
       if (statusFilter === 'premium') return isPremium;
       if (statusFilter === 'free') return !isPremium;
       if (statusFilter === 'expiring') return isPremium && days !== null && days <= 5;
+      if (statusFilter === 'inactive') return isUserInactiveAccount(u);
 
       return true;
     });
@@ -691,7 +772,7 @@ export default function AdminPanel({
   // Pre-fill email client mailto link based on chosen template
   const handleSendTemplateEmail = (
     email: string,
-    templateType: 'premium_expiring_soon' | 'expiring_soon' | 'expired' | 'promotional',
+    templateType: 'new_user_welcome' | 'premium_expiring_soon' | 'expiring_soon' | 'expired' | 'promotional',
     username?: string,
     dataVencimento?: string
   ) => {
@@ -699,7 +780,22 @@ export default function AdminPanel({
     let subject = '';
     let body = '';
 
-    if (templateType === 'premium_expiring_soon') {
+    if (templateType === 'new_user_welcome') {
+      subject = '👋 Bem-vindo(a) ao FinançasPro! Veja como começar agora';
+      body =
+        `Olá, ${name}!\n\n` +
+        `Seja muito bem-vindo(a) ao FinançasPro! Ficamos muito felizes em ter você com a gente.\n\n` +
+        `Sua conta já está pronta para uso. Para aproveitar ao máximo desde o primeiro dia, recomendamos estes 3 passos rápidos:\n` +
+        `1. Cadastre sua Renda Base e Saldo Inicial na aba Ajustes ou no resumo do painel\n` +
+        `2. Lance suas Contas Fixas, Gastos Variáveis e Parcelamentos do mês\n` +
+        `3. Ative os alertas do Radar do Dia para ser avisado(a) antes de cada vencimento\n\n` +
+        `Você também conta com Metas Financeiras, Cobranças a Receber com envio pelo WhatsApp e relatórios completos.\n\n` +
+        `Acesse seu painel sempre que quiser por aqui:\n` +
+        `https://www.financaspro.solutions/\n\n` +
+        `Se precisar de qualquer ajuda nos primeiros passos, basta responder este e-mail.\n\n` +
+        `Bom controle financeiro!\n` +
+        `Equipe FinançasPro`;
+    } else if (templateType === 'premium_expiring_soon') {
       const vencimentoFormatado = dataVencimento 
         ? new Date(dataVencimento).toLocaleDateString('pt-BR')
         : '';
@@ -762,6 +858,136 @@ export default function AdminPanel({
     window.open(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank');
     showToast(`Cliente de e-mail aberto para ${email}!`, 'success');
     setEmailUserModal(null);
+  };
+
+  // Mark admin notification read / unread or delete
+  const handleMarkNotificationRead = async (notifId: string) => {
+    try {
+      await updateDoc(doc(db, 'admin_notifications', notifId), {
+        read: true,
+        readAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.warn('Erro ao marcar notificação como lida:', err);
+    }
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    if (unreadAdminNotifications.length === 0) return;
+    const nowIso = new Date().toISOString();
+    try {
+      await Promise.all(
+        unreadAdminNotifications.map((n) =>
+          updateDoc(doc(db, 'admin_notifications', n.id), {
+            read: true,
+            readAt: nowIso
+          }).catch(() => {})
+        )
+      );
+      showToast('Todas as notificações de novos cadastros foram marcadas como lidas.', 'success');
+    } catch (err) {
+      showToast('Não foi possível atualizar as notificações.', 'error');
+    }
+  };
+
+  const handleDeleteAdminNotification = async (notifId: string) => {
+    try {
+      await deleteDoc(doc(db, 'admin_notifications', notifId));
+    } catch (err) {
+      console.warn('Erro ao excluir notificação:', err);
+    }
+  };
+
+  // Permanent deletion of inactive/unused user data from Firestore and server caches
+  const handleConfirmDeleteUser = async () => {
+    if (!userToDelete || isDeletingUser) return;
+    const targetEmailLower = (userToDelete.email || '').toLowerCase().trim();
+    if (ALLOWED_ADMIN_EMAILS.includes(targetEmailLower)) {
+      showToast('A conta do administrador não pode ser excluída.', 'error');
+      setUserToDelete(null);
+      return;
+    }
+
+    const realUids = (userToDelete.allUids && userToDelete.allUids.length > 0 ? userToDelete.allUids : [userToDelete.uid])
+      .filter((id) => Boolean(id) && !id.startsWith('vip_') && !id.startsWith('user_irakelly'));
+
+    if (realUids.length === 0) {
+      showToast('Este registro não possui documentos reais no banco para excluir.', 'warning');
+      setUserToDelete(null);
+      return;
+    }
+
+    setIsDeletingUser(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const userOwnedCollections = [
+        'transactions',
+        'categories',
+        'goals',
+        'notifications',
+        'registrations',
+        'push_subscriptions'
+      ];
+
+      for (const uid of realUids) {
+        // 1. Delete subcollection login_history
+        const historySnap = await getDocs(collection(db, 'users', uid, 'login_history')).catch(() => null);
+        if (historySnap && !historySnap.empty) {
+          await Promise.all(historySnap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+        }
+
+        // 2. Delete all user-owned docs across collections
+        for (const colName of userOwnedCollections) {
+          const snap = await getDocs(query(collection(db, colName), where('userId', '==', uid))).catch(() => null);
+          if (snap && !snap.empty) {
+            await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+          }
+        }
+
+        // 3. Delete singleton user docs & signup alert
+        await Promise.all([
+          deleteDoc(doc(db, 'settings', uid)).catch(() => {}),
+          deleteDoc(doc(db, 'user_sync_cache', uid)).catch(() => {}),
+          deleteDoc(doc(db, 'admin_notifications', `new_user_${uid}`)).catch(() => {}),
+          deleteDoc(doc(db, 'users', uid))
+        ]);
+
+        // 4. Write deleted_accounts tombstone so inactive account isn't recreated
+        await setDoc(doc(db, 'deleted_accounts', uid), {
+          uid,
+          email: targetEmailLower || 'sem-email',
+          deletedBy: 'bjcarvalho07@gmail.com',
+          deletedAt: nowIso,
+          reason: 'Conta inativa removida pelo administrador'
+        }).catch(() => {});
+      }
+
+      // 5. Clean up local backend push/bills caches
+      try {
+        const idToken = await auth.currentUser?.getIdToken();
+        if (idToken) {
+          await fetch('/api/admin/cleanup-deleted-user', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({ uids: realUids })
+          }).catch(() => {});
+        }
+      } catch {}
+
+      setUsersList((prev) =>
+        prev.filter((item) => item.email.toLowerCase().trim() !== targetEmailLower)
+      );
+      showToast(`Usuário ${userToDelete.email} e seus dados foram removidos com sucesso!`, 'success');
+      setUserToDelete(null);
+    } catch (err) {
+      console.error('Erro ao excluir usuário:', err);
+      showToast('Não foi possível concluir a exclusão do usuário. Verifique suas permissões.', 'error');
+    } finally {
+      setIsDeletingUser(false);
+    }
   };
 
   // Quick grant premium (+30 days or +365 days)
@@ -973,7 +1199,26 @@ export default function AdminPanel({
             </p>
           </div>
 
-          <div className="shrink-0 flex items-center gap-2">
+          <div className="shrink-0 flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setShowAdminNotifsPanel((prev) => !prev)}
+              className={`px-3.5 py-2.5 rounded-2xl border font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-md ${
+                unreadAdminNotifications.length > 0
+                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
+                  : 'bg-white/10 hover:bg-white/15 border-white/15 text-white'
+              }`}
+              title="Mostrar ou ocultar alertas de novos cadastros"
+            >
+              <BellRing className={`w-4 h-4 ${unreadAdminNotifications.length > 0 ? 'text-emerald-300 animate-bounce' : 'text-indigo-300'}`} />
+              <span>Novos Cadastros</span>
+              {unreadAdminNotifications.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black leading-none">
+                  {unreadAdminNotifications.length}
+                </span>
+              )}
+            </button>
+
             <button
               onClick={handleRefresh}
               disabled={loading}
@@ -986,6 +1231,126 @@ export default function AdminPanel({
           </div>
         </div>
       </div>
+
+      {/* New-User Registration Alerts Panel */}
+      <AnimatePresence>
+        {showAdminNotifsPanel && adminNotifications.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            className={`p-5 rounded-3xl border space-y-3.5 shadow-lg ${
+              currentTheme === 'light'
+                ? 'bg-white border-emerald-200 text-slate-900'
+                : 'bg-slate-900/85 border-emerald-500/25 text-white'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                  <UserPlus className="w-4.5 h-4.5" />
+                </div>
+                <div>
+                  <h3 className="font-display font-black text-sm flex items-center gap-2">
+                    <span>Alertas de Novos Usuários Cadastrados</span>
+                    {unreadAdminNotifications.length > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
+                        {unreadAdminNotifications.length} não lido{unreadAdminNotifications.length > 1 ? 's' : ''}
+                      </span>
+                    )}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Notificações automáticas sempre que alguém cria uma nova conta na plataforma.
+                  </p>
+                </div>
+              </div>
+
+              {unreadAdminNotifications.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllNotificationsRead}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  <span>Marcar todas como lidas</span>
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+              {adminNotifications.slice(0, 15).map((notif) => (
+                <div
+                  key={notif.id}
+                  className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
+                    notif.read
+                      ? currentTheme === 'light'
+                        ? 'bg-slate-50 border-slate-200 opacity-75'
+                        : 'bg-slate-950/50 border-white/5 opacity-75'
+                      : currentTheme === 'light'
+                      ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
+                      : 'bg-emerald-950/25 border-emerald-500/30 shadow-xs'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {!notif.read && (
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                      )}
+                      <span className="font-bold text-xs truncate">
+                        {notif.userEmail}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
+                        {notif.planType === 'Trial' ? 'Teste Grátis 5d' : notif.planType || 'Cadastro'}
+                      </span>
+                    </div>
+                    <p className="text-[10.5px] text-slate-400 font-mono">
+                      Cadastrado em {formatDateTime(notif.createdAt) || notif.createdAt}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSendTemplateEmail(
+                          notif.userEmail,
+                          'new_user_welcome',
+                          notif.username
+                        )
+                      }
+                      className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+                      title="Abrir modelo de boas-vindas para este novo usuário"
+                    >
+                      <Send className="w-3 h-3" />
+                      <span>Boas-vindas</span>
+                    </button>
+
+                    {!notif.read && (
+                      <button
+                        type="button"
+                        onClick={() => handleMarkNotificationRead(notif.id)}
+                        className="p-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 cursor-pointer transition-all"
+                        title="Marcar como lida"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteAdminNotification(notif.id)}
+                      className="p-1.5 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-400 cursor-pointer transition-all"
+                      title="Remover alerta"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Metrics Grid Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1132,6 +1497,19 @@ export default function AdminPanel({
           </button>
 
           <button
+            onClick={() => setStatusFilter('inactive')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+              statusFilter === 'inactive'
+                ? 'bg-slate-700 text-white shadow-md'
+                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
+            }`}
+            title="Filtrar usuários gratuitos inativos ou com teste expirado para revisão/limpeza"
+          >
+            <UserMinus className="w-3.5 h-3.5 text-slate-300" />
+            <span>Inativos ({metrics.inactiveCount})</span>
+          </button>
+
+          <button
             onClick={() => setStatusFilter('recent_login')}
             className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
               statusFilter === 'recent_login'
@@ -1197,6 +1575,24 @@ export default function AdminPanel({
                       <span className="font-extrabold text-sm text-white truncate">
                         {u.username || u.email.split('@')[0]}
                       </span>
+
+                      {/* New User & Inactive Badges */}
+                      {isRecentlyRegistered(u) && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">
+                          Novo Usuário
+                        </span>
+                      )}
+                      {(() => {
+                        const inactiveDays = getInactiveDays(u);
+                        if (inactiveDays !== null && inactiveDays >= 15 && !isPremiumActive) {
+                          return (
+                            <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-slate-700/70 text-slate-300 border border-white/10">
+                              Inativo há {inactiveDays}d
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
 
                       {/* Status Tag */}
                       {isPremiumActive ? (
@@ -1399,6 +1795,26 @@ export default function AdminPanel({
                       Revogar
                     </button>
                   )}
+
+                  {(() => {
+                    const emailLower = (u.email || '').toLowerCase().trim();
+                    const realUids = (u.allUids && u.allUids.length > 0 ? u.allUids : [u.uid]).filter(
+                      (id) => Boolean(id) && !id.startsWith('vip_') && !id.startsWith('user_irakelly')
+                    );
+                    const canDelete = !ALLOWED_ADMIN_EMAILS.includes(emailLower) && realUids.length > 0;
+                    if (!canDelete) return null;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => setUserToDelete(u)}
+                        className="px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-600 border border-rose-500/30 text-rose-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
+                        title="Excluir permanentemente usuário e dados inativos"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Excluir</span>
+                      </button>
+                    );
+                  })()}
                 </div>
               </div>
             );
@@ -1711,6 +2127,29 @@ export default function AdminPanel({
 
               {/* Template List */}
               <div className="space-y-3 overflow-y-auto pr-1 flex-1">
+                {/* Opção Extra: Boas-vindas para Novos Usuários */}
+                <div
+                  onClick={() => handleSendTemplateEmail(emailUserModal.email, 'new_user_welcome', emailUserModal.username)}
+                  className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/40 hover:border-cyan-400 hover:bg-cyan-500/10 transition-all cursor-pointer group flex items-start gap-3.5 shadow-md"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
+                    <UserPlus className="w-5 h-5 text-cyan-400" />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="font-bold text-sm text-cyan-300 group-hover:text-cyan-200 flex items-center gap-1.5">
+                        <span>👋 Boas-vindas (Novo Usuário)</span>
+                      </h4>
+                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                        Novo Usuário
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-300 leading-normal">
+                      Mensagem acolhedora de boas-vindas com 3 passos práticos para novos cadastrados começarem a usar o sistema e ativarem alertas.
+                    </p>
+                  </div>
+                </div>
+
                 {/* Opção 0: Plano Premium Expirando / Vencendo */}
                 <div
                   onClick={() => handleSendTemplateEmail(emailUserModal.email, 'premium_expiring_soon', emailUserModal.username, emailUserModal.dataVencimento)}
@@ -1812,6 +2251,105 @@ export default function AdminPanel({
                   className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all cursor-pointer border border-white/10"
                 >
                   Cancelar
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Delete Inactive User Confirmation Modal */}
+      <AnimatePresence>
+        {userToDelete && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => !isDeletingUser && setUserToDelete(null)}
+              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-45"
+            />
+
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-[#0d1322] border border-rose-500/35 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-50 space-y-4 text-white"
+            >
+              <div className="flex items-start justify-between border-b border-white/10 pb-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center shrink-0">
+                    <Trash2 className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-display font-black text-base text-white">
+                      Excluir Conta de Usuário
+                    </h3>
+                    <p className="text-xs text-slate-400 font-mono truncate max-w-[240px]">
+                      {userToDelete.email}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={isDeletingUser}
+                  onClick={() => setUserToDelete(null)}
+                  className="text-slate-400 hover:text-white p-1 cursor-pointer disabled:opacity-40"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs text-slate-300 leading-relaxed">
+                <p>
+                  Tem certeza que deseja apagar permanentemente a conta de{' '}
+                  <strong className="text-white">{userToDelete.username || userToDelete.email}</strong>?
+                </p>
+
+                {isUserPro(userToDelete) && (
+                  <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-200 font-semibold flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>Atenção: esta conta ainda possui assinatura Premium ativa!</span>
+                  </div>
+                )}
+
+                <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-200 text-[11px] space-y-1">
+                  <p className="font-bold text-rose-300">Esta ação é irreversível e removerá:</p>
+                  <p>• Perfil do usuário, configurações e histórico de logins</p>
+                  <p>• Todas as transações, categorias, metas e notificações</p>
+                  <p>• Assinaturas de notificações push e bloqueio de recriação automática</p>
+                </div>
+
+                <p className="text-[11px] text-slate-400">
+                  Último acesso:{' '}
+                  <strong className="text-slate-200">
+                    {userToDelete.lastLoginAt
+                      ? formatDateTime(userToDelete.lastLoginAt)
+                      : userToDelete.createdAt
+                      ? formatDateTime(userToDelete.createdAt)
+                      : 'Sem registro'}
+                  </strong>
+                </p>
+              </div>
+
+              <div className="flex gap-2.5 pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  disabled={isDeletingUser}
+                  onClick={() => setUserToDelete(null)}
+                  className="flex-1 py-3 rounded-2xl border border-white/15 text-slate-300 hover:text-white font-bold text-xs cursor-pointer disabled:opacity-40"
+                >
+                  Cancelar
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isDeletingUser}
+                  onClick={handleConfirmDeleteUser}
+                  className="flex-1 py-3 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isDeletingUser ? 'Excluindo...' : 'Confirmar Exclusão'}</span>
                 </button>
               </div>
             </motion.div>

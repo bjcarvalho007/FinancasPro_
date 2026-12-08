@@ -82,21 +82,25 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
 
   const [checkoutLoading, setCheckoutLoading] = useState<boolean>(false);
   const [token, setToken] = useState<string>('');
+  const [manualCadastroPayId, setManualCadastroPayId] = useState<string>('');
   const [tokenVerified, setTokenVerified] = useState<boolean | null>(null);
   const [verifyingToken, setVerifyingToken] = useState<boolean>(false);
   const [verifiedEmail, setVerifiedEmail] = useState<string>('');
+  const [verifiedDaysToAdd, setVerifiedDaysToAdd] = useState<number>(30);
+  const [verifiedPlanKey, setVerifiedPlanKey] = useState<'1_month' | '3_months' | '6_months'>('1_month');
+  const [verifiedPlanLabel, setVerifiedPlanLabel] = useState<string>('');
   const [isCadastroMode, setIsCadastroMode] = useState<boolean>(false);
   const [isTrialSignUp, setIsTrialSignUp] = useState<boolean>(false);
   const [showPaymentInfoModal, setShowPaymentInfoModal] = useState<boolean>(false);
-  const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '6_months'>('1_month');
+  const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '3_months' | '6_months'>('1_month');
 
   const handleMercadoPagoCheckout = () => {
     setShowPaymentInfoModal(true);
   };
 
-  const confirmMercadoPagoCheckout = async (planOrEvent?: '1_month' | '6_months' | React.MouseEvent) => {
-    let chosenPlan: '1_month' | '6_months' = selectedPaymentPlan;
-    if (planOrEvent === '1_month' || planOrEvent === '6_months') {
+  const confirmMercadoPagoCheckout = async (planOrEvent?: '1_month' | '3_months' | '6_months' | React.MouseEvent) => {
+    let chosenPlan: '1_month' | '3_months' | '6_months' = selectedPaymentPlan;
+    if (planOrEvent === '1_month' || planOrEvent === '3_months' || planOrEvent === '6_months') {
       chosenPlan = planOrEvent;
     } else if (planOrEvent && typeof (planOrEvent as any).preventDefault === 'function') {
       (planOrEvent as React.MouseEvent).preventDefault();
@@ -106,7 +110,8 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
     setShowPaymentInfoModal(false);
     setCheckoutLoading(true);
 
-    const fallbackDirectUrl = chosenPlan === '6_months' ? 'https://mpago.la/2VEfdNP' : 'https://mpago.la/1SfRUJ2';
+    const fallbackDirectUrl =
+      chosenPlan === '1_month' ? 'https://mpago.la/1SfRUJ2' : 'https://mpago.la/2VEfdNP';
 
     // Open blank window synchronously inside user click handler to prevent popup blocking
     const checkoutWindow = window.open('about:blank', '_blank');
@@ -148,23 +153,63 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
     }
   };
 
+  const verifySignupPaymentId = async (rawId: string) => {
+    const cleanId = rawId.trim().replace(/^#/, '');
+    if (!cleanId) return;
+    setVerifyingToken(true);
+    setErrorAlert(null);
+    try {
+      const res = await fetch('/api/mercadopago/verify-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentId: cleanId, previewOnly: true })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data?.status === 'approved') {
+        const days = Number(data.daysToAdd) || 30;
+        setToken(String(data.paymentId || cleanId));
+        setVerifiedDaysToAdd(days);
+        setVerifiedPlanKey(
+          data.planKey === '6_months' ? '6_months' : data.planKey === '3_months' ? '3_months' : '1_month'
+        );
+        setVerifiedPlanLabel(data.planLabel || `Plano (${days} dias)`);
+        setTokenVerified(true);
+      } else {
+        setTokenVerified(false);
+        setErrorAlert(
+          data?.error || data?.message || 'Pagamento ainda não localizado ou não aprovado no Mercado Pago.'
+        );
+      }
+    } catch {
+      setTokenVerified(false);
+      setErrorAlert('Erro de rede ao validar pagamento no Mercado Pago.');
+    } finally {
+      setVerifyingToken(false);
+    }
+  };
+
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
-    const hasStatusAprovado = urlParams.get('status') === 'approved' && urlParams.has('payment_id');
-    const isCadastro = window.location.pathname.startsWith('/cadastro') || urlParams.has('status');
-    
+    const rawStatus = urlParams.get('status') || urlParams.get('collection_status') || '';
+    const rawPayId = urlParams.get('payment_id') || urlParams.get('collection_id') || '';
+    const cleanPayId =
+      rawPayId && rawPayId !== 'null' && rawPayId !== 'undefined' ? rawPayId.trim() : '';
+    const isCadastro =
+      window.location.pathname.startsWith('/cadastro') ||
+      urlParams.has('status') ||
+      urlParams.has('collection_status');
+
     if (isCadastro) {
       setIsCadastroMode(true);
-      setShowPitch(false); // Garante que o formulário de cadastro tem prioridade
-      if (!hasStatusAprovado) {
-        setTokenVerified(false);
-        setErrorAlert("Acesso negado. Por favor, realize o pagamento para liberar o seu cadastro.");
+      setShowPitch(false);
+
+      if (rawStatus === 'approved' && cleanPayId) {
+        verifySignupPaymentId(cleanPayId);
         return;
       }
-      
-      setTokenVerified(true);
-      const uniqueToken = urlParams.get('payment_id') || urlParams.get('collection_id') || urlParams.get('preference_id') || `mp_${Date.now()}`;
-      setToken(uniqueToken);
+
+      setTokenVerified(false);
+      setErrorAlert('Acesso negado. Por favor, realize o pagamento ou informe o ID do pagamento para liberar seu cadastro.');
     }
   }, []);
 
@@ -263,32 +308,30 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
 
     setLoading(true);
     try {
-      const urlParams = new URLSearchParams(window.location.search);
-      const isMPApproved = !isTrialSignUp && urlParams.get('status') === 'approved' && !!urlParams.get('payment_id');
+      let resolvedPaymentId = token.trim();
+      let effectiveDaysToAdd = verifiedDaysToAdd || 30;
+      let effectivePlanKey = verifiedPlanKey || '1_month';
 
       if (!isTrialSignUp) {
-        if (isMPApproved) {
-          // Double check if this payment ID was already used for signup
-          const tokenDocRef = doc(db, "tokens_pagos", token);
-          const tokenSnap = await getDocFromServer(tokenDocRef).catch(() => null);
-          if (tokenSnap && tokenSnap.exists()) {
-            const tokenData = tokenSnap.data();
-            if (tokenData.used === true) {
-              throw new Error("Bloqueio de Registro: Este pagamento do Mercado Pago já foi utilizado para criar uma conta.");
-            }
-          }
-        } else {
-          // Normal token checking split
-          const tokenDocRef = doc(db, "tokens_pagos", token);
-          const tokenSnap = await getDocFromServer(tokenDocRef).catch(() => null);
-          if (!tokenSnap || !tokenSnap.exists()) {
-            throw new Error("Bloqueio de Registro: O token de pagamento informado é inválido.");
-          }
+        // Always verify via server API before creating Firebase Auth account
+        const preCheckRes = await fetch('/api/mercadopago/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paymentId: resolvedPaymentId, previewOnly: true })
+        });
+        const preCheckData = await preCheckRes.json().catch(() => null);
+        if (!preCheckRes.ok || !preCheckData?.success || preCheckData?.status !== 'approved') {
+          throw new Error(
+            preCheckData?.error ||
+              preCheckData?.message ||
+              'Bloqueio de Registro: Pagamento do Mercado Pago não localizado ou já utilizado.'
+          );
+        }
 
-          const tokenData = tokenSnap.data();
-          if (tokenData.used === true) {
-            throw new Error("Bloqueio de Registro: Este token de pagamento já foi utilizado para criar uma conta.");
-          }
+        resolvedPaymentId = String(preCheckData.paymentId || resolvedPaymentId);
+        effectiveDaysToAdd = Number(preCheckData.daysToAdd) || effectiveDaysToAdd || 30;
+        if (preCheckData.planKey) {
+          effectivePlanKey = preCheckData.planKey;
         }
       }
 
@@ -297,28 +340,59 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
       const registeredUser = userCredential.user;
 
       if (!isTrialSignUp) {
-        // 3. Mark the token as claimed/used associated with the uid
-        await setDoc(doc(db, "tokens_pagos", token), {
-          used: true,
-          userId: registeredUser.uid,
-          usedAt: new Date().toISOString(),
-          paymentSystem: 'MercadoPago'
-        }, { merge: true });
+        // Bind payment permanently to new UID on server (works with or without Firestore Admin IAM)
+        try {
+          const idToken = await registeredUser.getIdToken();
+          await fetch('/api/mercadopago/verify-payment', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`
+            },
+            body: JSON.stringify({
+              paymentId: resolvedPaymentId,
+              userId: registeredUser.uid
+            })
+          });
+        } catch {}
+
+        // Best-effort client update on tokens_pagos ONLY if webhook already created the doc
+        try {
+          const tokenDocRef = doc(db, 'tokens_pagos', resolvedPaymentId);
+          const tokenSnap = await getDocFromServer(tokenDocRef).catch(() => null);
+          if (tokenSnap && tokenSnap.exists() && tokenSnap.data()?.used === false) {
+            await setDoc(
+              tokenDocRef,
+              {
+                used: true,
+                userId: registeredUser.uid,
+                usedAt: new Date().toISOString(),
+                paymentSystem: 'MercadoPago'
+              },
+              { merge: true }
+            );
+          }
+        } catch {}
       }
 
-      // 4. Vincula o token e inicializa os dados básicos do usuário no Firestore
+      // 4. Vincula o token e inicializa os dados básicos do usuário no Firestore com a duração exata do plano pago
       const now = new Date();
-      const expiryDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const expiryDate = new Date(now.getTime() + effectiveDaysToAdd * 24 * 60 * 60 * 1000);
       const dataVencimento = expiryDate.toISOString();
       const nowIso = now.toISOString();
 
       const isPremiumUser = !isTrialSignUp;
 
-      await setDoc(doc(db, "users", registeredUser.uid), {
+      await setDoc(doc(db, 'users', registeredUser.uid), {
         uid: registeredUser.uid,
         email: email,
-        token: token,
+        token: resolvedPaymentId,
+        paymentId: isPremiumUser ? resolvedPaymentId : null,
+        appliedPaymentIds: isPremiumUser ? [resolvedPaymentId] : [],
+        planKey: isPremiumUser ? effectivePlanKey : 'trial',
+        planDays: isPremiumUser ? effectiveDaysToAdd : 5,
         paymentSystem: isTrialSignUp ? 'Trial' : 'MercadoPago',
+        paymentStatus: isPremiumUser ? 'approved' : 'trial',
         assinante: isPremiumUser,
         dataVencimento: isPremiumUser ? dataVencimento : null,
         paymentApprovedAt: isPremiumUser ? nowIso : null,
@@ -511,7 +585,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     </span>
                   ) : (
                     <span className="text-[9px] text-emerald-400 font-extrabold uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full inline-block mb-3">
-                      {t('compraConfirmada')}
+                      {verifiedPlanLabel ? `${t('compraConfirmada')} • ${verifiedPlanLabel}` : t('compraConfirmada')}
                     </span>
                   )}
                   <h2 className="font-display font-black text-2xl md:text-3xl text-white tracking-tight">
@@ -525,7 +599,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 </div>
 
                 {tokenVerified === false ? (
-                  <div className="space-y-6">
+                  <div className="space-y-5">
                     {/* Custom Error Alert */}
                     <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-start gap-3">
                       <div className="w-5 h-5 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0 text-rose-400 mt-0.5 animate-pulse">
@@ -533,7 +607,34 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                       </div>
                       <div className="flex-1 text-xs leading-relaxed font-semibold">
                         <span className="font-extrabold text-rose-200 block mb-0.5 uppercase tracking-wide text-[8.5px]">{t('acessoCadastroBloqueado')}</span>
-                        {t('acessoNegadoPagamento')}
+                        {errorAlert || t('acessoNegadoPagamento')}
+                      </div>
+                    </div>
+
+                    {/* Recovery input: verify payment ID from receipt */}
+                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2.5 text-left">
+                      <p className="text-[11px] font-bold text-slate-200">
+                        Já pagou via Pix ou Cartão no Mercado Pago?
+                      </p>
+                      <p className="text-[10px] text-slate-400 leading-relaxed">
+                        Cole abaixo o <strong>ID do Pagamento</strong> do comprovante para liberar seu cadastro automaticamente pelo período contratado (1 mês, 3 meses ou 6 meses):
+                      </p>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={manualCadastroPayId}
+                          onChange={(e) => setManualCadastroPayId(e.target.value)}
+                          placeholder="ID ex: 167819930775"
+                          className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono"
+                        />
+                        <button
+                          type="button"
+                          disabled={verifyingToken || !manualCadastroPayId.trim()}
+                          onClick={() => verifySignupPaymentId(manualCadastroPayId)}
+                          className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-extrabold px-4 py-2 rounded-xl text-[11px] uppercase tracking-wider cursor-pointer border-none transition-colors shrink-0"
+                        >
+                          {verifyingToken ? 'Validando...' : 'Validar'}
+                        </button>
                       </div>
                     </div>
 
@@ -551,7 +652,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                         type="button"
                         onClick={() => {
                           setIsCadastroMode(false);
-                          window.location.search = ""; // Limpa os parâmetros
+                          window.history.replaceState({}, document.title, window.location.origin + '/');
                         }}
                         className="w-full text-xs text-slate-455 hover:text-white font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-transparent border-none mt-2"
                       >
@@ -1091,7 +1192,43 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                   </div>
                   <div className="text-right shrink-0">
                     <span className="text-lg font-black text-emerald-400">R$ 11,99</span>
-                    <span className="text-[10px] text-slate-400 font-semibold block">/ mês</span>
+                    <span className="text-[10px] text-slate-400 font-semibold block">/ 1 mês</span>
+                  </div>
+                </div>
+              </button>
+
+              {/* Plano 3 Meses: R$ 35,97 */}
+              <button
+                type="button"
+                onClick={() => setSelectedPaymentPlan('3_months')}
+                className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                  selectedPaymentPlan === '3_months'
+                    ? 'bg-sky-500/10 border-sky-500/70 shadow-lg shadow-sky-500/10'
+                    : 'bg-slate-950/60 border-white/10 hover:border-sky-500/30'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
+                      selectedPaymentPlan === '3_months'
+                        ? 'border-sky-400 bg-sky-400'
+                        : 'border-slate-600 bg-transparent'
+                    }`}>
+                      {selectedPaymentPlan === '3_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-white">Plano 3 Meses</span>
+                        <span className="text-[9px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30">90 Dias</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 mt-0.5">
+                        Acesso Premium por 90 dias (3 meses)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-lg font-black text-sky-400">R$ 35,97</span>
+                    <span className="text-[10px] text-slate-400 font-semibold block">/ 3 meses</span>
                   </div>
                 </div>
               </button>
@@ -1163,7 +1300,9 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 className={`flex-2 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10px] disabled:opacity-60 disabled:cursor-not-allowed ${
                   selectedPaymentPlan === '6_months'
                     ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
-                    : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
+                    : selectedPaymentPlan === '3_months'
+                      ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-sky-500/25 text-slate-950'
+                      : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
                 }`}
               >
                 <span>
@@ -1171,7 +1310,9 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     ? "Carregando..."
                     : selectedPaymentPlan === '6_months'
                       ? "Ir para o Pagamento • R$ 71,94 (6 Meses)"
-                      : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
+                      : selectedPaymentPlan === '3_months'
+                        ? "Ir para o Pagamento • R$ 35,97 (3 Meses)"
+                        : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>

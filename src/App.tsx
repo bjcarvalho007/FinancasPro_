@@ -599,10 +599,14 @@ function MainApp() {
   const [tempExtraStr, setTempExtraStr] = useState<string>('');
   const [isTutorialOpen, setIsTutorialOpen] = useState<boolean>(false);
   const [showPaymentInfoModal, setShowPaymentInfoModal] = useState<boolean>(false);
-  const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '6_months'>('1_month');
+  const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '3_months' | '6_months'>('1_month');
   const [manualPaymentId, setManualPaymentId] = useState<string>('');
   const [verifyingManual, setVerifyingManual] = useState<boolean>(false);
+  const [autoSyncingPayment, setAutoSyncingPayment] = useState<boolean>(false);
   const [checkoutLoading, setCheckoutLoading] = useState<boolean>(false);
+  const checkoutStartedAtRef = useRef<number>(0);
+  const syncInFlightRef = useRef<boolean>(false);
+  const initialAutoSyncDoneForUidRef = useRef<string>('');
   const [showCelebrationModal, setShowCelebrationModal] = useState<boolean>(false);
   const [celebratedTx, setCelebratedTx] = useState<{ name: string; amount: number } | null>(null);
   const [selectedGroupedExpenseName, setSelectedGroupedExpenseName] = useState<string | null>(null);
@@ -1430,47 +1434,238 @@ function MainApp() {
     }
   }, [user, userProfile, isVIP]);
 
-  // Handle anti-fraud redirect callbacks
+  const computeNextExpiryIso = (
+    currentVencimento: string | null | undefined,
+    isCurrentSubscriber: boolean,
+    daysToAdd: number
+  ): string => {
+    const safeDays = Number.isFinite(daysToAdd) && daysToAdd > 0 ? daysToAdd : 30;
+    const nowMs = Date.now();
+    let baseMs = nowMs;
+    if (isCurrentSubscriber && currentVencimento) {
+      const currentExpiryTime = Date.parse(currentVencimento);
+      if (!isNaN(currentExpiryTime) && currentExpiryTime > nowMs) {
+        baseMs = currentExpiryTime;
+      }
+    }
+    return new Date(baseMs + safeDays * 24 * 60 * 60 * 1000).toISOString();
+  };
+
+  const applyVerifiedPaymentToProfile = async (
+    targetUser: User,
+    paymentInfo: {
+      paymentId: string;
+      daysToAdd: number;
+      planKey?: string;
+      planLabel?: string;
+      dateApproved?: string;
+    },
+    currentProfile: any
+  ): Promise<boolean> => {
+    const pid = String(paymentInfo.paymentId || '').trim();
+    if (!pid) return false;
+
+    const existingApplied: string[] = Array.isArray(currentProfile?.appliedPaymentIds)
+      ? currentProfile.appliedPaymentIds.map((x: unknown) => String(x || ''))
+      : [];
+
+    if (
+      (currentProfile?.paymentId && String(currentProfile.paymentId) === pid && currentProfile?.assinante === true) ||
+      existingApplied.includes(pid)
+    ) {
+      return false;
+    }
+
+    const daysToAdd = Number(paymentInfo.daysToAdd) > 0 ? Number(paymentInfo.daysToAdd) : 30;
+    const isActivePaidSubscriber = currentProfile?.assinante === true;
+    const nextExpiryIso = computeNextExpiryIso(
+      currentProfile?.dataVencimento,
+      isActivePaidSubscriber,
+      daysToAdd
+    );
+
+    const nowIso = new Date().toISOString();
+    const userRef = doc(db, 'users', targetUser.uid);
+
+    await setDoc(
+      userRef,
+      {
+        assinante: true,
+        dataVencimento: nextExpiryIso,
+        paymentApprovedAt: paymentInfo.dateApproved || nowIso,
+        dataAquisicao: currentProfile?.dataAquisicao || nowIso,
+        paymentId: pid,
+        appliedPaymentIds: Array.from(new Set([...existingApplied, pid])),
+        planKey: paymentInfo.planKey || (daysToAdd >= 180 ? '6_months' : daysToAdd >= 90 ? '3_months' : '1_month'),
+        planDays: daysToAdd,
+        paymentStatus: 'approved',
+        paymentSystem: 'MercadoPago',
+        updatedAt: nowIso
+      },
+      { merge: true }
+    );
+
+    const label =
+      paymentInfo.planLabel ||
+      (daysToAdd >= 180 ? 'Plano 6 Meses (180 dias)' : daysToAdd >= 90 ? 'Plano 3 Meses (90 dias)' : 'Plano 1 Mês (30 dias)');
+    triggerToast(`Assinatura Ativada! ${label} liberado com sucesso.`, 'success');
+    return true;
+  };
+
+  const syncMercadoPagoPaymentNow = async (showNotFoundFeedback = false): Promise<boolean> => {
+    if (!user || isVIP || syncInFlightRef.current) return false;
+    syncInFlightRef.current = true;
+    if (showNotFoundFeedback) setAutoSyncingPayment(true);
+    try {
+      const idToken = await user.getIdToken();
+      const response = await fetch('/api/mercadopago/sync-user-payment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
+        body: JSON.stringify({
+          currentPaymentId: userProfile?.paymentId || '',
+          knownAppliedIds: Array.isArray(userProfile?.appliedPaymentIds) ? userProfile.appliedPaymentIds : []
+        })
+      });
+
+      if (!response.ok) {
+        if (showNotFoundFeedback) {
+          triggerToast('Não foi possível consultar o Mercado Pago agora. Tente novamente ou informe o ID do pagamento.', 'warning');
+        }
+        return false;
+      }
+
+      const data = await response.json();
+      if (data?.found && data?.status === 'approved' && data?.paymentId) {
+        const applied = await applyVerifiedPaymentToProfile(
+          user,
+          {
+            paymentId: String(data.paymentId),
+            daysToAdd: Number(data.daysToAdd) || 30,
+            planKey: data.planKey,
+            planLabel: data.planLabel,
+            dateApproved: data.dateApproved
+          },
+          userProfile
+        );
+        if (applied) {
+          checkoutStartedAtRef.current = 0;
+          setShowPaymentInfoModal(false);
+          return true;
+        }
+      }
+
+      if (showNotFoundFeedback) {
+        triggerToast('Nenhum novo pagamento aprovado foi localizado ainda. Se acabou de pagar via Pix, aguarde alguns segundos ou informe o ID do comprovante.', 'warning');
+      }
+      return false;
+    } catch (err) {
+      if (showNotFoundFeedback) {
+        triggerToast('Erro de conexão ao verificar seu pagamento.', 'error');
+      }
+      return false;
+    } finally {
+      syncInFlightRef.current = false;
+      if (showNotFoundFeedback) setAutoSyncingPayment(false);
+    }
+  };
+
+  // Handle anti-fraud redirect callbacks (handles both payment_id and collection_id + verifies real duration)
   useEffect(() => {
     const handlePaymentReturn = async () => {
-      if (!user) return;
+      if (!user || loadingProfile) return;
       const urlParams = new URLSearchParams(window.location.search);
-      const status = urlParams.get('status');
-      const paymentId = urlParams.get('payment_id');
+      const rawStatus = urlParams.get('status') || urlParams.get('collection_status') || '';
+      const rawPaymentId = urlParams.get('payment_id') || urlParams.get('collection_id') || '';
+      const cleanPaymentId =
+        rawPaymentId && rawPaymentId !== 'null' && rawPaymentId !== 'undefined' ? rawPaymentId.trim() : '';
 
-      if (status === 'approved' && paymentId) {
+      if (rawStatus === 'approved') {
+        const cleanUrl = window.location.origin + window.location.pathname;
         try {
-          const userRef = doc(db, 'users', user.uid);
-          
-          const now = new Date();
-          const expiryDate = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000); // Exatamente 30 dias a contar do pagamento
-          const dataVencimento = expiryDate.toISOString();
-          const nowIso = now.toISOString();
-
-          await setDoc(userRef, {
-            assinante: true,
-            dataVencimento: dataVencimento,
-            paymentApprovedAt: nowIso,
-            dataAquisicao: nowIso,
-            paymentId: paymentId,
-            paymentStatus: status,
-            updatedAt: nowIso
-          }, { merge: true });
-
-          triggerToast("Assinatura Ativada! Seu acesso premium foi liberado por 30 dias.", "success");
-
-          // Clear search parameters
-          const cleanUrl = window.location.origin + window.location.pathname;
-          window.history.replaceState({}, document.title, cleanUrl);
+          if (cleanPaymentId) {
+            const idToken = await user.getIdToken().catch(() => '');
+            const verifyRes = await fetch('/api/mercadopago/verify-payment', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
+              },
+              body: JSON.stringify({
+                paymentId: cleanPaymentId,
+                userId: user.uid,
+                currentPaymentId: userProfile?.paymentId || '',
+                knownAppliedIds: Array.isArray(userProfile?.appliedPaymentIds) ? userProfile.appliedPaymentIds : []
+              })
+            });
+            const verifyData = await verifyRes.json().catch(() => null);
+            if (verifyRes.ok && verifyData?.success && verifyData?.status === 'approved') {
+              await applyVerifiedPaymentToProfile(
+                user,
+                {
+                  paymentId: String(verifyData.paymentId || cleanPaymentId),
+                  daysToAdd: Number(verifyData.daysToAdd) || 30,
+                  planKey: verifyData.planKey,
+                  planLabel: verifyData.planLabel,
+                  dateApproved: verifyData.dateApproved
+                },
+                userProfile
+              );
+              setShowPaymentInfoModal(false);
+            } else {
+              await syncMercadoPagoPaymentNow(false);
+            }
+          } else {
+            await syncMercadoPagoPaymentNow(false);
+          }
         } catch (err) {
-          console.error("Erro ao atualizar assinatura por pagamento de retorno:", err);
-          triggerToast("Erro ao processar ativação de pagamento no banco de dados.", "error");
+          console.error('Erro ao atualizar assinatura por pagamento de retorno:', err);
+          await syncMercadoPagoPaymentNow(false);
+        } finally {
+          window.history.replaceState({}, document.title, cleanUrl);
         }
       }
     };
 
     handlePaymentReturn();
-  }, [user]);
+  }, [user, loadingProfile]);
+
+  // Automatic payment sync: on login when blocked/non-active, on tab focus return, and brief polling right after checkout opens
+  useEffect(() => {
+    if (!user || loadingProfile || isVIP) return;
+
+    if (initialAutoSyncDoneForUidRef.current !== user.uid && !hasActiveSubscription) {
+      initialAutoSyncDoneForUidRef.current = user.uid;
+      syncMercadoPagoPaymentNow(false);
+    }
+
+    const handleReturnFocus = () => {
+      if (document.visibilityState === 'hidden') return;
+      const recentlyStartedCheckout =
+        checkoutStartedAtRef.current > 0 && Date.now() - checkoutStartedAtRef.current < 30 * 60 * 1000;
+      if (isBlocked || !hasActiveSubscription || recentlyStartedCheckout) {
+        syncMercadoPagoPaymentNow(false);
+      }
+    };
+
+    window.addEventListener('focus', handleReturnFocus);
+    document.addEventListener('visibilitychange', handleReturnFocus);
+
+    const pollInterval = window.setInterval(() => {
+      const checkoutAge = checkoutStartedAtRef.current > 0 ? Date.now() - checkoutStartedAtRef.current : Infinity;
+      if (checkoutAge <= 10 * 60 * 1000) {
+        syncMercadoPagoPaymentNow(false);
+      }
+    }, 7000);
+
+    return () => {
+      window.removeEventListener('focus', handleReturnFocus);
+      document.removeEventListener('visibilitychange', handleReturnFocus);
+      window.clearInterval(pollInterval);
+    };
+  }, [user, loadingProfile, isVIP, isBlocked, hasActiveSubscription, userProfile?.paymentId]);
 
   // Fire up Firestore Snapshot streams when Authenticated
   useEffect(() => {
@@ -2774,9 +2969,9 @@ function MainApp() {
     }
   };
 
-  const handleDynamicMercadoPagoCheckout = async (planOrEvent?: '1_month' | '6_months' | React.MouseEvent) => {
-    let chosenPlan: '1_month' | '6_months' = selectedPaymentPlan;
-    if (planOrEvent === '1_month' || planOrEvent === '6_months') {
+  const handleDynamicMercadoPagoCheckout = async (planOrEvent?: '1_month' | '3_months' | '6_months' | React.MouseEvent) => {
+    let chosenPlan: '1_month' | '3_months' | '6_months' = selectedPaymentPlan;
+    if (planOrEvent === '1_month' || planOrEvent === '3_months' || planOrEvent === '6_months') {
       chosenPlan = planOrEvent;
     } else if (planOrEvent && typeof (planOrEvent as any).preventDefault === 'function') {
       (planOrEvent as React.MouseEvent).preventDefault();
@@ -2785,8 +2980,10 @@ function MainApp() {
 
     setShowPaymentInfoModal(false);
     setCheckoutLoading(true);
+    checkoutStartedAtRef.current = Date.now();
 
-    const fallbackDirectUrl = chosenPlan === '6_months' ? 'https://mpago.la/2VEfdNP' : 'https://mpago.la/1SfRUJ2';
+    const fallbackDirectUrl =
+      chosenPlan === '1_month' ? 'https://mpago.la/1SfRUJ2' : 'https://mpago.la/2VEfdNP';
 
     // Open blank window synchronously inside user click handler to prevent popup blocking
     const checkoutWindow = window.open('about:blank', '_blank');
@@ -2830,7 +3027,7 @@ function MainApp() {
   };
 
   const handleManualPaymentVerification = async (customId?: string) => {
-    const payId = (customId || manualPaymentId || '').trim();
+    const payId = (customId || manualPaymentId || '').trim().replace(/^#/, '');
     if (!payId) {
       triggerToast('Por favor, informe o ID do pagamento.', 'error');
       return;
@@ -2843,52 +3040,35 @@ function MainApp() {
 
     setVerifyingManual(true);
     try {
+      const idToken = await user.getIdToken().catch(() => '');
       const response = await fetch('/api/mercadopago/verify-payment', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          ...(idToken ? { Authorization: `Bearer ${idToken}` } : {})
         },
         body: JSON.stringify({
           paymentId: payId,
           userId: user.uid,
+          currentPaymentId: userProfile?.paymentId || '',
+          knownAppliedIds: Array.isArray(userProfile?.appliedPaymentIds) ? userProfile.appliedPaymentIds : []
         }),
       });
 
       const data = await response.json();
       if (response.ok && data.success && data.status === 'approved') {
-        const userRef = doc(db, 'users', user.uid);
-        const currentVencimento = userProfile?.dataVencimento;
-        let dataVencimento = data.dataVencimento;
-
-        if (currentVencimento) {
-          const currentExpiryTime = Date.parse(currentVencimento);
-          if (!isNaN(currentExpiryTime) && currentExpiryTime > Date.now()) {
-            const newExpiry = new Date(currentExpiryTime);
-            newExpiry.setDate(newExpiry.getDate() + 30);
-            dataVencimento = newExpiry.toISOString();
-          }
-        }
-
-        if (!dataVencimento) {
-          const expiryDate = new Date();
-          expiryDate.setDate(expiryDate.getDate() + 30);
-          dataVencimento = expiryDate.toISOString();
-        }
-
-        await setDoc(userRef, {
-          assinante: true,
-          dataVencimento: dataVencimento,
-          paymentId: payId,
-          paymentStatus: 'approved',
-          paymentSystem: 'MercadoPago',
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
-
-        if (data.warning) {
-          triggerToast(data.warning, 'warning');
-        } else {
-          triggerToast('Assinatura Premium Ativada com sucesso!', 'success');
-        }
+        await applyVerifiedPaymentToProfile(
+          user,
+          {
+            paymentId: String(data.paymentId || payId),
+            daysToAdd: Number(data.daysToAdd) || 30,
+            planKey: data.planKey,
+            planLabel: data.planLabel,
+            dateApproved: data.dateApproved
+          },
+          userProfile
+        );
+        checkoutStartedAtRef.current = 0;
         setShowPaymentInfoModal(false);
         setManualPaymentId('');
       } else {
@@ -4016,13 +4196,26 @@ function MainApp() {
               </button>
             </div>
 
-            {/* Seção de Ativação Manual de Pagamento (Fallback se webhook demorar) */}
-            <div className="p-4 rounded-2xl bg-white/5 border border-white/5 space-y-2 mt-4 text-left">
-              <div className="text-[10px] text-slate-400 font-extrabold uppercase tracking-wider">
-                Já efetuou o pagamento e deseja ativar na hora?
+            {/* Seção de Ativação Automática e Manual de Pagamento */}
+            <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3 mt-4 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[10px] text-slate-300 font-extrabold uppercase tracking-wider">
+                  Já efetuou o pagamento e não liberou?
+                </div>
               </div>
-              <p className="text-[9.5px] text-slate-450 font-light leading-relaxed">
-                Se você já pagou via Pix ou Cartão no Mercado Pago, digite o <strong>ID do Pagamento</strong> de 11 dígitos do comprovante para liberar o seu acesso na hora:
+
+              <button
+                type="button"
+                disabled={autoSyncingPayment}
+                onClick={() => syncMercadoPagoPaymentNow(true)}
+                className="w-full py-2.5 px-3 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 font-bold text-[11px] flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${autoSyncingPayment ? 'animate-spin' : ''}`} />
+                <span>{autoSyncingPayment ? 'Consultando Mercado Pago...' : 'Já paguei • Liberar Automaticamente'}</span>
+              </button>
+
+              <p className="text-[9.5px] text-slate-400 font-light leading-relaxed">
+                Ou informe o <strong>ID do Pagamento</strong> do comprovante Pix/Cartão (funciona para 1 mês, 3 meses ou 6 meses):
               </p>
               <div className="flex gap-1.5">
                 <input
@@ -4128,7 +4321,43 @@ function MainApp() {
                     </div>
                     <div className="text-right shrink-0">
                       <span className="text-lg font-black text-emerald-400">R$ 11,99</span>
-                      <span className="text-[10px] text-slate-400 font-semibold block">/ mês</span>
+                      <span className="text-[10px] text-slate-400 font-semibold block">/ 1 mês</span>
+                    </div>
+                  </div>
+                </button>
+
+                {/* Plano 3 Meses: R$ 35,97 */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedPaymentPlan('3_months')}
+                  className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                    selectedPaymentPlan === '3_months'
+                      ? 'bg-sky-500/10 border-sky-500/70 shadow-lg shadow-sky-500/10'
+                      : 'bg-slate-950/60 border-white/10 hover:border-sky-500/30'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
+                        selectedPaymentPlan === '3_months'
+                          ? 'border-sky-400 bg-sky-400'
+                          : 'border-slate-600 bg-transparent'
+                      }`}>
+                        {selectedPaymentPlan === '3_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-white">Plano 3 Meses</span>
+                          <span className="text-[9px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30">90 Dias</span>
+                        </div>
+                        <p className="text-[11px] text-slate-300 mt-0.5">
+                          Acesso Premium por 90 dias (3 meses)
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="text-lg font-black text-sky-400">R$ 35,97</span>
+                      <span className="text-[10px] text-slate-400 font-semibold block">/ 3 meses</span>
                     </div>
                   </div>
                 </button>
@@ -4200,7 +4429,9 @@ function MainApp() {
                   className={`flex-2 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10px] disabled:opacity-60 disabled:cursor-not-allowed ${
                     selectedPaymentPlan === '6_months'
                       ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
-                      : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
+                      : selectedPaymentPlan === '3_months'
+                        ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-sky-500/25 text-slate-950'
+                        : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
                   }`}
                 >
                   <span>
@@ -4208,7 +4439,9 @@ function MainApp() {
                       ? "Carregando..."
                       : selectedPaymentPlan === '6_months'
                         ? "Ir para o Pagamento • R$ 71,94 (6 Meses)"
-                        : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
+                        : selectedPaymentPlan === '3_months'
+                          ? "Ir para o Pagamento • R$ 35,97 (3 Meses)"
+                          : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
@@ -7651,7 +7884,43 @@ function MainApp() {
                   </div>
                   <div className="text-right shrink-0">
                     <span className="text-lg font-black text-emerald-400">R$ 11,99</span>
-                    <span className="text-[10px] text-slate-400 font-semibold block">/ mês</span>
+                    <span className="text-[10px] text-slate-400 font-semibold block">/ 1 mês</span>
+                  </div>
+                </div>
+              </button>
+
+              {/* Plano 3 Meses: R$ 35,97 */}
+              <button
+                type="button"
+                onClick={() => setSelectedPaymentPlan('3_months')}
+                className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                  selectedPaymentPlan === '3_months'
+                    ? 'bg-sky-500/10 border-sky-500/70 shadow-lg shadow-sky-500/10'
+                    : 'bg-slate-950/60 border-white/10 hover:border-sky-500/30'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
+                      selectedPaymentPlan === '3_months'
+                        ? 'border-sky-400 bg-sky-400'
+                        : 'border-slate-600 bg-transparent'
+                    }`}>
+                      {selectedPaymentPlan === '3_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-white">Plano 3 Meses</span>
+                        <span className="text-[9px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30">90 Dias</span>
+                      </div>
+                      <p className="text-[11px] text-slate-300 mt-0.5">
+                        Acesso Premium por 90 dias (3 meses)
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-lg font-black text-sky-400">R$ 35,97</span>
+                    <span className="text-[10px] text-slate-400 font-semibold block">/ 3 meses</span>
                   </div>
                 </div>
               </button>
@@ -7723,7 +7992,9 @@ function MainApp() {
                 className={`flex-2 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10px] disabled:opacity-60 disabled:cursor-not-allowed ${
                   selectedPaymentPlan === '6_months'
                     ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
-                    : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
+                    : selectedPaymentPlan === '3_months'
+                      ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-sky-500/25 text-slate-950'
+                      : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
                 }`}
               >
                 <span>
@@ -7731,11 +8002,23 @@ function MainApp() {
                     ? "Carregando..."
                     : selectedPaymentPlan === '6_months'
                       ? "Ir para o Pagamento • R$ 71,94 (6 Meses)"
-                      : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
+                      : selectedPaymentPlan === '3_months'
+                        ? "Ir para o Pagamento • R$ 35,97 (3 Meses)"
+                        : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
+
+            <button
+              type="button"
+              disabled={autoSyncingPayment}
+              onClick={() => syncMercadoPagoPaymentNow(true)}
+              className="w-full py-2 px-3 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/30 text-indigo-300 font-bold text-[10.5px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3 h-3 ${autoSyncingPayment ? 'animate-spin' : ''}`} />
+              <span>{autoSyncingPayment ? 'Consultando Mercado Pago...' : 'Já efetuou o pagamento? Sincronizar agora'}</span>
+            </button>
           </motion.div>
         </div>
       )}

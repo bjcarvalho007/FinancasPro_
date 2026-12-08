@@ -195,6 +195,8 @@ const PUSH_SUBS_FILE = path.join(storageBaseDir, "push-subscriptions.json");
 const USER_BILLS_FILE = path.join(storageBaseDir, "user-bills-cache.json");
 const NOTIFIED_ALERTS_FILE = path.join(storageBaseDir, "notified-alerts-cache.json");
 const ADMIN_UIDS_FILE = path.join(storageBaseDir, "admin-uids-cache.json");
+const MP_APPROVED_CACHE_FILE = path.join(storageBaseDir, "mp-approved-payments.json");
+const MP_CLAIMED_PAYMENTS_FILE = path.join(storageBaseDir, "mp-claimed-payments.json");
 const STRICT_ADMIN_EMAIL = "bjcarvalho07@gmail.com";
 
 function getLocalAdminUids(): string[] {
@@ -898,22 +900,254 @@ const getMercadoPagoPublicKey = (): string => {
   return (process.env.MERCADOPAGO_PUBLIC_KEY || "APP_USR-d38c88c3-eb64-42bb-9c31-6baf6fbf43ba").trim();
 };
 
+type SubscriptionPlanKey = "1_month" | "3_months" | "6_months" | "12_months";
+
+interface PlanMetadata {
+  key: SubscriptionPlanKey;
+  days: number;
+  price: number;
+  title: string;
+  itemId: string;
+  description: string;
+  label: string;
+  fallbackUrl: string;
+}
+
+const PLAN_CATALOG: Record<SubscriptionPlanKey, PlanMetadata> = {
+  "1_month": {
+    key: "1_month",
+    days: 30,
+    price: 11.99,
+    title: "Assinatura Premium FinançasPro - 1 Mês (30 Dias)",
+    itemId: "premium_1_month",
+    description: "Acesso total por 30 dias (1 mês) à gestão financeira corporativa e projeções analíticas.",
+    label: "Plano 1 Mês (30 dias)",
+    fallbackUrl: (process.env.MP_LINK_1_MONTH || "https://mpago.la/1SfRUJ2").trim()
+  },
+  "3_months": {
+    key: "3_months",
+    days: 90,
+    price: 35.97,
+    title: "Assinatura Premium FinançasPro - 3 Meses (90 Dias)",
+    itemId: "premium_3_months",
+    description: "Acesso total por 90 dias (3 meses) à gestão financeira corporativa e controle orçamentário.",
+    label: "Plano 3 Meses (90 dias)",
+    fallbackUrl: (process.env.MP_LINK_3_MONTHS || "https://mpago.la/2VEfdNP").trim()
+  },
+  "6_months": {
+    key: "6_months",
+    days: 180,
+    price: 71.94,
+    title: "Assinatura Premium FinançasPro - 6 Meses Promocional (180 Dias)",
+    itemId: "premium_6_months",
+    description: "Acesso total por 180 dias (6 meses) à gestão financeira corporativa e controle orçamentário.",
+    label: "Plano 6 Meses (180 dias)",
+    fallbackUrl: (process.env.MP_LINK_6_MONTHS || "https://mpago.la/2VEfdNP").trim()
+  },
+  "12_months": {
+    key: "12_months",
+    days: 365,
+    price: 119.90,
+    title: "Assinatura Premium FinançasPro - 12 Meses (365 Dias)",
+    itemId: "premium_12_months",
+    description: "Acesso anual completo (365 dias) ao FinançasPro.",
+    label: "Plano Anual (365 dias)",
+    fallbackUrl: (process.env.MP_LINK_6_MONTHS || "https://mpago.la/2VEfdNP").trim()
+  }
+};
+
+function normalizePlanKey(rawPlan?: unknown): SubscriptionPlanKey {
+  if (rawPlan === "3_months" || rawPlan === "3months" || rawPlan === "90_days") return "3_months";
+  if (rawPlan === "6_months" || rawPlan === "6months" || rawPlan === "180_days") return "6_months";
+  if (rawPlan === "12_months" || rawPlan === "1_year" || rawPlan === "365_days") return "12_months";
+  return "1_month";
+}
+
+function extractUserIdFromExternalRef(extRef: unknown): string {
+  if (typeof extRef !== "string") return "";
+  const trimmed = extRef.trim();
+  if (!trimmed) return "";
+  const base = trimmed.split("|")[0].trim();
+  if (!base || base === "new_user" || base === "unknown") return "";
+  return base;
+}
+
+function extractPlanFromExternalRef(extRef: unknown): SubscriptionPlanKey | null {
+  if (typeof extRef !== "string") return null;
+  const parts = extRef.trim().split("|");
+  if (parts.length < 2) return null;
+  const tag = parts[1].trim();
+  if (tag === "1_month" || tag === "3_months" || tag === "6_months" || tag === "12_months") {
+    return tag;
+  }
+  return null;
+}
+
+function resolvePlanFromPayment(paymentData: any): { planKey: SubscriptionPlanKey; daysToAdd: number; planLabel: string } {
+  // 1. Explicit metadata set by our checkout preference
+  const metaDays = Number(paymentData?.metadata?.days);
+  const metaPlan = paymentData?.metadata?.plan;
+  if (metaPlan === "1_month" || metaDays === 30) {
+    return { planKey: "1_month", daysToAdd: 30, planLabel: PLAN_CATALOG["1_month"].label };
+  }
+  if (metaPlan === "3_months" || metaDays === 90) {
+    return { planKey: "3_months", daysToAdd: 90, planLabel: PLAN_CATALOG["3_months"].label };
+  }
+  if (metaPlan === "6_months" || metaDays === 180) {
+    return { planKey: "6_months", daysToAdd: 180, planLabel: PLAN_CATALOG["6_months"].label };
+  }
+  if (metaPlan === "12_months" || metaDays === 365) {
+    return { planKey: "12_months", daysToAdd: 365, planLabel: PLAN_CATALOG["12_months"].label };
+  }
+
+  // 2. Plan encoded inside external_reference (`userId|planKey`)
+  const refPlan = extractPlanFromExternalRef(paymentData?.external_reference);
+  if (refPlan) {
+    return { planKey: refPlan, daysToAdd: PLAN_CATALOG[refPlan].days, planLabel: PLAN_CATALOG[refPlan].label };
+  }
+
+  // 3. Item ID / Title / Description inspection (works for static mpago.la payment links too)
+  const items = Array.isArray(paymentData?.additional_info?.items) ? paymentData.additional_info.items : [];
+  const textFragments: string[] = [
+    String(paymentData?.description || ""),
+    ...items.map((item: any) => `${item?.id || ""} ${item?.title || ""} ${item?.description || ""}`)
+  ];
+  const combinedText = textFragments.join(" ").toLowerCase();
+
+  if (/\b(12\s*mes(es)?|365\s*dias?|1\s*ano|anual|12_months)\b/.test(combinedText)) {
+    return { planKey: "12_months", daysToAdd: 365, planLabel: PLAN_CATALOG["12_months"].label };
+  }
+  if (/\b(6\s*mes(es)?|180\s*dias?|semestral|6_months)\b/.test(combinedText)) {
+    return { planKey: "6_months", daysToAdd: 180, planLabel: PLAN_CATALOG["6_months"].label };
+  }
+  if (/\b(3\s*mes(es)?|90\s*dias?|trimestral|3_months)\b/.test(combinedText)) {
+    return { planKey: "3_months", daysToAdd: 90, planLabel: PLAN_CATALOG["3_months"].label };
+  }
+  if (/\b(1\s*m[eê]s|01\s*m[eê]s|30\s*dias?|mensal|1_month|premium_30_days)\b/.test(combinedText)) {
+    return { planKey: "1_month", daysToAdd: 30, planLabel: PLAN_CATALOG["1_month"].label };
+  }
+
+  // 4. Transaction amount brackets (handles static mpago.la links regardless of title wording)
+  const transactionAmount = Number(paymentData?.transaction_amount) || 0;
+  if (transactionAmount >= 115) {
+    return { planKey: "12_months", daysToAdd: 365, planLabel: PLAN_CATALOG["12_months"].label };
+  }
+  if (transactionAmount >= 58) {
+    return { planKey: "6_months", daysToAdd: 180, planLabel: PLAN_CATALOG["6_months"].label };
+  }
+  if (transactionAmount >= 22) {
+    return { planKey: "3_months", daysToAdd: 90, planLabel: PLAN_CATALOG["3_months"].label };
+  }
+
+  return { planKey: "1_month", daysToAdd: 30, planLabel: PLAN_CATALOG["1_month"].label };
+}
+
+function computeExtendedExpiryIso(
+  existingVencimento: unknown,
+  isExistingActiveSubscriber: boolean,
+  daysToAdd: number
+): string {
+  const safeDays = Number.isFinite(daysToAdd) && daysToAdd > 0 ? daysToAdd : 30;
+  const nowMs = Date.now();
+  let baseMs = nowMs;
+  if (isExistingActiveSubscriber && typeof existingVencimento === "string" && existingVencimento.trim()) {
+    const parsedMs = Date.parse(existingVencimento);
+    if (!isNaN(parsedMs) && parsedMs > nowMs) {
+      baseMs = parsedMs;
+    }
+  }
+  return new Date(baseMs + safeDays * 24 * 60 * 60 * 1000).toISOString();
+}
+
+interface CachedApprovedPayment {
+  paymentId: string;
+  status: string;
+  email: string;
+  externalReference: string;
+  targetUserId: string;
+  transactionAmount: number;
+  planKey: SubscriptionPlanKey;
+  daysToAdd: number;
+  planLabel: string;
+  dateApproved: string;
+  cachedAt: string;
+}
+
+interface ClaimedPaymentRecord {
+  paymentId: string;
+  userId: string;
+  email: string;
+  planKey: SubscriptionPlanKey;
+  daysToAdd: number;
+  claimedAt: string;
+  finalized?: boolean;
+}
+
+function readJsonMapSafe<T>(filePath: string): Record<string, T> {
+  try {
+    if (fs.existsSync(filePath)) {
+      const parsed = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed;
+      }
+    }
+  } catch {}
+  return {};
+}
+
+function writeJsonMapSafe<T>(filePath: string, data: Record<string, T>) {
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
+  } catch {}
+}
+
+function cacheApprovedMpPayment(paymentData: any): CachedApprovedPayment {
+  const pid = String(paymentData.id);
+  const resolved = resolvePlanFromPayment(paymentData);
+  const rawExtRef = typeof paymentData.external_reference === "string" ? paymentData.external_reference : "";
+  const targetUserId = extractUserIdFromExternalRef(rawExtRef) || String(paymentData?.metadata?.user_id || "").trim();
+  const payerEmail = String(paymentData?.payer?.email || paymentData?.metadata?.user_email || "").toLowerCase().trim();
+  const record: CachedApprovedPayment = {
+    paymentId: pid,
+    status: String(paymentData.status || "approved"),
+    email: payerEmail,
+    externalReference: rawExtRef,
+    targetUserId,
+    transactionAmount: Number(paymentData.transaction_amount) || 0,
+    planKey: resolved.planKey,
+    daysToAdd: resolved.daysToAdd,
+    planLabel: resolved.planLabel,
+    dateApproved: String(paymentData.date_approved || paymentData.date_created || new Date().toISOString()),
+    cachedAt: new Date().toISOString()
+  };
+  const map = readJsonMapSafe<CachedApprovedPayment>(MP_APPROVED_CACHE_FILE);
+  map[pid] = record;
+  writeJsonMapSafe(MP_APPROVED_CACHE_FILE, map);
+  return record;
+}
+
+function getClaimedPaymentRecord(paymentId: string): ClaimedPaymentRecord | null {
+  const map = readJsonMapSafe<ClaimedPaymentRecord>(MP_CLAIMED_PAYMENTS_FILE);
+  return map[String(paymentId)] || null;
+}
+
+function saveClaimedPaymentRecord(record: ClaimedPaymentRecord) {
+  const map = readJsonMapSafe<ClaimedPaymentRecord>(MP_CLAIMED_PAYMENTS_FILE);
+  map[String(record.paymentId)] = record;
+  writeJsonMapSafe(MP_CLAIMED_PAYMENTS_FILE, map);
+}
+
 // Mercado Pago dynamic checkout preference creation
 app.post("/api/mercadopago/create-preference", async (req, res) => {
-  try {
-    const { email, userId, plan } = req.body;
-    const isSixMonths = plan === "6_months";
+  const planKey = normalizePlanKey(req.body?.plan);
+  const planCfg = PLAN_CATALOG[planKey];
 
-    const itemPrice = isSixMonths ? 71.94 : 11.99;
-    const itemTitle = isSixMonths
-      ? "Assinatura Premium FinançasPro - 6 Meses Promocional"
-      : "Assinatura Premium FinançasPro - 30 Dias";
-    const itemId = isSixMonths ? "premium_6_months" : "premium_30_days";
-    const itemDescription = isSixMonths
-      ? "Acesso total de 6 meses (promocional) à gestão financeira corporativa e controle orçamentário."
-      : "Acesso total à gestão financeira corporativa e projeções analíticas automatizadas.";
-    const fallbackDirectUrl = isSixMonths ? "https://mpago.la/2VEfdNP" : "https://mpago.la/1SfRUJ2";
-    
+  try {
+    const rawEmail = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    const rawUserId = typeof req.body?.userId === "string" ? req.body.userId.trim() : "";
+    const cleanUserId = /^[a-zA-Z0-9_-]{1,128}$/.test(rawUserId) ? rawUserId : "";
+    const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : "";
+
     const rawOrigin = process.env.APP_URL || req.get("origin") || req.get("referer") || (req.get("host") ? `${req.protocol}://${req.get("host")}` : "http://localhost:3000");
     let origin = "http://localhost:3000";
     try {
@@ -932,8 +1166,47 @@ app.post("/api/mercadopago/create-preference", async (req, res) => {
     if (!fetchFn) {
       throw new Error("O ambiente Node.js atual não suporta 'fetch'. Certifique-se de usar Node 18 ou superior.");
     }
-    
-    console.log(`\n💳 [MERCADO PAGO] Criando preferência para email=${email || "Novo Usuário"}, userId=${userId || "new_user"}, plano=${isSixMonths ? "6_meses_promocional" : "1_mes"}`);
+
+    const isHttpsOrigin = origin.startsWith("https://");
+    const isLocalhostOrigin = /localhost|127\.0\.0\.1/i.test(origin);
+    const externalRef = cleanUserId ? `${cleanUserId}|${planKey}` : `new_user|${planKey}`;
+
+    console.log(`\n💳 [MERCADO PAGO] Criando preferência: email=${validEmail || "Novo Usuário"}, userId=${cleanUserId || "new_user"}, plano=${planKey} (${planCfg.days}d, R$ ${planCfg.price})`);
+
+    const preferencePayload: Record<string, any> = {
+      items: [
+        {
+          id: planCfg.itemId,
+          title: planCfg.title,
+          description: planCfg.description,
+          quantity: 1,
+          currency_id: "BRL",
+          unit_price: planCfg.price
+        }
+      ],
+      back_urls: {
+        success: `${origin}${cleanUserId ? "" : "/cadastro"}?status=approved&plan=${planKey}`,
+        failure: `${origin}/`,
+        pending: `${origin}/`
+      },
+      external_reference: externalRef,
+      metadata: {
+        plan: planKey,
+        days: planCfg.days,
+        user_id: cleanUserId,
+        user_email: validEmail
+      }
+    };
+
+    if (validEmail) {
+      preferencePayload.payer = { email: validEmail };
+    }
+    if (isHttpsOrigin) {
+      preferencePayload.auto_return = "approved";
+    }
+    if (!isLocalhostOrigin && /^https?:\/\//i.test(origin)) {
+      preferencePayload.notification_url = `${origin}/api/mercadopago/webhook`;
+    }
 
     const response = await fetchFn("https://api.mercadopago.com/checkout/preferences", {
       method: "POST",
@@ -941,45 +1214,21 @@ app.post("/api/mercadopago/create-preference", async (req, res) => {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${accessToken}`
       },
-      body: JSON.stringify({
-        items: [
-          {
-            id: itemId,
-            title: itemTitle,
-            description: itemDescription,
-            quantity: 1,
-            currency_id: "BRL",
-            unit_price: itemPrice
-          }
-        ],
-        payer: {
-          email: email || "comprador@financapro.com"
-        },
-        back_urls: {
-          success: `${origin}${userId ? "" : "/cadastro"}?status=approved`,
-          failure: `${origin}/`,
-          pending: `${origin}/`
-        },
-        auto_return: "approved",
-        external_reference: userId || "new_user",
-        notification_url: `${origin}/api/mercadopago/webhook`
-      })
+      body: JSON.stringify(preferencePayload)
     });
 
     if (!response.ok) {
       const errText = await response.text();
       console.error(`❌ [MERCADO PAGO] Erro ao criar preferência: ${response.status} - ${errText}`);
-      // Return direct fallback url instead of hard failing
-      return res.json({ id: itemId, url: fallbackDirectUrl });
+      return res.json({ id: planCfg.itemId, url: planCfg.fallbackUrl, plan: planKey, days: planCfg.days });
     }
 
     const data = await response.json();
-    console.log(`✅ [MERCADO PAGO] Preferência criada com sucesso: ID=${data.id}`);
-    res.json({ id: data.id, url: data.init_point || fallbackDirectUrl });
+    console.log(`✅ [MERCADO PAGO] Preferência criada com sucesso: ID=${data.id}, extRef=${externalRef}`);
+    res.json({ id: data.id, url: data.init_point || planCfg.fallbackUrl, plan: planKey, days: planCfg.days });
   } catch (err: any) {
     console.error("Erro ao criar preferência do Mercado Pago:", err);
-    const fallbackDirectUrl = req.body?.plan === "6_months" ? "https://mpago.la/2VEfdNP" : "https://mpago.la/1SfRUJ2";
-    res.json({ id: "fallback", url: fallbackDirectUrl });
+    res.json({ id: "fallback", url: planCfg.fallbackUrl, plan: planKey, days: planCfg.days });
   }
 });
 
@@ -991,17 +1240,17 @@ app.get("/api/mercadopago/webhook", (req, res) => {
 
 app.post("/api/mercadopago/webhook", async (req, res) => {
   console.log("\n📥 [MERCADO PAGO WEBHOOK] Notificação recebida. Body:", JSON.stringify(req.body), "Query:", JSON.stringify(req.query));
-  
+
   try {
     const queryId = req.query.id || req.query["data.id"] || req.query.data_id;
     const bodyId = req.body.id || (req.body.data && req.body.data.id);
-    
+
     let resourceId = "";
     if (req.body.resource && typeof req.body.resource === "string") {
       const parts = req.body.resource.split("/");
       resourceId = parts[parts.length - 1];
     }
-    
+
     const paymentId = queryId || bodyId || resourceId || req.body.resource;
     const topic = req.query.topic || req.body.type || req.body.topic || "payment";
 
@@ -1010,7 +1259,6 @@ app.post("/api/mercadopago/webhook", async (req, res) => {
       return res.status(200).json({ received: true });
     }
 
-    // Se for o ID de teste/validação padrão do Mercado Pago (ex: "123456" ou similar), retorne 200 imediatamente
     if (String(paymentId) === "123456" || String(paymentId) === "1234567" || String(paymentId) === "mock") {
       console.log("🧪 [MERCADO PAGO WEBHOOK] ID de teste/validação detectado. Respondendo 200 com sucesso.");
       return res.status(200).json({ success: true, message: "Teste de validação do webhook concluído com sucesso." });
@@ -1032,10 +1280,8 @@ app.post("/api/mercadopago/webhook", async (req, res) => {
     if (!mpResponse.ok) {
       const errorBody = await mpResponse.text().catch(() => "Não foi possível ler o corpo do erro");
       console.error(`❌ [MERCADO PAGO WEBHOOK] Erro ao buscar pagamento no Mercado Pago: ${mpResponse.status} ${mpResponse.statusText}. Corpo: ${errorBody}`);
-      // Respondemos 200 mesmo em caso de erro de busca para evitar que o Mercado Pago bloqueie nosso webhook
-      // ou acuse falha na validação inicial do painel.
-      return res.status(200).json({ 
-        success: false, 
+      return res.status(200).json({
+        success: false,
         message: `Não foi possível validar o pagamento com ID ${paymentId} na API do Mercado Pago, mas a notificação foi recebida.`,
         details: errorBody
       });
@@ -1043,104 +1289,121 @@ app.post("/api/mercadopago/webhook", async (req, res) => {
 
     const paymentData = await mpResponse.json();
     const status = paymentData.status;
-    const email = paymentData.payer?.email;
-    const externalReference = paymentData.external_reference; // Contém o userId (se logado) ou "new_user"
+    const email = paymentData.payer?.email || paymentData?.metadata?.user_email;
+    const externalReference = paymentData.external_reference;
+    const targetUserId = extractUserIdFromExternalRef(externalReference) || String(paymentData?.metadata?.user_id || "").trim();
 
-    console.log(`📊 [MERCADO PAGO WEBHOOK] Detalhes do pagamento ${paymentId}: Status = ${status}, Email = ${email}, ExternalRef = ${externalReference}`);
+    console.log(`📊 [MERCADO PAGO WEBHOOK] Detalhes do pagamento ${paymentId}: Status = ${status}, Email = ${email}, ExternalRef = ${externalReference}, TargetUID = ${targetUserId}`);
 
     if (status === "approved") {
+      const cached = cacheApprovedMpPayment(paymentData);
+      const { planKey, daysToAdd, planLabel } = cached;
+      const paymentApprovedAt = new Date().toISOString();
+
       try {
         const adminDb = admin.firestore();
-        
-        const now = new Date();
-        const transactionAmount = Number(paymentData.transaction_amount) || 0;
-        const isSixMonthsPlan = transactionAmount >= 50;
-        const daysToAdd = isSixMonthsPlan ? 180 : 30; // 180 dias para plano semestral (R$ 71,94) ou 30 dias para mensal (R$ 11,99)
-        const expiryDate = new Date(now.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
-        const dataVencimento = expiryDate.toISOString();
-        const paymentApprovedAt = now.toISOString();
 
-        // 1. Grava ou atualiza na coleção 'tokens_pagos' para novos usuários poderem registrar
         const tokenRef = adminDb.collection("tokens_pagos").doc(String(paymentId));
         const tokenSnap = await tokenRef.get();
         const alreadyUsed = tokenSnap.exists && tokenSnap.data()?.used === true;
+        const alreadyClaimedUserId = tokenSnap.exists ? String(tokenSnap.data()?.userId || "") : "";
 
         await tokenRef.set({
           token: String(paymentId),
           email: email || "",
           used: alreadyUsed,
+          planKey,
+          planDays: daysToAdd,
+          transactionAmount: cached.transactionAmount,
           paymentSystem: "MercadoPago",
-          createdAt: new Date().toISOString()
+          createdAt: paymentApprovedAt
         }, { merge: true });
 
         let userActivated = false;
 
-        // A. Se temos o userId (externalReference), ativa direto
-        if (externalReference && externalReference !== "new_user") {
-          console.log(`🎯 [MERCADO PAGO WEBHOOK] Ativando conta do usuário via ID: ${externalReference}`);
-          const userRef = adminDb.collection("users").doc(externalReference);
+        const activateUserDoc = async (userRef: admin.firestore.DocumentReference, userData: any) => {
+          const existingApplied: string[] = Array.isArray(userData?.appliedPaymentIds)
+            ? userData.appliedPaymentIds.map(String)
+            : [];
+          if (userData?.paymentId === String(paymentId) || existingApplied.includes(String(paymentId))) {
+            console.log(`ℹ️ [MERCADO PAGO WEBHOOK] Pagamento ${paymentId} já aplicado anteriormente ao usuário ${userRef.id}.`);
+            return true;
+          }
+
+          const newExpiryIso = computeExtendedExpiryIso(
+            userData?.dataVencimento,
+            userData?.assinante === true,
+            daysToAdd
+          );
+
+          await userRef.set({
+            assinante: true,
+            dataVencimento: newExpiryIso,
+            paymentApprovedAt: paymentApprovedAt,
+            dataAquisicao: userData?.dataAquisicao || paymentApprovedAt,
+            paymentId: String(paymentId),
+            appliedPaymentIds: Array.from(new Set([...existingApplied, String(paymentId)])),
+            planKey,
+            planDays: daysToAdd,
+            paymentStatus: "approved",
+            paymentSystem: "MercadoPago",
+            updatedAt: paymentApprovedAt
+          }, { merge: true });
+
+          await tokenRef.set({ used: true, userId: userRef.id, usedAt: paymentApprovedAt }, { merge: true });
+          saveClaimedPaymentRecord({
+            paymentId: String(paymentId),
+            userId: userRef.id,
+            email: String(userData?.email || email || ""),
+            planKey,
+            daysToAdd,
+            claimedAt: paymentApprovedAt,
+            finalized: true
+          });
+          return true;
+        };
+
+        // A. Activate directly by UID if present and not claimed by someone else
+        if (targetUserId && (!alreadyUsed || !alreadyClaimedUserId || alreadyClaimedUserId === targetUserId)) {
+          console.log(`🎯 [MERCADO PAGO WEBHOOK] Ativando conta do usuário via ID: ${targetUserId} (${planLabel})`);
+          const userRef = adminDb.collection("users").doc(targetUserId);
           const userSnap = await userRef.get();
           if (userSnap.exists) {
-            await userRef.set({
-              assinante: true,
-              dataVencimento: dataVencimento,
-              paymentApprovedAt: paymentApprovedAt,
-              dataAquisicao: paymentApprovedAt,
-              paymentId: String(paymentId),
-              paymentStatus: "approved",
-              paymentSystem: "MercadoPago",
-              updatedAt: paymentApprovedAt
-            }, { merge: true });
-
-            await tokenRef.update({ used: true, userId: externalReference });
-            userActivated = true;
+            userActivated = await activateUserDoc(userRef, userSnap.data() || {});
           }
         }
 
-        // B. Se não ativou por ID, busca por e-mail correspondente (com tratamento de casing insensível)
-        if (!userActivated && email) {
+        // B. Fallback by payer email if UID not found
+        if (!userActivated && email && !alreadyUsed) {
           const emailLower = email.toLowerCase().trim();
           const emailUpper = email.toUpperCase().trim();
           const emailRaw = email.trim();
           const uniqueEmails = Array.from(new Set([emailRaw, emailLower, emailUpper]));
 
           for (const searchEmail of uniqueEmails) {
-            console.log(`📧 [MERCADO PAGO WEBHOOK] Buscando usuário pelo e-mail: ${searchEmail}`);
             const usersQuery = await adminDb.collection("users").where("email", "==", searchEmail).get();
             if (!usersQuery.empty) {
-              for (const userDoc of usersQuery.docs) {
-                console.log(`🎯 [MERCADO PAGO WEBHOOK] Ativando conta do usuário ${userDoc.id} via e-mail match: ${searchEmail}`);
-                await userDoc.ref.set({
-                  assinante: true,
-                  dataVencimento: dataVencimento,
-                  paymentApprovedAt: paymentApprovedAt,
-                  dataAquisicao: paymentApprovedAt,
-                  paymentId: String(paymentId),
-                  paymentStatus: "approved",
-                  paymentSystem: "MercadoPago",
-                  updatedAt: paymentApprovedAt
-                }, { merge: true });
-
-                await tokenRef.update({ used: true, userId: userDoc.id });
-                userActivated = true;
-              }
-              break; // Se já encontrou e ativou, para a busca nas outras variações de e-mail
+              const targetDoc = usersQuery.docs[0];
+              console.log(`🎯 [MERCADO PAGO WEBHOOK] Ativando conta do usuário ${targetDoc.id} via e-mail match: ${searchEmail} (${planLabel})`);
+              userActivated = await activateUserDoc(targetDoc.ref, targetDoc.data() || {});
+              break;
             }
           }
         }
 
         if (userActivated) {
-          console.log(`✅ [MERCADO PAGO WEBHOOK] Conta ativada com sucesso pelo webhook!`);
+          console.log(`✅ [MERCADO PAGO WEBHOOK] Conta ativada com sucesso (${planLabel})!`);
         } else {
-          console.log(`ℹ️ [MERCADO PAGO WEBHOOK] Nenhum usuário ativo correspondente encontrado para ativação direta ainda. Token gravado.`);
+          console.log(`ℹ️ [MERCADO PAGO WEBHOOK] Pagamento ${paymentId} salvo no cache do servidor; aguardando sincronização no painel do usuário.`);
         }
       } catch (dbErr: any) {
-        console.error("⚠️ [MERCADO PAGO WEBHOOK] Erro ao gravar no Firestore (possível falta de credenciais/permissões no Vercel):", dbErr.message);
-        // Retornamos 200 de qualquer forma para o Mercado Pago não acusar erro e não reenviar infinitamente
-        return res.status(200).json({ 
-          success: true, 
-          warning: "Pagamento aprovado, mas Firestore indisponível para atualização automática por falta de credenciais/permissões do Admin SDK no Vercel.",
+        console.warn("⚠️ [MERCADO PAGO WEBHOOK] Firestore indisponível no servidor, mas pagamento salvo no cache local:", dbErr.message);
+        return res.status(200).json({
+          success: true,
+          cachedInServer: true,
           paymentId: String(paymentId),
+          daysToAdd,
+          planKey,
           status: "approved"
         });
       }
@@ -1153,139 +1416,389 @@ app.post("/api/mercadopago/webhook", async (req, res) => {
   }
 });
 
-// Secure endpoint for client to verify a payment ID on the server and trigger direct client-side activation in Firestore
+// Helper to fetch a single payment (also falls back to merchant_order lookup if numeric ID is an order ID)
+async function fetchMercadoPagoPaymentById(paymentIdRaw: string, accessToken: string, fetchFn: any): Promise<{ ok: boolean; statusCode: number; paymentData?: any; errorBody?: string }> {
+  const cleanId = String(paymentIdRaw).trim().replace(/^#/, "");
+  if (!/^[a-zA-Z0-9_-]{3,64}$/.test(cleanId)) {
+    return { ok: false, statusCode: 400, errorBody: "Formato de ID inválido." };
+  }
+
+  const mpResponse = await fetchFn(`https://api.mercadopago.com/v1/payments/${encodeURIComponent(cleanId)}`, {
+    headers: { "Authorization": `Bearer ${accessToken}` }
+  });
+
+  if (mpResponse.ok) {
+    const paymentData = await mpResponse.json();
+    return { ok: true, statusCode: 200, paymentData };
+  }
+
+  // Fallback: if user pasted a Mercado Pago Merchant Order ID instead of Payment ID
+  if (mpResponse.status === 404 && /^\d{6,20}$/.test(cleanId)) {
+    try {
+      const orderResp = await fetchFn(`https://api.mercadopago.com/merchant_orders/${encodeURIComponent(cleanId)}`, {
+        headers: { "Authorization": `Bearer ${accessToken}` }
+      });
+      if (orderResp.ok) {
+        const orderData = await orderResp.json();
+        const approvedInOrder = Array.isArray(orderData?.payments)
+          ? orderData.payments.find((p: any) => p.status === "approved") || orderData.payments[0]
+          : null;
+        if (approvedInOrder?.id) {
+          const resolvedPayResp = await fetchFn(`https://api.mercadopago.com/v1/payments/${approvedInOrder.id}`, {
+            headers: { "Authorization": `Bearer ${accessToken}` }
+          });
+          if (resolvedPayResp.ok) {
+            const paymentData = await resolvedPayResp.json();
+            return { ok: true, statusCode: 200, paymentData };
+          }
+        }
+      }
+    } catch {}
+  }
+
+  const errorBody = await mpResponse.text().catch(() => "Erro ao consultar Mercado Pago");
+  return { ok: false, statusCode: mpResponse.status, errorBody };
+}
+
+// Secure endpoint for client to verify a payment ID on the server and activate subscription with exact plan days
 app.post("/api/mercadopago/verify-payment", async (req, res) => {
   try {
-    const { paymentId, userId } = req.body;
+    const decodedToken = await verifyBearerFirebaseToken(req);
+    const { paymentId, userId: bodyUserId, currentPaymentId, knownAppliedIds, previewOnly } = req.body || {};
+
     if (!paymentId) {
       return res.status(400).json({ error: "ID do pagamento é obrigatório." });
     }
 
-    console.log(`🔍 [VERIFY PAYMENT] Verificação manual solicitada para ID: ${paymentId} pelo usuário: ${userId}`);
+    const effectiveUserId = decodedToken?.uid || (typeof bodyUserId === "string" ? bodyUserId.trim() : "");
+    const cleanInputId = String(paymentId).trim().replace(/^#/, "");
+
+    console.log(`🔍 [VERIFY PAYMENT] Verificação solicitada para ID: ${cleanInputId} pelo usuário: ${effectiveUserId || "novo_cadastro"}`);
 
     const accessToken = getMercadoPagoAccessToken();
-    const maskedToken = accessToken ? `${accessToken.substring(0, 10)}...${accessToken.substring(accessToken.length - 4)}` : "VAZIO";
-    console.log(`🔑 [VERIFY PAYMENT] Token em uso: ${maskedToken} (comprimento: ${accessToken?.length || 0})`);
-
     const fetchFn = (globalThis as any).fetch || (typeof fetch !== "undefined" ? fetch : undefined);
     if (!fetchFn) {
       throw new Error("O ambiente Node.js atual não suporta 'fetch'.");
     }
 
-    let mpResponse;
+    let lookupResult;
     try {
-      mpResponse = await fetchFn(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-        headers: {
-          "Authorization": `Bearer ${accessToken}`
-        }
-      });
+      lookupResult = await fetchMercadoPagoPaymentById(cleanInputId, accessToken, fetchFn);
     } catch (fetchErr: any) {
-      console.error(`❌ [VERIFY PAYMENT] Falha física de rede ao fazer o fetch para o Mercado Pago:`, fetchErr);
+      console.error(`❌ [VERIFY PAYMENT] Falha de rede ao consultar Mercado Pago:`, fetchErr);
       return res.status(500).json({ error: "Falha de rede ao conectar-se à API do Mercado Pago.", details: fetchErr.message });
     }
 
-    if (!mpResponse.ok) {
-      const errorBody = await mpResponse.text().catch(() => "Não foi possível ler o corpo do erro");
-      console.error(`❌ [VERIFY PAYMENT] Erro ao buscar pagamento no Mercado Pago: ${mpResponse.status} ${mpResponse.statusText}. Corpo: ${errorBody}`);
-      
+    if (!lookupResult.ok || !lookupResult.paymentData) {
       let friendlyError = "Não foi possível validar este pagamento na API do Mercado Pago. Verifique se o ID está correto.";
-      if (mpResponse.status === 404) {
-        friendlyError = `O ID de pagamento (${paymentId}) não existe ou não foi localizado nesta conta do Mercado Pago. Por favor, verifique se digitou o ID correto de 11 dígitos contido no seu comprovante Pix.`;
-      } else if (mpResponse.status === 401) {
+      if (lookupResult.statusCode === 404) {
+        friendlyError = `O ID de pagamento (${cleanInputId}) não existe ou não foi localizado nesta conta do Mercado Pago. Por favor, verifique se digitou o número completo do comprovante Pix/Cartão.`;
+      } else if (lookupResult.statusCode === 401) {
         friendlyError = `Erro de Autenticação com o Mercado Pago (Erro 401). Verifique se o MERCADOPAGO_ACCESS_TOKEN configurado é válido.`;
+      } else if (lookupResult.statusCode === 400) {
+        friendlyError = `O formato do ID informado (${cleanInputId}) é inválido.`;
       }
 
-      return res.status(400).json({ 
+      return res.status(400).json({
         error: friendlyError,
-        details: errorBody,
-        statusCode: mpResponse.status
+        details: lookupResult.errorBody,
+        statusCode: lookupResult.statusCode
       });
     }
 
-    const paymentData = await mpResponse.json();
+    const paymentData = lookupResult.paymentData;
+    const resolvedPaymentId = String(paymentData.id || cleanInputId);
     const status = paymentData.status;
-    const email = paymentData.payer?.email;
-    const externalReference = paymentData.external_reference;
+    const email = paymentData.payer?.email || paymentData?.metadata?.user_email || "";
+    const externalReference = paymentData.external_reference || "";
 
-    console.log(`📊 [VERIFY PAYMENT] Detalhes recuperados: Status = ${status}, Email = ${email}, ExtRef = ${externalReference}`);
+    console.log(`📊 [VERIFY PAYMENT] Detalhes recuperados: ID=${resolvedPaymentId}, Status=${status}, Valor=${paymentData.transaction_amount}, ExtRef=${externalReference}`);
 
-    if (status === "approved") {
-      // SECURITY CHECK: Anti-abuse and anti-reuse validation
-      try {
-        const adminDb = admin.firestore();
-        
-        // 1. Check if the token is already registered as used by someone else in "tokens_pagos"
-        const tokenRef = adminDb.collection("tokens_pagos").doc(String(paymentId));
-        const tokenSnap = await tokenRef.get();
-        if (tokenSnap.exists) {
-          const tokenData = tokenSnap.data();
-          if (tokenData?.used === true && tokenData?.userId && tokenData?.userId !== userId) {
-            console.log(`⚠️ [VERIFY PAYMENT] Bloqueio de reutilização: ID ${paymentId} já usado pelo usuário ${tokenData.userId}`);
+    if (status !== "approved") {
+      return res.json({
+        success: false,
+        status,
+        paymentId: resolvedPaymentId,
+        message: status === "pending" || status === "in_process"
+          ? "Este pagamento ainda está pendente/em processamento no Mercado Pago. Assim que for aprovado, tente novamente."
+          : `O pagamento está com status: ${status}`
+      });
+    }
+
+    const { planKey, daysToAdd, planLabel } = resolvePlanFromPayment(paymentData);
+    cacheApprovedMpPayment(paymentData);
+
+    // Check if the same user already applied this payment ID locally on their Firestore profile
+    const appliedSet = new Set<string>(
+      [
+        currentPaymentId ? String(currentPaymentId) : "",
+        ...(Array.isArray(knownAppliedIds) ? knownAppliedIds.map((x: unknown) => String(x || "")) : [])
+      ].filter(Boolean)
+    );
+    if (effectiveUserId && (appliedSet.has(resolvedPaymentId) || appliedSet.has(cleanInputId))) {
+      return res.status(400).json({
+        error: "Este pagamento já foi utilizado para liberar sua assinatura atual."
+      });
+    }
+
+    // Check local claim registry (works even without Firebase Admin Firestore IAM!)
+    const localClaim = getClaimedPaymentRecord(resolvedPaymentId);
+    if (localClaim && localClaim.userId && localClaim.userId !== "pending_signup") {
+      if (!effectiveUserId || localClaim.userId !== effectiveUserId) {
+        return res.status(400).json({
+          error: "Este ID de pagamento já foi utilizado para ativar outra conta."
+        });
+      }
+      if (localClaim.finalized && previewOnly) {
+        return res.status(400).json({
+          error: "Este ID de pagamento já foi utilizado para ativar uma conta."
+        });
+      }
+    }
+
+    // Also check Firestore tokens_pagos / users when Admin SDK permissions exist
+    try {
+      const adminDb = admin.firestore();
+      const tokenRef = adminDb.collection("tokens_pagos").doc(resolvedPaymentId);
+      const tokenSnap = await tokenRef.get();
+      if (tokenSnap.exists) {
+        const tokenData = tokenSnap.data();
+        if (tokenData?.used === true && tokenData?.userId && tokenData.userId !== effectiveUserId) {
+          return res.status(400).json({
+            error: "Este ID de pagamento já foi utilizado para ativar outra conta."
+          });
+        }
+      }
+
+      if (effectiveUserId) {
+        const usersQuery = await adminDb.collection("users").where("paymentId", "==", resolvedPaymentId).get();
+        if (!usersQuery.empty) {
+          const otherUserDoc = usersQuery.docs.find((d) => d.id !== effectiveUserId);
+          if (otherUserDoc) {
             return res.status(400).json({
               error: "Este ID de pagamento já foi utilizado para ativar outra conta."
             });
           }
         }
+      }
 
-        // 2. Check if another user doc in "users" already has this paymentId
-        if (userId) {
-          const usersQuery = await adminDb.collection("users")
-            .where("paymentId", "==", String(paymentId))
-            .get();
-          
-          if (!usersQuery.empty) {
-            const otherUserDoc = usersQuery.docs.find(doc => doc.id !== userId);
-            if (otherUserDoc) {
-              console.log(`⚠️ [VERIFY PAYMENT] Bloqueio de reutilização: ID ${paymentId} já registrado no perfil do usuário ${otherUserDoc.id}`);
-              return res.status(400).json({
-                error: "Este ID de pagamento já foi utilizado para ativar outra conta."
-              });
-            }
-          }
-        }
-
-        // Mark the token as used by this user to prevent anyone else from claiming it
+      if (!previewOnly && effectiveUserId) {
         await tokenRef.set({
-          token: String(paymentId),
-          email: email || "",
+          token: resolvedPaymentId,
+          email,
           used: true,
-          userId: userId || "unknown",
+          userId: effectiveUserId,
+          planKey,
+          planDays: daysToAdd,
           paymentSystem: "MercadoPago",
           updatedAt: new Date().toISOString()
         }, { merge: true });
-        console.log(`✅ [VERIFY PAYMENT] ID ${paymentId} marcado como 'used' no Firestore para o usuário ${userId}`);
-      } catch (dbErr: any) {
-        console.warn("⚠️ [VERIFY PAYMENT] Erro ao validar duplicidade ou salvar token no Firestore:", dbErr.message);
       }
+    } catch (dbErr: any) {
+      console.warn("⚠️ [VERIFY PAYMENT] Firestore Admin indisponível; usando registro local de validação:", dbErr.message);
+    }
 
-      const now = new Date();
-      const transactionAmount = Number(paymentData.transaction_amount) || 0;
-      const isSixMonthsPlan = transactionAmount >= 50;
-      const daysToAdd = isSixMonthsPlan ? 180 : 30; // 180 dias para plano semestral (R$ 71,94) ou 30 dias para mensal (R$ 11,99)
-      const expiryDate = new Date(now.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
-      const dataVencimento = expiryDate.toISOString();
-      const paymentApprovedAt = now.toISOString();
-
-      return res.json({
-        success: true,
-        status: "approved",
-        dataVencimento,
-        paymentApprovedAt,
-        dataAquisicao: paymentApprovedAt,
+    if (!previewOnly && effectiveUserId) {
+      saveClaimedPaymentRecord({
+        paymentId: resolvedPaymentId,
+        userId: effectiveUserId,
         email,
-        externalReference,
-        paymentId: String(paymentId)
-      });
-    } else {
-      return res.json({
-        success: false,
-        status,
-        message: `O pagamento está com status: ${status}`
+        planKey,
+        daysToAdd,
+        claimedAt: new Date().toISOString(),
+        finalized: true
       });
     }
+
+    const now = new Date();
+    const expiryDate = new Date(now.getTime() + daysToAdd * 24 * 60 * 60 * 1000);
+    const dataVencimento = expiryDate.toISOString();
+    const paymentApprovedAt = now.toISOString();
+
+    return res.json({
+      success: true,
+      status: "approved",
+      daysToAdd,
+      planKey,
+      planLabel,
+      transactionAmount: Number(paymentData.transaction_amount) || 0,
+      dateApproved: paymentData.date_approved || paymentData.date_created || paymentApprovedAt,
+      dataVencimento,
+      paymentApprovedAt,
+      dataAquisicao: paymentApprovedAt,
+      email,
+      externalReference,
+      paymentId: resolvedPaymentId
+    });
   } catch (err: any) {
     console.error("❌ [VERIFY PAYMENT] Erro crítico:", err);
     res.status(500).json({ error: "Erro interno do servidor ao verificar pagamento." });
+  }
+});
+
+// Authenticated endpoint to automatically find & claim an approved Mercado Pago payment for the signed-in user
+// Works without Firestore Admin IAM and regardless of which MP link or tab the user used!
+app.post("/api/mercadopago/sync-user-payment", async (req, res) => {
+  try {
+    const decoded = await verifyBearerFirebaseToken(req);
+    if (!decoded || !decoded.uid) {
+      return res.status(401).json({ error: "Autenticação necessária para sincronizar pagamento." });
+    }
+
+    const uid = decoded.uid;
+    const userEmail = (decoded.email || "").toLowerCase().trim();
+    const { currentPaymentId, knownAppliedIds } = req.body || {};
+
+    const appliedSet = new Set<string>(
+      [
+        currentPaymentId ? String(currentPaymentId) : "",
+        ...(Array.isArray(knownAppliedIds) ? knownAppliedIds.map((x: unknown) => String(x || "")) : [])
+      ].filter(Boolean)
+    );
+
+    const accessToken = getMercadoPagoAccessToken();
+    const fetchFn = (globalThis as any).fetch || (typeof fetch !== "undefined" ? fetch : undefined);
+    if (!fetchFn) {
+      return res.status(500).json({ error: "Ambiente sem suporte a fetch." });
+    }
+
+    const candidatesMap = new Map<string, CachedApprovedPayment>();
+
+    // 1. Seed from server webhook cache
+    const localApproved = readJsonMapSafe<CachedApprovedPayment>(MP_APPROVED_CACHE_FILE);
+    for (const entry of Object.values(localApproved)) {
+      if (entry && entry.paymentId && entry.status === "approved") {
+        candidatesMap.set(String(entry.paymentId), entry);
+      }
+    }
+
+    // 2. Query live Mercado Pago recent approved payments + direct external_reference matches
+    const searchUrls = [
+      `https://api.mercadopago.com/v1/payments/search?sort=date_created&criteria=desc&status=approved&limit=40`,
+      `https://api.mercadopago.com/v1/payments/search?external_reference=${encodeURIComponent(uid)}&status=approved&limit=10`
+    ];
+
+    for (const url of searchUrls) {
+      try {
+        const resp = await fetchFn(url, {
+          headers: { "Authorization": `Bearer ${accessToken}` }
+        });
+        if (resp.ok) {
+          const payload = await resp.json();
+          const results = Array.isArray(payload?.results) ? payload.results : [];
+          for (const p of results) {
+            if (p && p.status === "approved" && p.id) {
+              const normalized = cacheApprovedMpPayment(p);
+              candidatesMap.set(normalized.paymentId, normalized);
+            }
+          }
+        }
+      } catch (e) {
+        // Non-fatal if one query fails
+      }
+    }
+
+    const nowMs = Date.now();
+    const claimedMap = readJsonMapSafe<ClaimedPaymentRecord>(MP_CLAIMED_PAYMENTS_FILE);
+
+    // Sort newest approved first
+    const sortedCandidates = Array.from(candidatesMap.values()).sort((a, b) => {
+      const ta = Date.parse(a.dateApproved || a.cachedAt) || 0;
+      const tb = Date.parse(b.dateApproved || b.cachedAt) || 0;
+      return tb - ta;
+    });
+
+    for (const candidate of sortedCandidates) {
+      const pid = String(candidate.paymentId);
+      if (appliedSet.has(pid)) continue;
+
+      // Ownership check: must match user's UID in external_reference/metadata OR match verified user email (and not belong to another UID)
+      const extUid = extractUserIdFromExternalRef(candidate.externalReference) || candidate.targetUserId;
+      const matchesUid = Boolean(extUid && extUid === uid);
+      const belongsToOtherUid = Boolean(extUid && extUid !== uid);
+      const matchesEmail = Boolean(userEmail && candidate.email && candidate.email.toLowerCase().trim() === userEmail);
+
+      if (belongsToOtherUid) continue;
+      if (!matchesUid && !matchesEmail) continue;
+
+      // Never auto-activate an expired historical payment from months ago
+      const approvedMs = Date.parse(candidate.dateApproved || candidate.cachedAt);
+      if (!isNaN(approvedMs)) {
+        const validUntilMs = approvedMs + candidate.daysToAdd * 24 * 60 * 60 * 1000;
+        if (validUntilMs <= nowMs) continue;
+      }
+
+      // Check local anti-reuse claim registry
+      const existingClaim = claimedMap[pid];
+      if (existingClaim && existingClaim.userId && existingClaim.userId !== "pending_signup" && existingClaim.userId !== uid) {
+        continue;
+      }
+
+      // Check Firestore tokens_pagos if available
+      let claimedByOtherInDb = false;
+      try {
+        const adminDb = admin.firestore();
+        const tokenSnap = await adminDb.collection("tokens_pagos").doc(pid).get();
+        if (tokenSnap.exists) {
+          const td = tokenSnap.data();
+          if (td?.used === true && td?.userId && td.userId !== uid) {
+            claimedByOtherInDb = true;
+          }
+        }
+        if (!claimedByOtherInDb) {
+          const uq = await adminDb.collection("users").where("paymentId", "==", pid).get();
+          if (uq.docs.some((d) => d.id !== uid)) {
+            claimedByOtherInDb = true;
+          }
+        }
+      } catch {}
+
+      if (claimedByOtherInDb) continue;
+
+      // Mark claimed on server (best effort Firestore + guaranteed local claim file)
+      saveClaimedPaymentRecord({
+        paymentId: pid,
+        userId: uid,
+        email: userEmail || candidate.email,
+        planKey: candidate.planKey,
+        daysToAdd: candidate.daysToAdd,
+        claimedAt: new Date().toISOString(),
+        finalized: true
+      });
+
+      try {
+        const adminDb = admin.firestore();
+        await adminDb.collection("tokens_pagos").doc(pid).set({
+          token: pid,
+          email: userEmail || candidate.email || "",
+          used: true,
+          userId: uid,
+          planKey: candidate.planKey,
+          planDays: candidate.daysToAdd,
+          paymentSystem: "MercadoPago",
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch {}
+
+      console.log(`✅ [SYNC PAYMENT] Pagamento ${pid} sincronizado automaticamente para UID=${uid} (${candidate.planLabel})`);
+
+      return res.json({
+        found: true,
+        status: "approved",
+        paymentId: pid,
+        daysToAdd: candidate.daysToAdd,
+        planKey: candidate.planKey,
+        planLabel: candidate.planLabel,
+        transactionAmount: candidate.transactionAmount,
+        dateApproved: candidate.dateApproved,
+        email: candidate.email
+      });
+    }
+
+    return res.json({ found: false });
+  } catch (err: any) {
+    console.error("❌ [SYNC PAYMENT] Erro:", err);
+    return res.status(500).json({ error: "Erro ao sincronizar pagamentos." });
   }
 });
 

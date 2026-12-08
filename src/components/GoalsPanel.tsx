@@ -34,13 +34,15 @@ interface GoalsPanelProps {
   ) => void;
   onUpdateGoalProgress: (goalId: string, amountToChange: number) => void;
   onDeleteGoal: (goalId: string) => void;
+  hideValues?: boolean;
 }
 
 export default function GoalsPanel({
   goals,
   onCreateGoal,
   onUpdateGoalProgress,
-  onDeleteGoal
+  onDeleteGoal,
+  hideValues = false
 }: GoalsPanelProps) {
   const { t, monthsList, lang, formatCurrency } = useLanguage();
   const [showAddGoal, setShowAddGoal] = useState<boolean>(false);
@@ -71,7 +73,7 @@ export default function GoalsPanel({
   }, [targetMonths, monthsList]);
 
   const formatMoney = (val: number): string => {
-    return formatCurrency(val);
+    return hideValues ? 'R$ •••••' : formatCurrency(val);
   };
 
   const maskMoney = (val: string): string => {
@@ -227,7 +229,7 @@ export default function GoalsPanel({
           onClick={() => setShowAddGoal(!showAddGoal)}
           className="bg-indigo-600/15 text-indigo-400 hover:bg-indigo-600 hover:text-white border border-indigo-500/20 px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-md select-none"
         >
-          <Sparkles className="w-3.5 h-3.5 animate-pulse" />
+          <Sparkles className="w-3.5 h-3.5" />
           {showAddGoal ? 'Cancelar Nova' : 'Adicionar Nova Meta'}
         </button>
       </div>
@@ -244,7 +246,7 @@ export default function GoalsPanel({
             <div className="absolute top-0 right-0 w-36 h-36 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
 
             <h5 className="text-xs font-extrabold text-white uppercase tracking-widest flex items-center gap-2">
-              <Zap className="w-4 h-4 text-indigo-400 animate-bounce" />
+              <Zap className="w-4 h-4 text-indigo-400" />
               Configurar Novo Planejamento Financeiro Técnico
             </h5>
             
@@ -388,9 +390,26 @@ export default function GoalsPanel({
 
       {/* Main card list matching layout logic */}
       {goals.length === 0 ? (
-        <div className="p-12 text-center border border-dashed border-slate-800 rounded-3xl text-xs text-slate-500 select-none flex flex-col items-center justify-center gap-3">
-          <Target className="w-8 h-8 text-slate-650 animate-pulse" />
-          <span>Nenhuma meta do futuro ou reserva ativa. Defina seu primeiro objetivo financeiro para ver análises gráficas.</span>
+        <div className="p-10 sm:p-12 text-center border border-dashed border-slate-700/60 rounded-3xl text-xs text-slate-400 select-none flex flex-col items-center justify-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
+            <Target className="w-6 h-6" />
+          </div>
+          <div className="space-y-1 max-w-sm">
+            <p className="text-sm font-bold text-slate-200">Nenhuma meta financeira ativa</p>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Defina seu primeiro objetivo de economia ou reserva para acompanhar o progresso e simular rendimentos.
+            </p>
+          </div>
+          {!showAddGoal && (
+            <button
+              type="button"
+              onClick={() => setShowAddGoal(true)}
+              className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-all cursor-pointer shadow-md flex items-center gap-2"
+            >
+              <Plus className="w-4 h-4" />
+              Criar Primeira Meta
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6">

@@ -247,3 +247,18 @@ body {
 .glow-emerald {
   box-shadow: 0 0 30px rgba(16, 185, 129, 0.15);
 }
+
+/* Enforce aligned tabular numerals across financial values */
+.font-mono,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

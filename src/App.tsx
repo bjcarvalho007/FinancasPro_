@@ -32,6 +32,8 @@ import GanhosModal from './components/GanhosModal';
 import GroupedExpensesModal from './components/GroupedExpensesModal';
 import UserProfileModal from './components/UserProfileModal';
 import CobrancasWorkspace from './components/CobrancasWorkspace';
+import AnimatedCurrency from './components/AnimatedCurrency';
+import QuickSearchModal from './components/QuickSearchModal';
 import { 
   TrendingUp, 
   Plus, 
@@ -67,7 +69,9 @@ import {
   X,
   BellOff,
   VolumeX,
+  Eye,
   EyeOff,
+  Search,
   AlertTriangle,
   Smartphone,
   RefreshCw,
@@ -77,7 +81,8 @@ import {
   MoreVertical,
   HelpCircle,
   ExternalLink,
-  User as UserIcon
+  User as UserIcon,
+  RotateCcw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LANGUAGES, Language, useLanguage, LanguageProvider, normalizeSafeCurrency } from './utils/i18n';
@@ -271,11 +276,46 @@ function MainApp() {
   // Layout and sorting settings for transactions categories (fixos, variaveis, parcelas)
   const [tabLayout, setTabLayout] = useState<'detalhado' | 'lista'>('detalhado');
   const [tabSortBy, setTabSortBy] = useState<'cadastro' | 'nome' | 'valor' | 'vencimento'>('cadastro');
-  
-  // Custom Toasts and Alerts
+  const [tabStatusFilter, setTabStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
+  const [tabSearchQuery, setTabSearchQuery] = useState<string>('');
+
+  // Privacy mode (mask monetary figures across UI) & Quick Search Modal (Ctrl+K)
+  const [hideValues, setHideValues] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('finpro_privacy_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState<boolean>(false);
+
+  const togglePrivacyMode = () => {
+    setHideValues((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('finpro_privacy_mode', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsQuickSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Custom Toasts and Alerts (with optional Undo support)
   const [toastMessage, setToastMessage] = useState<string>('');
   const [toastType, setToastType] = useState<'success' | 'error' | 'warning'>('success');
   const [showToast, setShowToast] = useState<boolean>(false);
+  const [toastAction, setToastAction] = useState<{ label: string; onClick: () => void } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [floatingAlert, setFloatingAlert] = useState<{ id: string; title: string; desc: string; type: string } | null>(null);
   const [expiringBillsList, setExpiringBillsList] = useState<{ item: Transaction; diffInDays: number; isOverdue: boolean }[]>([]);
   const [isExpiringBillsModalOpen, setIsExpiringBillsModalOpen] = useState<boolean>(false);
@@ -1500,18 +1540,32 @@ function MainApp() {
 
   // Alert triggers relocated beneath activeMonthTransactions definition for dynamic virtual projection compatibility
 
-  // Toast helper triggers
-  function triggerToast(msg: string, type: 'success' | 'error' | 'warning' = 'success') {
+  // Toast helper triggers (supports optional Undo action)
+  function triggerToast(
+    msg: string,
+    type: 'success' | 'error' | 'warning' = 'success',
+    action?: { label: string; onClick: () => void }
+  ) {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
     setToastMessage(msg);
     setToastType(type);
+    setToastAction(action || null);
     setShowToast(true);
-    setTimeout(() => {
+    toastTimerRef.current = setTimeout(() => {
       setShowToast(false);
-    }, 3000);
+      setToastAction(null);
+    }, action ? 5500 : 3200);
   }
 
   const formatCurrency = (val: number): string => {
     return i18nFormatCurrency(val, currency);
+  };
+
+  const displayCurrency = (val: number): string => {
+    return hideValues ? 'R$ •••••' : formatCurrency(val);
   };
 
   const handleMaskMoney = (val: string): string => {
@@ -1819,12 +1873,26 @@ function MainApp() {
           try {
             // Delete any existing real doc this month referencing this masterId
             const existingRealDocThisMonth = transactions.find(t => t.monthKey === currentMonthKey && (t.id === masterId || t.masterId === masterId) && t.id !== skipId);
+            const restoredDocBackup = existingRealDocThisMonth ? { ...existingRealDocThisMonth } : null;
             if (existingRealDocThisMonth) {
               await deleteDoc(doc(db, 'transactions', existingRealDocThisMonth.id));
             }
             
             await setDoc(doc(db, 'transactions', skipId), skipTx);
-            triggerToast('Despesa removida apenas para este mês.', 'success');
+            triggerToast('Despesa removida apenas para este mês.', 'success', {
+              label: 'Desfazer',
+              onClick: async () => {
+                try {
+                  await deleteDoc(doc(db, 'transactions', skipId));
+                  if (restoredDocBackup) {
+                    await setDoc(doc(db, 'transactions', restoredDocBackup.id), restoredDocBackup);
+                  }
+                  triggerToast('Remoção desfeita!', 'success');
+                } catch (undoErr) {
+                  handleFirestoreError(undoErr, OperationType.WRITE, path);
+                }
+              }
+            });
           } catch (e) {
             handleFirestoreError(e, OperationType.WRITE, path);
           }
@@ -1848,6 +1916,7 @@ function MainApp() {
       // Normal variable transaction (type === 'variaveis')
       const txName = finalTx?.name || 'este lançamento';
       const txAmount = finalTx ? finalTx.amount : 0;
+      const deletedBackup = finalTx ? { ...finalTx } : null;
       setConfirmModal({
         isOpen: true,
         title: 'Excluir Gasto Variável',
@@ -1860,7 +1929,17 @@ function MainApp() {
           const path = `transactions/${realIdToTarget}`;
           try {
             await deleteDoc(doc(db, 'transactions', realIdToTarget));
-            triggerToast('Gasto excluído com sucesso!', 'success');
+            triggerToast('Gasto excluído com sucesso!', 'success', deletedBackup ? {
+              label: 'Desfazer',
+              onClick: async () => {
+                try {
+                  await setDoc(doc(db, 'transactions', realIdToTarget), deletedBackup);
+                  triggerToast('Gasto restaurado!', 'success');
+                } catch (undoErr) {
+                  handleFirestoreError(undoErr, OperationType.WRITE, path);
+                }
+              }
+            } : undefined);
           } catch (e) {
             handleFirestoreError(e, OperationType.DELETE, path);
           }
@@ -1896,6 +1975,8 @@ function MainApp() {
     const finishedPaying = targetPaidSum >= tx.amount;
 
     const path = `transactions/${payTransactionId}`;
+    const previousTxBackup = { ...tx };
+    const targetTxId = payTransactionId;
     const updatedTx: Transaction = {
       ...tx,
       paid_amount: targetPaidSum,
@@ -1904,8 +1985,18 @@ function MainApp() {
     };
 
     try {
-      await setDoc(doc(db, 'transactions', payTransactionId), updatedTx);
-      triggerToast('Liquidação de débito registrada!', 'success');
+      await setDoc(doc(db, 'transactions', targetTxId), updatedTx);
+      triggerToast('Liquidação de débito registrada!', 'success', {
+        label: 'Desfazer',
+        onClick: async () => {
+          try {
+            await setDoc(doc(db, 'transactions', targetTxId), previousTxBackup);
+            triggerToast('Pagamento desfeito!', 'success');
+          } catch (undoErr) {
+            handleFirestoreError(undoErr, OperationType.UPDATE, path);
+          }
+        }
+      });
       setIsPayOpen(false);
       setPayTransactionId(null);
     } catch (e) {
@@ -3277,6 +3368,26 @@ function MainApp() {
     return result;
   }, [activeTab, activeTabTransactions, isGroupVariableEnabled]);
 
+  const filteredDisplayTransactionsOrGroups = useMemo(() => {
+    const q = tabSearchQuery.trim().toLowerCase();
+    return displayTransactionsOrGroups.filter((item) => {
+      const remDue = item.amount - (item.paid_amount || 0);
+      const isPaid = remDue <= 0.009;
+      if (tabStatusFilter === 'paid' && !isPaid) return false;
+      if (tabStatusFilter === 'pending' && isPaid) return false;
+      if (q) {
+        const catObj = activeMonthCategoryList.find((c) => c.value === item.tx.cat);
+        const catLabel = (catObj?.label || '').toLowerCase();
+        const itemName = (item.name || '').toLowerCase();
+        const est = (item.tx.establishment || '').toLowerCase();
+        if (!itemName.includes(q) && !est.includes(q) && !catLabel.includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [displayTransactionsOrGroups, tabStatusFilter, tabSearchQuery, activeMonthCategoryList]);
+
   const activeGroupTransactions = useMemo(() => {
     if (!selectedGroupedExpenseName) return [];
     const targetNorm = String(selectedGroupedExpenseName).trim().toLowerCase();
@@ -3395,12 +3506,11 @@ function MainApp() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden">
         {/* Core card leftover surplus */}
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-20px' }}
-          transition={{ duration: 0.35 }}
-          whileHover={{ scale: 1.025, y: -2 }}
-          whileTap={{ scale: 0.97 }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+          whileHover={{ scale: 1.015, y: -1 }}
+          whileTap={{ scale: 0.98 }}
           onClick={handleOpenIncome}
           role="button"
           tabIndex={0}
@@ -3411,29 +3521,25 @@ function MainApp() {
               : 'bg-gradient-to-br from-emerald-950/70 to-teal-950/15 border-emerald-500/30 text-white shadow-xl shadow-black/20 hover:border-emerald-400/60 hover:shadow-2xl hover:shadow-emerald-950/40'
           } border glow-emerald relative overflow-hidden flex flex-col justify-between cursor-pointer group select-none transition-all duration-200 ring-1 ring-emerald-500/10 hover:ring-emerald-500/30`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-400/60 group-hover:text-emerald-400 transition-all">
-            <span className="text-[9px] font-black uppercase tracking-wider hidden sm:inline-block opacity-0 group-hover:opacity-100 transition-opacity">Ver Entradas</span>
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:scale-110 transition-all shadow-sm">
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-400/70 group-hover:text-emerald-400 transition-all">
+            <span className="text-[10px] font-bold hidden sm:inline-block opacity-0 group-hover:opacity-100 transition-opacity">Ver Entradas</span>
+            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:scale-105 transition-all shadow-sm">
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1.5">
               <span className={`text-[10px] font-bold ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest`}>
                 {t('sobraEstimadaCaixa', 'Sobra Estimada de Caixa')}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 group-hover:bg-emerald-500/25 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-                Toque p/ ver ➔
-              </span>
             </div>
-            <h3 className={`font-mono text-3xl font-extrabold ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none mb-2`}>
-              {formatCurrency(leftoverCash)}
+            <h3 className={`font-mono tabular-nums text-3xl font-extrabold ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none mb-2`}>
+              <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
             </h3>
           </div>
-          <div className={`text-[11px] ${theme === 'light' ? 'text-emerald-600' : 'text-emerald-400/80'} font-bold uppercase tracking-wider mt-4 flex items-center justify-between`}>
-            <span>Total de entrada: {formatCurrency(totalInflowsSum)}</span>
-            <span className="text-[9.5px] text-emerald-400/80 font-black flex items-center gap-0.5 group-hover:text-emerald-300">
+          <div className={`text-[11px] ${theme === 'light' ? 'text-emerald-600' : 'text-emerald-400/80'} font-bold tracking-wide mt-4 flex items-center justify-between`}>
+            <span className="tabular-nums">Total de entrada: {displayCurrency(totalInflowsSum)}</span>
+            <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-0.5 group-hover:text-emerald-300">
               Editar Renda ➔
             </span>
           </div>
@@ -3441,12 +3547,11 @@ function MainApp() {
 
         {/* Core card liabilities total */}
         <motion.div
-          initial={{ opacity: 0, y: 15 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-20px' }}
-          transition={{ duration: 0.35, delay: 0.08 }}
-          whileHover={{ scale: 1.025, y: -2 }}
-          whileTap={{ scale: 0.97 }}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+          whileHover={{ scale: 1.015, y: -1 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => setIsPendingDebtListOpen(true)}
           role="button"
           tabIndex={0}
@@ -3457,29 +3562,25 @@ function MainApp() {
               : 'bg-slate-950/40 border-white/5 text-white shadow-xl hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/40'
           } border flex flex-col justify-between cursor-pointer group select-none transition-all duration-200 relative overflow-hidden ring-1 ring-rose-500/10 hover:ring-rose-500/30`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-400/60 group-hover:text-rose-400 transition-all">
-            <span className="text-[9px] font-black uppercase tracking-wider hidden sm:inline-block opacity-0 group-hover:opacity-100 transition-opacity">Ver Contas</span>
-            <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 group-hover:scale-110 transition-all shadow-sm">
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-400/70 group-hover:text-rose-400 transition-all">
+            <span className="text-[10px] font-bold hidden sm:inline-block opacity-0 group-hover:opacity-100 transition-opacity">Ver Contas</span>
+            <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 group-hover:scale-105 transition-all shadow-sm">
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
           <div>
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1.5">
               <span className={`text-[10px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
                 {t('totalPagarPendente', 'Total a Pagar Pendente')}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30 group-hover:bg-rose-500/25 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping inline-block" />
-                Toque p/ ver ➔
-              </span>
             </div>
-            <h3 className="font-mono text-3xl font-extrabold text-rose-450 tracking-tight leading-none mb-2">
-              {formatCurrency(pendingTotalDebt)}
+            <h3 className="font-mono tabular-nums text-3xl font-extrabold text-rose-450 tracking-tight leading-none mb-2">
+              <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
             </h3>
           </div>
-          <div className={`text-[11px] font-bold uppercase tracking-wider mt-4 ${theme === 'light' ? 'text-slate-500' : 'text-slate-500'} flex items-center justify-between`}>
-            <span>{t('comprometidoDoMes', 'Comprometido do mês:')} {formatCurrency(totalSpentInMonth)}</span>
-            <span className="text-[9.5px] text-rose-400/90 font-black flex items-center gap-0.5 group-hover:text-rose-300">
+          <div className={`text-[11px] font-bold tracking-wide mt-4 ${theme === 'light' ? 'text-slate-500' : 'text-slate-500'} flex items-center justify-between`}>
+            <span className="tabular-nums">{t('comprometidoDoMes', 'Comprometido do mês:')} {displayCurrency(totalSpentInMonth)}</span>
+            <span className="text-[10px] text-rose-400/90 font-bold flex items-center gap-0.5 group-hover:text-rose-300">
               Ver Contas ➔
             </span>
           </div>
@@ -3493,8 +3594,8 @@ function MainApp() {
       <div className="space-y-4 hidden lg:flex flex-col">
         {/* PC Stacked Leftover Card */}
         <motion.div
-          whileHover={{ scale: 1.025, y: -2 }}
-          whileTap={{ scale: 0.97 }}
+          whileHover={{ scale: 1.015, y: -1 }}
+          whileTap={{ scale: 0.98 }}
           onClick={handleOpenIncome}
           role="button"
           tabIndex={0}
@@ -3505,9 +3606,9 @@ function MainApp() {
               : 'bg-gradient-to-br from-emerald-950/40 to-teal-950/15 border border-emerald-500/20 text-white shadow-xl shadow-black/20 hover:border-emerald-400/60 hover:shadow-2xl hover:shadow-emerald-950/40'
           } border glow-emerald relative overflow-hidden flex flex-col h-32 justify-between cursor-pointer group select-none transition-all duration-200 ring-1 ring-emerald-500/10 hover:ring-emerald-500/30`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-400/50 group-hover:text-emerald-400 transition-all">
-            <span className="text-[8.5px] font-black uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity">Ver Detalhes</span>
-            <div className="w-6 h-6 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:scale-110 transition-all">
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-400/70 group-hover:text-emerald-400 transition-all">
+            <span className="text-[9px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">Ver Detalhes</span>
+            <div className="w-6 h-6 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:scale-105 transition-all">
               <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
@@ -3516,25 +3617,21 @@ function MainApp() {
               <span className={`text-[9px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
                 {t('sobraEstimadaCaixa', 'Sobra Estimada de Caixa')}
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 group-hover:bg-emerald-500/25 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-                Toque p/ ver ➔
-              </span>
             </div>
-            <h3 className={`font-mono text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none`}>
-              {formatCurrency(leftoverCash)}
+            <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none`}>
+              <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
             </h3>
           </div>
-          <div className={`text-[10px] ${theme === 'light' ? 'text-emerald-650' : 'text-emerald-400/80'} font-extrabold uppercase tracking-wider flex items-center justify-between`}>
-            <span>Total de entrada: {formatCurrency(totalInflowsSum)}</span>
-            <span className="text-[9px] text-emerald-400 font-bold group-hover:underline">Toque para abrir ➔</span>
+          <div className={`text-[10px] ${theme === 'light' ? 'text-emerald-650' : 'text-emerald-400/80'} font-extrabold tracking-wide flex items-center justify-between`}>
+            <span className="tabular-nums">Total de entrada: {displayCurrency(totalInflowsSum)}</span>
+            <span className="text-[9.5px] text-emerald-400 font-bold group-hover:underline">Abrir ➔</span>
           </div>
         </motion.div>
 
         {/* PC Stacked Liabilities Card */}
         <motion.div
-          whileHover={{ scale: 1.025, y: -2 }}
-          whileTap={{ scale: 0.97 }}
+          whileHover={{ scale: 1.015, y: -1 }}
+          whileTap={{ scale: 0.98 }}
           onClick={() => setIsPendingDebtListOpen(true)}
           role="button"
           tabIndex={0}
@@ -3545,9 +3642,9 @@ function MainApp() {
               : 'bg-slate-950/40 border-white/5 text-white shadow-xl shadow-black/20 hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/40'
           } border flex flex-col h-32 justify-between cursor-pointer group select-none transition-all duration-200 relative overflow-hidden ring-1 ring-rose-500/10 hover:ring-rose-500/30`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-400/50 group-hover:text-rose-400 transition-all">
-            <span className="text-[8.5px] font-black uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity">Ver Contas</span>
-            <div className="w-6 h-6 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 group-hover:scale-110 transition-all">
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-400/70 group-hover:text-rose-400 transition-all">
+            <span className="text-[9px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">Ver Contas</span>
+            <div className="w-6 h-6 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 group-hover:scale-105 transition-all">
               <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
@@ -3556,18 +3653,14 @@ function MainApp() {
               <span className={`text-[9px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
                 Total a Pagar Pendente
               </span>
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8px] font-black uppercase bg-rose-500/15 text-rose-400 border border-rose-500/30 group-hover:bg-rose-500/25 animate-pulse">
-                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping inline-block" />
-                Toque p/ ver ➔
-              </span>
             </div>
-            <h3 className="font-mono text-2xl font-black text-rose-400 tracking-tight leading-none">
-              {formatCurrency(pendingTotalDebt)}
+            <h3 className="font-mono tabular-nums text-2xl font-black text-rose-400 tracking-tight leading-none">
+              <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
             </h3>
           </div>
-          <div className={`text-[10px] ${theme === 'light' ? 'text-slate-450' : 'text-slate-500'} font-extrabold uppercase tracking-wider flex items-center justify-between`}>
-            <span>Comprometido: {formatCurrency(totalSpentInMonth)}</span>
-            <span className="text-[9px] text-rose-400 font-bold group-hover:underline">Toque para abrir ➔</span>
+          <div className={`text-[10px] ${theme === 'light' ? 'text-slate-450' : 'text-slate-500'} font-extrabold tracking-wide flex items-center justify-between`}>
+            <span className="tabular-nums">Comprometido: {displayCurrency(totalSpentInMonth)}</span>
+            <span className="text-[9.5px] text-rose-400 font-bold group-hover:underline">Ver contas ➔</span>
           </div>
         </motion.div>
       </div>
@@ -4095,18 +4188,27 @@ function MainApp() {
                 <button
                   key={item.id}
                   onClick={() => setActiveTab(item.id as any)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[12px] font-bold tracking-tight transition-all border text-left cursor-pointer ${
+                  className={`relative overflow-hidden w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[12px] font-bold tracking-tight transition-colors border text-left cursor-pointer ${
                     isSelected
                       ? theme === 'light'
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-600/20'
-                        : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 shadow-sm shadow-indigo-500/10'
+                        ? 'text-white border-indigo-600 shadow-sm shadow-indigo-600/20'
+                        : 'text-indigo-200 border-indigo-500/30 shadow-sm shadow-indigo-500/10'
                       : theme === 'light'
                         ? 'text-slate-600 border-transparent hover:bg-slate-100 hover:text-slate-900'
                         : 'text-slate-400 border-transparent hover:bg-white/5 hover:text-slate-200'
                   }`}
                 >
-                  <Icon className={`w-4 h-4 shrink-0 transition-colors ${isSelected ? (theme === 'light' ? 'text-white' : 'text-indigo-400') : 'text-slate-400'}`} />
-                  <span className="truncate">{item.label}</span>
+                  {isSelected && (
+                    <motion.div
+                      layoutId="desktop-nav-active"
+                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                      className={`absolute inset-0 rounded-xl ${
+                        theme === 'light' ? 'bg-indigo-600' : 'bg-indigo-500/20'
+                      }`}
+                    />
+                  )}
+                  <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? (theme === 'light' ? 'text-white' : 'text-indigo-400') : 'text-slate-400'}`} />
+                  <span className="truncate relative z-10">{item.label}</span>
                 </button>
               );
             })}
@@ -4187,46 +4289,70 @@ function MainApp() {
       {/* Right Content Container */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
 
-      {/* Dynamic Animated Toast */}
-      {showToast && (
-        <motion.div
-          initial={{ opacity: 0, y: -40, x: '-50%' }}
-          animate={{ opacity: 1, y: 16, x: '-50%' }}
-          exit={{ opacity: 0, y: -40, x: '-50%' }}
-          className={`fixed left-1/2 -translate-x-1/2 z-50 text-xs font-bold px-5 py-3 rounded-full flex items-center gap-2 shadow-2xl leading-none ${
-            toastType === 'error' 
-              ? 'bg-rose-500 text-white' 
-              : toastType === 'warning' 
-              ? 'bg-amber-500 text-slate-950' 
-              : 'bg-emerald-500 text-white shadow-emerald-500/15 border border-emerald-400/20'
-          }`}
-        >
-          {toastType === 'error' ? <AlertCircle className="w-4 h-4" /> : <CheckCircle className="w-4 h-4" />}
-          {toastMessage}
-        </motion.div>
-      )}
+      {/* Dynamic Animated Toast with Optional Undo */}
+      <AnimatePresence>
+        {showToast && (
+          <motion.div
+            initial={{ opacity: 0, y: -24, x: '-50%' }}
+            animate={{ opacity: 1, y: 16, x: '-50%' }}
+            exit={{ opacity: 0, y: -24, x: '-50%' }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className={`fixed left-1/2 -translate-x-1/2 z-[120] text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center gap-2.5 shadow-2xl leading-snug max-w-[92vw] ${
+              toastType === 'error' 
+                ? 'bg-rose-600 text-white border border-rose-400/20' 
+                : toastType === 'warning' 
+                ? 'bg-amber-500 text-slate-950 border border-amber-300/30' 
+                : 'bg-emerald-600 text-white shadow-emerald-600/20 border border-emerald-400/25'
+            }`}
+          >
+            {toastType === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
+            <span className="truncate">{toastMessage}</span>
+            {toastAction && (
+              <button
+                type="button"
+                onClick={() => {
+                  const act = toastAction.onClick;
+                  setShowToast(false);
+                  setToastAction(null);
+                  act();
+                }}
+                className="ml-1 px-2.5 py-1 rounded-xl bg-black/25 hover:bg-black/40 text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors shrink-0 border border-white/20"
+              >
+                <RotateCcw className="w-3 h-3" />
+                {toastAction.label}
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
 
 
       {/* Modal Listing Radar do Dia: Overdue/Upcoming Bills, Pending Cobranças in Month, Goals & Budget */}
       {isExpiringBillsModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-5 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
           <motion.div
-            initial={{ scale: 0.9, opacity: 0, y: 20 }}
+            initial={{ scale: 0.96, opacity: 0, y: 24 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0.9, opacity: 0, y: 20 }}
-            className={`w-full max-w-xl rounded-3xl shadow-2xl border flex flex-col max-h-[90vh] overflow-hidden my-auto ${
+            exit={{ scale: 0.96, opacity: 0, y: 24 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className={`w-full max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl border flex flex-col max-h-[90vh] overflow-hidden sm:my-auto ${
               theme === 'light'
                 ? 'bg-white border-rose-300/80 text-slate-900 shadow-rose-900/10'
                 : 'bg-slate-900 border-rose-500/40 text-slate-100 shadow-black/90'
             }`}
           >
+            {/* Mobile bottom-sheet grab handle */}
+            <div className="bg-rose-600 flex justify-center pt-2 pb-0.5 sm:hidden shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/35" />
+            </div>
+
             {/* Modal Header Banner */}
             <div className="bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 p-4 sm:p-5 text-white shadow-lg relative shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30 shadow-inner shrink-0">
-                    <Bell className="w-6 h-6 animate-bounce" />
+                    <Bell className="w-6 h-6" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -4271,21 +4397,42 @@ function MainApp() {
                   <div className="mt-4 p-3 rounded-2xl bg-slate-950/40 backdrop-blur-md border border-white/20 grid grid-cols-2 sm:grid-cols-3 gap-2 text-white">
                     <div className="p-2 rounded-xl bg-rose-950/50 border border-rose-400/30">
                       <span className="text-[10px] text-rose-200 uppercase font-black block">🚨 Em Atraso</span>
-                      <span className="text-sm font-black font-mono text-rose-300 block">
-                        {overdueItems.length} ({formatCurrency(totalOverdue)})
+                      <span className="text-sm font-black font-mono tabular-nums text-rose-300 block">
+                        {overdueItems.length} ({displayCurrency(totalOverdue)})
                       </span>
                     </div>
                     <div className="p-2 rounded-xl bg-amber-950/50 border border-amber-400/30">
                       <span className="text-[10px] text-amber-200 uppercase font-black block">⚠️ A Pagar (Próx.)</span>
-                      <span className="text-sm font-black font-mono text-amber-300 block">
-                        {expiringBillsList.length} ({formatCurrency(totalPending)})
+                      <span className="text-sm font-black font-mono tabular-nums text-amber-300 block">
+                        {expiringBillsList.length} ({displayCurrency(totalPending)})
                       </span>
                     </div>
                     <div className="p-2 rounded-xl bg-emerald-950/50 border border-emerald-400/30 col-span-2 sm:col-span-1">
                       <span className="text-[10px] text-emerald-200 uppercase font-black block">💰 A Receber (Mês)</span>
-                      <span className="text-sm font-black font-mono text-emerald-300 block">
-                        {realTodayRadar.cobrancasTotals.pendingCount} ({formatCurrency(realTodayRadar.cobrancasTotals.totalMonthToReceive)})
+                      <span className="text-sm font-black font-mono tabular-nums text-emerald-300 block">
+                        {realTodayRadar.cobrancasTotals.pendingCount} ({displayCurrency(realTodayRadar.cobrancasTotals.totalMonthToReceive)})
                       </span>
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Smooth Monthly Settlement Progress Bar */}
+              {realTodayRadar.insights.expensesCount > 0 && (() => {
+                const paidRatio = Math.min(100, Math.round((realTodayRadar.insights.paidCount / realTodayRadar.insights.expensesCount) * 100));
+                return (
+                  <div className="mt-3 pt-2.5 border-t border-white/15">
+                    <div className="flex items-center justify-between text-[11px] font-bold text-white/90 mb-1">
+                      <span>Progresso de quitação do mês ({realTodayRadar.insights.paidCount}/{realTodayRadar.insights.expensesCount})</span>
+                      <span className="font-mono tabular-nums">{paidRatio}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-950/40 overflow-hidden">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${paidRatio}%` }}
+                        transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                        className="h-full rounded-full bg-emerald-300"
+                      />
                     </div>
                   </div>
                 );
@@ -4304,7 +4451,7 @@ function MainApp() {
                       <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                       <span>
                         <strong>Atenção ao Orçamento:</strong> suas despesas previstas do mês superam a renda informada em{' '}
-                        <strong className="font-mono">{formatCurrency(realTodayRadar.budgetAlert.deficit)}</strong>.
+                        <strong className="font-mono tabular-nums">{displayCurrency(realTodayRadar.budgetAlert.deficit)}</strong>.
                       </span>
                     </div>
                   )}
@@ -4319,10 +4466,10 @@ function MainApp() {
                       <span>
                         <strong>Meta "{g.title}":</strong>{' '}
                         {g.kind === 'overdue'
-                          ? `prazo vencido (${g.progressPct}% atingido, faltam ${formatCurrency(g.remaining)}).`
+                          ? `prazo vencido (${g.progressPct}% atingido, faltam ${displayCurrency(g.remaining)}).`
                           : g.kind === 'due_soon'
                           ? `vence ${g.diffDays === 0 ? 'hoje' : `em ${g.diffDays} dia(s)`} (${g.progressPct}% atingido).`
-                          : `já atingiu ${g.progressPct}%! Faltam apenas ${formatCurrency(g.remaining)}.`}
+                          : `já atingiu ${g.progressPct}%! Faltam apenas ${displayCurrency(g.remaining)}.`}
                       </span>
                     </div>
                   ))}
@@ -4364,7 +4511,7 @@ function MainApp() {
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
                                     isOverdue
-                                      ? 'bg-rose-600 text-white animate-pulse shadow-xs'
+                                      ? 'bg-rose-600 text-white shadow-xs'
                                       : diffInDays === 0
                                         ? 'bg-amber-500 text-slate-950 font-black'
                                         : 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30'
@@ -4391,8 +4538,8 @@ function MainApp() {
 
                               <div className="text-right shrink-0">
                                 <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium uppercase tracking-wider">A Pagar</span>
-                                <span className={`text-base sm:text-lg font-black font-mono ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
-                                  {formatCurrency(pendingAmount > 0 ? pendingAmount : item.amount)}
+                                <span className={`text-base sm:text-lg font-black font-mono tabular-nums ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                                  {displayCurrency(pendingAmount > 0 ? pendingAmount : item.amount)}
                                 </span>
                               </div>
                             </div>
@@ -4491,16 +4638,16 @@ function MainApp() {
                             </div>
                             <h4 className="text-sm font-bold truncate mt-1">{cob.debtorName}</h4>
                             {cob.totalRemaining > cob.amountDueThisMonth + 0.01 && (
-                              <span className="text-[11px] text-slate-400 block">
-                                Total em aberto: {formatCurrency(cob.totalRemaining)}
+                              <span className="text-[11px] text-slate-400 block tabular-nums">
+                                Total em aberto: {displayCurrency(cob.totalRemaining)}
                               </span>
                             )}
                           </div>
 
                           <div className="text-right shrink-0">
                             <span className="text-[10px] uppercase font-bold text-slate-400 block">Valor do Mês</span>
-                            <span className="text-sm sm:text-base font-black font-mono text-amber-400">
-                              {formatCurrency(cob.amountDueThisMonth)}
+                            <span className="text-sm sm:text-base font-black font-mono tabular-nums text-amber-400">
+                              {displayCurrency(cob.amountDueThisMonth)}
                             </span>
                           </div>
                         </div>
@@ -4632,7 +4779,7 @@ function MainApp() {
             <div className="mt-1 flex items-center">
               {isVIP ? (
                 <span className="inline-flex items-center gap-1 text-[9px] xs:text-[9.5px] text-emerald-400 font-extrabold uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-                  <Sparkles className="w-2.5 h-2.5 text-emerald-400 animate-pulse shrink-0" />
+                  <Sparkles className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
                   <span>👑 {t('membroVIP')}</span>
                 </span>
               ) : hasActiveSubscription ? (
@@ -4658,16 +4805,50 @@ function MainApp() {
         </div>
 
         {/* Top Right Controls - Pro visual layout */}
-        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Hot button to subscribe for desktop trial accounts */}
           {isWithinFiveDaysTrial && !isVIP && !hasActiveSubscription && (
             <button
               onClick={() => setShowPaymentInfoModal(true)}
-              className="hidden lg:flex h-9.5 px-3.5 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white items-center gap-2 cursor-pointer border border-emerald-500/25 shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-300 shrink-0 whitespace-nowrap"
+              className="hidden lg:flex h-9.5 px-3.5 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white items-center gap-2 cursor-pointer border border-emerald-500/25 shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shrink-0 whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4 text-amber-300 animate-pulse" /> {t('ativarPremium')}
+              <Sparkles className="w-4 h-4 text-amber-300" /> {t('ativarPremium')}
             </button>
           )}
+
+          {/* Button: Busca Rápida (Ctrl+K) */}
+          <button
+            type="button"
+            onClick={() => setIsQuickSearchOpen(true)}
+            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+              theme === 'light'
+                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
+                : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+            }`}
+            title="Busca Rápida (Ctrl + K)"
+            aria-label="Abrir busca rápida"
+          >
+            <Search className="w-4 h-4 shrink-0" />
+          </button>
+
+          {/* Button: Modo Privacidade (Ocultar Valores) */}
+          <button
+            type="button"
+            onClick={togglePrivacyMode}
+            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+              hideValues
+                ? theme === 'light'
+                  ? 'bg-indigo-50 border-indigo-200 text-indigo-600 shadow-2xs'
+                  : 'bg-indigo-500/15 border-indigo-500/30 text-indigo-400'
+                : theme === 'light'
+                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
+                : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+            }`}
+            title={hideValues ? 'Mostrar valores financeiros' : 'Ocultar valores (Modo Privacidade)'}
+            aria-label={hideValues ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}
+          >
+            {hideValues ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
+          </button>
 
           {/* Button: Ganhos */}
           <button
@@ -4697,7 +4878,7 @@ function MainApp() {
           >
             <HandCoins className="w-4.5 h-4.5 text-amber-500 shrink-0" />
             {pendingCobrancasCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[17px] h-4 px-1 rounded-full text-[9px] font-black bg-amber-500 text-slate-950 flex items-center justify-center font-mono leading-none shadow-xs ring-2 ring-white dark:ring-slate-950">
+              <span className="absolute -top-1 -right-1 min-w-[17px] h-4 px-1 rounded-full text-[9px] font-black bg-amber-500 text-slate-950 flex items-center justify-center font-mono tabular-nums leading-none shadow-xs ring-2 ring-white dark:ring-slate-950">
                 {pendingCobrancasCount}
               </span>
             )}
@@ -5046,12 +5227,11 @@ function MainApp() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {/* Card 1: Sobra Estimada de Caixa */}
               <motion.div
-                initial={{ opacity: 0, y: 15 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-20px' }}
-                transition={{ duration: 0.35 }}
-                whileHover={{ scale: 1.025, y: -2 }}
-                whileTap={{ scale: 0.97 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ scale: 1.015, y: -1 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={handleOpenIncome}
                 role="button"
                 tabIndex={0}
@@ -5067,19 +5247,18 @@ function MainApp() {
                     <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
                       💎 {t('sobraEstimada')}
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 group-hover:bg-emerald-500/25 animate-pulse">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping inline-block" />
-                      Toque p/ ver ➔
+                    <span className="text-[10px] font-bold text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity">
+                      Ver entradas ➔
                     </span>
                   </div>
-                  <h3 className={`font-mono text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-450'} tracking-tight leading-none`}>
-                    {formatCurrency(leftoverCash)}
+                  <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-450'} tracking-tight leading-none`}>
+                    <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
                   </h3>
-                  <span className={`text-[10px] ${theme === 'light' ? 'text-emerald-600 font-bold' : 'text-emerald-400/80'} block font-bold uppercase tracking-wider mt-1.5`}>
-                    Total de entrada: {formatCurrency(totalInflowsSum)}
+                  <span className={`text-[10px] tabular-nums ${theme === 'light' ? 'text-emerald-600 font-bold' : 'text-emerald-400/80'} block font-bold tracking-wide mt-1.5`}>
+                    Total de entrada: {displayCurrency(totalInflowsSum)}
                   </span>
                 </div>
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border group-hover:scale-110 group-hover:rotate-6 transition-all duration-200 ${
+                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition-all duration-200 ${
                   theme === 'light' ? 'bg-emerald-50 border-emerald-200 text-emerald-600 group-hover:bg-emerald-100' : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400 group-hover:bg-emerald-500/20'
                 }`}>
                   <Sparkles className="w-5 h-5" />
@@ -5088,12 +5267,11 @@ function MainApp() {
 
               {/* Card 2: Total a Pagar Pendente */}
               <motion.div
-                initial={{ opacity: 0, y: 15 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-20px' }}
-                transition={{ duration: 0.35, delay: 0.08 }}
-                whileHover={{ scale: 1.025, y: -2 }}
-                whileTap={{ scale: 0.97 }}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.18, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ scale: 1.015, y: -1 }}
+                whileTap={{ scale: 0.98 }}
                 onClick={() => setIsPendingDebtListOpen(true)}
                 role="button"
                 tabIndex={0}
@@ -5109,19 +5287,18 @@ function MainApp() {
                     <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
                       💸 {t('totalPendente')}
                     </span>
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[8.5px] font-black uppercase tracking-wider bg-rose-500/15 text-rose-400 border border-rose-500/30 group-hover:bg-rose-500/25 animate-pulse">
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-ping inline-block" />
-                      Toque p/ ver ➔
+                    <span className="text-[10px] font-bold text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                      Ver contas ➔
                     </span>
                   </div>
-                  <h3 className="font-mono text-2xl font-black text-rose-450 tracking-tight leading-none">
-                    {formatCurrency(pendingTotalDebt)}
+                  <h3 className="font-mono tabular-nums text-2xl font-black text-rose-450 tracking-tight leading-none">
+                    <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
                   </h3>
-                  <span className={`text-[10px] ${theme === 'light' ? 'text-slate-450 font-bold' : 'text-slate-500'} block font-bold uppercase tracking-wider mt-1.5`}>
-                    {t('comprometidoMes')}: {formatCurrency(totalSpentInMonth)}
+                  <span className={`text-[10px] tabular-nums ${theme === 'light' ? 'text-slate-450 font-bold' : 'text-slate-500'} block font-bold tracking-wide mt-1.5`}>
+                    {t('comprometidoMes')}: {displayCurrency(totalSpentInMonth)}
                   </span>
                 </div>
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border group-hover:scale-110 group-hover:-rotate-6 transition-all duration-200 ${
+                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition-all duration-200 ${
                   theme === 'light' ? 'bg-rose-50 border-rose-200 text-rose-600 group-hover:bg-rose-100' : 'bg-rose-500/10 border-rose-500/25 text-rose-400 group-hover:bg-rose-500/20'
                 }`}>
                   <DollarSign className="w-5 h-5" />
@@ -5166,13 +5343,13 @@ function MainApp() {
 
 
           {/* Animated Tab View Switch Container */}
-          <AnimatePresence initial={false}>
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 16, scale: 0.985 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.985 }}
-              transition={{ duration: 0.22, ease: 'easeOut' }}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               className="w-full"
             >
               {activeTab !== 'dashboard' && activeTab !== 'goals' && activeTab !== 'settings' && activeTab !== 'admin' ? (
@@ -5180,113 +5357,215 @@ function MainApp() {
               {/* Main lists column */}
               <div className="lg:col-span-8 space-y-4">
                 <main className="space-y-4 pt-1">
-                  {/* Controls Bar for layout style and sorting */}
-                  <div className={`p-3 rounded-2xl border flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 ${
+                  {/* Controls Bar for layout style, status filters, inline search, and sorting */}
+                  <div className={`p-3 rounded-2xl border space-y-2.5 ${
                     theme === 'light' 
-                      ? 'bg-slate-50/50 border-slate-200/60 shadow-xs' 
+                      ? 'bg-slate-50/70 border-slate-200/70 shadow-xs' 
                       : 'bg-white/2 border-white/5'
                   }`}>
-                    {/* Left: layout switcher */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`text-[10px] font-black uppercase tracking-wider mr-1 shrink-0 ${
-                        theme === 'light' ? 'text-slate-500' : 'text-slate-400'
-                      }`}>
-                        Layout:
-                      </span>
-                      <button
-                        onClick={() => setTabLayout('detalhado')}
-                        className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          tabLayout === 'detalhado' 
-                            ? theme === 'light' 
-                              ? 'bg-indigo-600 text-white shadow-sm' 
-                              : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                            : theme === 'light' 
-                              ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
-                              : 'bg-white/3 hover:bg-white/8 text-slate-400'
-                        }`}
-                      >
-                        📊 Detalhado
-                      </button>
-                      <button
-                        onClick={() => setTabLayout('lista')}
-                        className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                          tabLayout === 'lista' 
-                            ? theme === 'light' 
-                              ? 'bg-indigo-600 text-white shadow-sm' 
-                              : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                            : theme === 'light' 
-                              ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
-                              : 'bg-white/3 hover:bg-white/8 text-slate-400'
-                        }`}
-                      >
-                        📋 Lista Simples
-                      </button>
-
-                      {activeTab === 'variaveis' && (
+                    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+                      {/* Left: layout switcher */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-[10px] font-black uppercase tracking-wider mr-1 shrink-0 ${
+                          theme === 'light' ? 'text-slate-500' : 'text-slate-400'
+                        }`}>
+                          Layout:
+                        </span>
                         <button
-                          type="button"
-                          onClick={() => setIsGroupVariableEnabled(!isGroupVariableEnabled)}
+                          onClick={() => setTabLayout('detalhado')}
                           className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                            isGroupVariableEnabled 
+                            tabLayout === 'detalhado' 
                               ? theme === 'light' 
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-xs' 
-                                : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
+                                ? 'bg-indigo-600 text-white shadow-sm' 
+                                : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
                               : theme === 'light' 
                                 ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
                                 : 'bg-white/3 hover:bg-white/8 text-slate-400'
                           }`}
-                          title="Agrupar despesas com a mesma descrição"
                         >
-                          <span>👥</span>
-                          <span>{isGroupVariableEnabled ? 'Agrupado por Nome' : 'Visualização Individual'}</span>
+                          📊 Detalhado
                         </button>
-                      )}
+                        <button
+                          onClick={() => setTabLayout('lista')}
+                          className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                            tabLayout === 'lista' 
+                              ? theme === 'light' 
+                                ? 'bg-indigo-600 text-white shadow-sm' 
+                                : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
+                              : theme === 'light' 
+                                ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
+                                : 'bg-white/3 hover:bg-white/8 text-slate-400'
+                          }`}
+                        >
+                          📋 Lista Simples
+                        </button>
+
+                        {activeTab === 'variaveis' && (
+                          <button
+                            type="button"
+                            onClick={() => setIsGroupVariableEnabled(!isGroupVariableEnabled)}
+                            className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
+                              isGroupVariableEnabled 
+                                ? theme === 'light' 
+                                  ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-xs' 
+                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
+                                : theme === 'light' 
+                                  ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
+                                  : 'bg-white/3 hover:bg-white/8 text-slate-400'
+                            }`}
+                            title="Agrupar despesas com a mesma descrição"
+                          >
+                            <span>👥</span>
+                            <span>{isGroupVariableEnabled ? 'Agrupado por Nome' : 'Visualização Individual'}</span>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Right: sorting options */}
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-[10px] font-black uppercase tracking-wider mr-1 shrink-0 ${
+                          theme === 'light' ? 'text-slate-500' : 'text-slate-400'
+                        }`}>
+                          Ordenar:
+                        </span>
+                        <div className="flex items-center gap-1 flex-wrap">
+                          {([
+                            { id: 'cadastro', label: '⭐ Padrão' },
+                            { id: 'nome', label: '🔤 Nome' },
+                            { id: 'valor', label: '💰 Valor' },
+                            { id: 'vencimento', label: '📅 Dia' }
+                          ] as const).map((opt) => (
+                            <button
+                              key={opt.id}
+                              onClick={() => setTabSortBy(opt.id)}
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
+                                tabSortBy === opt.id 
+                                  ? theme === 'light'
+                                    ? 'bg-indigo-50 text-indigo-600 font-extrabold border border-indigo-200'
+                                    : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/25'
+                                  : theme === 'light' 
+                                    ? 'bg-transparent border border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-150/50' 
+                                    : 'bg-transparent border border-transparent text-slate-400 hover:text-white hover:bg-white/5'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                     </div>
 
-                    {/* Right: sorting options */}
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className={`text-[10px] font-black uppercase tracking-wider mr-1 shrink-0 ${
-                        theme === 'light' ? 'text-slate-500' : 'text-slate-400'
+                    {/* Inline status segmented filter + fast text search */}
+                    <div className={`pt-2.5 border-t flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 ${
+                      theme === 'light' ? 'border-slate-200/70' : 'border-white/5'
+                    }`}>
+                      <div className={`inline-flex p-0.5 rounded-xl border self-start ${
+                        theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/40 border-white/10'
                       }`}>
-                        Ordenar:
-                      </span>
-                      <div className="flex items-center gap-1 flex-wrap">
                         {([
-                          { id: 'cadastro', label: '⭐ Padrão' },
-                          { id: 'nome', label: '🔤 Nome' },
-                          { id: 'valor', label: '💰 Valor' },
-                          { id: 'vencimento', label: '📅 Dia' }
-                        ] as const).map((opt) => (
+                          { id: 'all', label: 'Todos' },
+                          { id: 'pending', label: 'Pendentes' },
+                          { id: 'paid', label: 'Pagos' }
+                        ] as const).map((st) => {
+                          const active = tabStatusFilter === st.id;
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => setTabStatusFilter(st.id)}
+                              className={`px-3 py-1 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer ${
+                                active
+                                  ? theme === 'light'
+                                    ? 'bg-indigo-600 text-white shadow-2xs'
+                                    : 'bg-indigo-500/25 text-indigo-200'
+                                  : theme === 'light'
+                                  ? 'text-slate-600 hover:text-slate-900'
+                                  : 'text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {st.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border flex-1 sm:max-w-xs ${
+                        theme === 'light'
+                          ? 'bg-white border-slate-200 focus-within:border-indigo-400'
+                          : 'bg-slate-950/40 border-white/10 focus-within:border-indigo-500'
+                      }`}>
+                        <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <input
+                          type="text"
+                          value={tabSearchQuery}
+                          onChange={(e) => setTabSearchQuery(e.target.value)}
+                          placeholder="Filtrar nesta aba..."
+                          className={`w-full bg-transparent text-xs focus:outline-none ${
+                            theme === 'light' ? 'text-slate-800 placeholder:text-slate-400' : 'text-slate-100 placeholder:text-slate-500'
+                          }`}
+                        />
+                        {tabSearchQuery && (
                           <button
-                            key={opt.id}
-                            onClick={() => setTabSortBy(opt.id)}
-                            className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                              tabSortBy === opt.id 
-                                ? theme === 'light'
-                                  ? 'bg-indigo-50 text-indigo-600 font-extrabold border border-indigo-200'
-                                  : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/25'
-                                : theme === 'light' 
-                                  ? 'bg-transparent border border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-150/50' 
-                                  : 'bg-transparent border border-transparent text-slate-400 hover:text-white hover:bg-white/5'
-                            }`}
+                            type="button"
+                            onClick={() => setTabSearchQuery('')}
+                            className="text-[10px] font-bold text-slate-400 hover:text-slate-200 cursor-pointer"
+                            aria-label="Limpar filtro"
                           >
-                            {opt.label}
+                            ✕
                           </button>
-                        ))}
+                        )}
                       </div>
                     </div>
                   </div>
 
                   <div className="space-y-3">
-                    {activeTabTransactions.length === 0 ? (
-                      <div className={`p-12 text-center border border-dashed rounded-3xl text-xs select-none ${
-                        theme === 'light' ? 'border-slate-300 text-slate-500 bg-white' : 'border-white/5 text-slate-500'
+                    {filteredDisplayTransactionsOrGroups.length === 0 ? (
+                      <div className={`p-10 text-center border border-dashed rounded-3xl select-none space-y-3 ${
+                        theme === 'light' ? 'border-slate-300 text-slate-600 bg-white' : 'border-white/10 text-slate-400 bg-white/[0.01]'
                       }`}>
-                        {t('semLancamentos')} ({activeTab.toUpperCase()}) {t('paraOMesSelecionado')}
+                        {activeTabTransactions.length === 0 ? (
+                          <>
+                            <p className="text-sm font-bold">
+                              {t('semLancamentos')} ({activeTab.toUpperCase()}) {t('paraOMesSelecionado')}
+                            </p>
+                            <p className="text-xs opacity-75 max-w-sm mx-auto">
+                              Adicione seu primeiro lançamento deste mês para acompanhar vencimentos e saldo em tempo real.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingTransaction(null);
+                                setIsAddOpen(true);
+                              }}
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition-colors"
+                            >
+                              <Plus className="w-4 h-4" />
+                              Novo Lançamento
+                            </button>
+                          </>
+                        ) : (
+                          <>
+                            <p className="text-sm font-bold">Nenhum lançamento corresponde ao filtro aplicado.</p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTabStatusFilter('all');
+                                setTabSearchQuery('');
+                              }}
+                              className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition-colors ${
+                                theme === 'light'
+                                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700'
+                                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                              }`}
+                            >
+                              Limpar filtros
+                            </button>
+                          </>
+                        )}
                       </div>
                     ) : (
                       <div className="space-y-3">
-                        {displayTransactionsOrGroups.map((item) => {
+                        {filteredDisplayTransactionsOrGroups.map((item) => {
                           if (item.isGroup) {
                             const remDue = item.amount - (item.paid_amount || 0);
                             const isPaid = remDue <= 0.009;
@@ -5325,7 +5604,7 @@ function MainApp() {
                                           </span>
                                         </h4>
                                         <p className="text-[10px] text-slate-550/90 font-medium truncate mt-0.5 flex flex-wrap items-center gap-1">
-                                          <span>{categoryObj.label} • {formatCurrency(item.amount)} acumulado</span>
+                                          <span className="tabular-nums">{categoryObj.label} • {displayCurrency(item.amount)} acumulado</span>
                                           <span className="text-amber-600 dark:text-amber-400 font-bold ml-1">Toque p/ ver por data ➔</span>
                                         </p>
                                       </div>
@@ -5351,7 +5630,7 @@ function MainApp() {
                                   } flex items-center justify-between gap-1.5 text-[9.5px]`}>
                                     <div className="flex items-center gap-1">
                                       <span className="text-[10px]">{isPaid ? '🟢' : isPartial ? '🟡' : '⚪'}</span>
-                                      <span className={`font-extrabold uppercase tracking-wider ${
+                                      <span className={`font-extrabold uppercase tracking-wider tabular-nums ${
                                         isPaid 
                                           ? theme === 'light' ? 'text-emerald-700/90' : 'text-emerald-400'
                                           : isPartial 
@@ -5361,7 +5640,7 @@ function MainApp() {
                                         {isPaid 
                                           ? 'Todos quitados' 
                                           : isPartial 
-                                            ? `Parcial: ${formatCurrency(item.paid_amount)} pago de ${formatCurrency(item.amount)}` 
+                                            ? `Parcial: ${displayCurrency(item.paid_amount)} pago de ${displayCurrency(item.amount)}` 
                                             : `${item.count} gastos agrupados com mesma descrição`
                                         }
                                       </span>
@@ -5415,10 +5694,10 @@ function MainApp() {
 
                                   <div className="flex items-center gap-3">
                                     <div className="text-right">
-                                      <span className={`font-mono text-[15px] font-black shrink-0 block leading-tight ${
+                                      <span className={`font-mono tabular-nums text-[15px] font-black shrink-0 block leading-tight ${
                                         theme === 'light' ? 'text-slate-900' : 'text-white'
                                       }`}>
-                                        {formatCurrency(item.amount)}
+                                        {displayCurrency(item.amount)}
                                       </span>
                                       <span className="text-[9px] text-amber-500 font-extrabold uppercase tracking-wider block mt-0.5">
                                         Soma do Grupo
@@ -5445,7 +5724,7 @@ function MainApp() {
                                 } flex flex-wrap items-center justify-between gap-2`}>
                                   <div className="flex items-center gap-1.5">
                                     <span className="text-xs shrink-0">{isPaid ? '🟢' : isPartial ? '🟡' : '⚪'}</span>
-                                    <span className={`text-[10.5px] font-bold uppercase tracking-wider ${
+                                    <span className={`text-[10.5px] font-bold uppercase tracking-wider tabular-nums ${
                                       isPaid 
                                         ? theme === 'light' ? 'text-emerald-700/95' : 'text-emerald-400'
                                         : isPartial 
@@ -5455,7 +5734,7 @@ function MainApp() {
                                       {isPaid 
                                         ? 'Todos os lançamentos quitados' 
                                         : isPartial 
-                                          ? `Parcialmente pago: ${formatCurrency(item.paid_amount)} de ${formatCurrency(item.amount)}` 
+                                          ? `Parcialmente pago: ${displayCurrency(item.paid_amount)} de ${displayCurrency(item.amount)}` 
                                           : 'Lançamentos aguardando quitação'
                                       }
                                     </span>
@@ -5513,7 +5792,7 @@ function MainApp() {
                                         )}
                                       </h4>
                                       <p className="text-[10px] text-slate-550/90 font-medium truncate mt-0.5 flex flex-wrap items-center gap-1">
-                                        <span>{categoryObj.label} • {formatCurrency(tx.amount)}</span>
+                                        <span className="tabular-nums">{categoryObj.label} • {displayCurrency(tx.amount)}</span>
                                         {tx.establishment && (
                                           <span className="text-indigo-400 font-bold ml-1">🏢 {tx.establishment}</span>
                                         )}
@@ -5563,8 +5842,8 @@ function MainApp() {
                                     </span>
                                   </div>
                                   {tx.paid_amount > 0 && !isPaid && (
-                                    <span className="text-[9.5px] font-black uppercase text-amber-500">
-                                      Parcial: {formatCurrency(tx.paid_amount)}
+                                    <span className="text-[9.5px] font-black uppercase text-amber-500 tabular-nums">
+                                      Parcial: {displayCurrency(tx.paid_amount)}
                                     </span>
                                   )}
                                 </div>
@@ -5576,10 +5855,10 @@ function MainApp() {
                           return (
                             <motion.div
                               key={tx.id}
-                              initial={{ opacity: 0, y: 18 }}
+                              initial={{ opacity: 0, y: 12 }}
                               whileInView={{ opacity: 1, y: 0 }}
                               viewport={{ once: true, margin: '-10px' }}
-                              transition={{ duration: 0.3 }}
+                              transition={{ duration: 0.18 }}
                               className={`p-4 rounded-3xl border flex flex-col gap-3.5 transition-all ${
                                 theme === 'light' 
                                   ? 'bg-white border-slate-200/80 hover:border-indigo-100 hover:shadow-sm' 
@@ -5610,21 +5889,21 @@ function MainApp() {
                                         </span>
                                       )}
                                     </h4>
-                                    <p className="text-[11.5px] text-slate-500 mt-1 uppercase font-semibold tracking-wider flex flex-wrap items-center gap-1">
+                                    <p className="text-[11.5px] text-slate-500 mt-1 uppercase font-semibold tracking-wider flex flex-wrap items-center gap-1 tabular-nums">
                                       <span>{formatDisplayDueDate(tx.due)} • {categoryObj.label}</span>
                                       {tx.establishment && (
                                         <span className="text-indigo-400 font-bold ml-1">🏢 {tx.establishment}</span>
                                       )}
-                                      {tx.paid_amount > 0 && !isPaid && ` • Parcial: ${formatCurrency(tx.paid_amount)}`}
+                                      {tx.paid_amount > 0 && !isPaid && ` • Parcial: ${displayCurrency(tx.paid_amount)}`}
                                     </p>
                                   </div>
                                 </div>
 
                                 <div className="flex items-center gap-3">
-                                  <span className={`font-mono text-[14.5px] font-black shrink-0 ${
+                                  <span className={`font-mono tabular-nums text-[14.5px] font-black shrink-0 ${
                                     theme === 'light' ? 'text-slate-900' : 'text-white'
                                   }`}>
-                                    {formatCurrency(tx.amount)}
+                                    {displayCurrency(tx.amount)}
                                   </span>
                                   
                                   <div className="flex gap-1.5">
@@ -5670,10 +5949,10 @@ function MainApp() {
                                   </span>
                                 </div>
                                 {tx.paid_amount > 0 && !isPaid && (
-                                  <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase ${
+                                  <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase tabular-nums ${
                                     theme === 'light' ? 'bg-amber-100 text-amber-800' : 'bg-amber-500/10 text-amber-400 border border-amber-500/10'
                                   }`}>
-                                    Pago Parcial: {formatCurrency(tx.paid_amount)}
+                                    Pago Parcial: {displayCurrency(tx.paid_amount)}
                                   </span>
                                 )}
                               </div>
@@ -6071,14 +6350,14 @@ function MainApp() {
                                         <div className="flex flex-col gap-1 text-[11.5px] leading-relaxed">
                                           <div className="text-slate-400">
                                             <span>Valor inicial devido: </span>
-                                            <strong className={theme === 'light' ? 'text-slate-700' : 'text-slate-205'}>
-                                              {formatCurrency(totalOriginalBase)}
+                                            <strong className={`tabular-nums ${theme === 'light' ? 'text-slate-700' : 'text-slate-205'}`}>
+                                              {displayCurrency(totalOriginalBase)}
                                             </strong>
                                           </div>
                                           <div className="text-slate-400 flex items-center gap-1">
                                             <span>📉 Saldo devedor atual: </span>
-                                            <strong className="text-rose-400 font-bold px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/10">
-                                              {formatCurrency(totalDevedorRestante)}
+                                            <strong className="text-rose-400 font-bold tabular-nums px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/10">
+                                              {displayCurrency(totalDevedorRestante)}
                                             </strong>
                                           </div>
                                         </div>
@@ -6224,6 +6503,7 @@ function MainApp() {
                     extra={ext}
                     currentTheme={theme}
                     settings={settings}
+                    hideValues={hideValues}
                   />
                 ) : activeTab === 'goals' ? (
                   <GoalsPanel
@@ -6231,6 +6511,7 @@ function MainApp() {
                     onCreateGoal={handleCreateGoal}
                     onUpdateGoalProgress={handleUpdateGoalProgress}
                     onDeleteGoal={handleDeleteGoal}
+                    hideValues={hideValues}
                   />
                 ) : activeTab === 'admin' ? (
                   isAdmin ? (
@@ -6286,7 +6567,7 @@ function MainApp() {
       {/* Pending Transactions Selection Modal */}
       {isPendingDebtListOpen && (
         <AnimatePresence>
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -6296,11 +6577,16 @@ function MainApp() {
             />
             
             <motion.div
-              initial={{ scale: 0.95, y: 20 }}
+              initial={{ scale: 0.96, y: 24 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0f1524] border border-white/10 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-10 flex flex-col max-h-[85vh] space-y-4"
+              exit={{ scale: 0.96, y: 24 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#0f1524] border border-white/10 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 flex flex-col max-h-[85vh] space-y-4"
             >
+              <div className="flex justify-center pb-1 sm:hidden">
+                <div className="w-10 h-1 rounded-full bg-white/15" />
+              </div>
+
               <div className="flex items-start justify-between">
                 <div>
                   <h4 className="font-display font-extrabold text-sm text-white uppercase tracking-wider mb-1 flex items-center gap-2">
@@ -6323,7 +6609,7 @@ function MainApp() {
                   t => !t.is_skipped && (t.type === 'fixos' || t.type === 'variaveis' || t.type === 'parcelas') && (getItemMonthlyAmount(t) - getItemPaidAmount(t)) > 0.009
                 ).length === 0 ? (
                   <div className="p-8 text-center border border-dashed border-white/5 rounded-2xl text-slate-400 text-xs py-12 flex flex-col items-center justify-center h-full">
-                    <CheckCircle className="w-8 h-8 text-emerald-500 mb-3 animate-pulse" />
+                    <CheckCircle className="w-8 h-8 text-emerald-500 mb-3" />
                     🎉 {t('parabensNenhumaContaPendente', 'Parabéns! Nenhuma conta pendente para')} {monthsList[calendarDate.getMonth()]} {t('deText', 'de')} {calendarDate.getFullYear()}. 🎉
                   </div>
                 ) : (
@@ -6354,16 +6640,16 @@ function MainApp() {
                                 {tx.type === 'fixos' ? 'Vencimento' : 'Data'}: {formatDisplayDueDate(tx.due)} • {categoryObj.label}
                               </p>
                               {tx.paid_amount > 0 && (
-                                <p className="text-[9.5px] text-amber-500 font-semibold mt-0.5">
-                                  Pago Parcial: {formatCurrency(tx.paid_amount)} (Resta {formatCurrency(remDue)})
+                                <p className="text-[9.5px] text-amber-500 font-semibold mt-0.5 tabular-nums">
+                                  Pago Parcial: {displayCurrency(tx.paid_amount)} (Resta {displayCurrency(remDue)})
                                 </p>
                               )}
                             </div>
                           </div>
 
                           <div className="text-right shrink-0">
-                            <span className="font-mono text-[13px] font-extrabold text-rose-400 block">
-                              {formatCurrency(remDue)}
+                            <span className="font-mono tabular-nums text-[13px] font-extrabold text-rose-400 block">
+                              {displayCurrency(remDue)}
                             </span>
                             <span className="text-[9px] text-indigo-400 uppercase tracking-wider font-extrabold group-hover:underline mt-0.5 block">
                               MARCAR COMO PAGO ➔
@@ -6436,12 +6722,13 @@ function MainApp() {
         defaultType={(activeTab === 'fixos' || activeTab === 'variaveis' || activeTab === 'parcelas') ? activeTab : 'fixos'}
         theme={theme}
         currentMonthKey={currentMonthKey}
+        recentTransactions={transactions}
       />
 
       {/* Sub-Modal confirmation download for Payments */}
       {isPayOpen && (
         <AnimatePresence>
-          <div className="fixed inset-0 z-[75] flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -6451,11 +6738,16 @@ function MainApp() {
             />
             
             <motion.div
-              initial={{ scale: 0.95, y: 20 }}
+              initial={{ scale: 0.96, y: 24 }}
               animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0f1524] border border-white/10 w-full max-w-sm rounded-3xl p-6 shadow-2xl relative z-10 space-y-4"
+              exit={{ scale: 0.96, y: 24 }}
+              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+              className="bg-[#0f1524] border border-white/10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4"
             >
+              <div className="flex justify-center pb-1 sm:hidden">
+                <div className="w-10 h-1 rounded-full bg-white/15" />
+              </div>
+
               <div>
                 <h4 className="font-display font-extrabold text-sm text-white uppercase tracking-wider mb-1">Marcar como Pago</h4>
                 <p className="text-xs text-slate-400">Informe ou parcialize o pagamento de faturas.</p>
@@ -6468,7 +6760,7 @@ function MainApp() {
                   inputMode="numeric"
                   value={confirmValueStr}
                   onChange={(e) => setConfirmValueStr(handleMaskMoney(e.target.value))}
-                  className="w-full bg-slate-950/60 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-100 text-sm px-4 py-3 rounded-xl font-mono"
+                  className="w-full bg-slate-950/60 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-100 text-sm px-4 py-3 rounded-xl font-mono tabular-nums"
                 />
               </div>
 
@@ -7136,22 +7428,31 @@ function MainApp() {
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id as any)}
-                className="flex flex-col items-center justify-center flex-1 h-full py-1 cursor-pointer relative group transition-all"
+                className="flex flex-col items-center justify-center flex-1 min-h-[44px] h-full py-1 cursor-pointer relative group transition-colors"
               >
-                <div className={`p-1.5 rounded-xl transition-all duration-200 ${
+                <div className={`relative p-1.5 rounded-xl transition-colors duration-150 ${
                   isSelected 
                     ? theme === 'light'
-                      ? 'bg-indigo-50 text-indigo-600 scale-110 font-bold' 
-                      : 'bg-indigo-500/15 text-indigo-400 scale-110 font-bold'
+                      ? 'text-indigo-600 font-bold' 
+                      : 'text-indigo-300 font-bold'
                     : theme === 'light'
                       ? 'text-slate-500 group-hover:text-slate-800'
                       : 'text-slate-400 group-hover:text-white'
                 }`}>
-                  <Icon className="w-5 h-5" />
+                  {isSelected && (
+                    <motion.div
+                      layoutId="mobile-nav-active"
+                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                      className={`absolute inset-0 rounded-xl ${
+                        theme === 'light' ? 'bg-indigo-50' : 'bg-indigo-500/20'
+                      }`}
+                    />
+                  )}
+                  <Icon className="w-5 h-5 relative z-10" />
                 </div>
-                <span className={`text-[9.5px] font-black tracking-tight mt-0.5 transition-all ${
+                <span className={`text-[9.5px] font-black tracking-tight mt-0.5 transition-colors ${
                   isSelected 
-                    ? theme === 'light' ? 'text-indigo-600 font-extrabold' : 'text-indigo-400 font-extrabold'
+                    ? theme === 'light' ? 'text-indigo-600 font-extrabold' : 'text-indigo-300 font-extrabold'
                     : theme === 'light' ? 'text-slate-500 font-semibold' : 'text-slate-400 font-semibold'
                 }`}>
                   {tab.val}
@@ -7960,8 +8261,6 @@ function MainApp() {
           >
             <div className="relative">
               <Clock className="w-5.5 h-5.5 shrink-0 stroke-[2.2]" />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-400 animate-ping opacity-75" />
-              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-indigo-500" />
             </div>
 
             {/* Floating Tooltip Label on Hover */}
@@ -8203,12 +8502,12 @@ function MainApp() {
 
                         {/* Value and Time */}
                         <div className="text-right shrink-0">
-                          <span className={`font-mono text-[13px] font-black block ${
+                          <span className={`font-mono tabular-nums text-[13px] font-black block ${
                             item.type === 'gasto_extra' 
                               ? 'text-amber-500'
                               : theme === 'light' ? 'text-slate-900' : 'text-white'
                           }`}>
-                            {formatCurrency(item.amount)}
+                            {displayCurrency(item.amount)}
                           </span>
                           {formatted !== 'Sem data' && (
                             <span className="text-[9.5px] text-slate-500 font-bold block mt-0.5" title="Data e Hora de criação">
@@ -8262,6 +8561,30 @@ function MainApp() {
           </motion.button>
         )}
       </AnimatePresence>
+
+      <QuickSearchModal
+        isOpen={isQuickSearchOpen}
+        onClose={() => setIsQuickSearchOpen(false)}
+        transactions={activeMonthTransactions}
+        categories={activeMonthCategoryList}
+        cobrancas={settings?.cobrancas || []}
+        theme={theme}
+        hideValues={hideValues}
+        formatCurrency={formatCurrency}
+        formatDisplayDueDate={formatDisplayDueDate}
+        onSelectTransaction={(tx) => {
+          const targetTab = tx.type === 'fixos' ? 'contas' : tx.type === 'parcelas' ? 'parcelas' : 'variaveis';
+          setActiveTab(targetTab);
+          handleOpenEdit(tx);
+        }}
+        onSelectCobranca={() => setIsCobrancasOpen(true)}
+        onQuickAdd={() => {
+          setEditingTransaction(null);
+          setIsAddOpen(true);
+        }}
+        onOpenRadar={() => setIsExpiringBillsModalOpen(true)}
+        onOpenIncome={handleOpenIncome}
+      />
 
       <OnboardingTutorial 
         theme={theme} 

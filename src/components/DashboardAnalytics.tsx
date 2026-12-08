@@ -45,6 +45,7 @@ interface DashboardAnalyticsProps {
   extra: number;
   currentTheme?: 'dark' | 'light';
   settings?: any;
+  hideValues?: boolean;
 }
 
 export default function DashboardAnalytics({
@@ -58,10 +59,11 @@ export default function DashboardAnalytics({
   balance = 0,
   extra = 0,
   currentTheme = 'dark',
-  settings = null
+  settings = null,
+  hideValues = false
 }: DashboardAnalyticsProps) {
   const { t, formatMonthKey, formatCurrency, lang } = useLanguage();
-  const fmt = (val: number) => formatCurrency(val, settings?.currency);
+  const fmt = (val: number) => (hideValues ? 'R$ •••••' : formatCurrency(val, settings?.currency));
 
   // Toggle between active month 'current' or total lifetime records 'history'
   const [activeDashboardMode, setActiveDashboardMode] = useState<'current' | 'history'>('current');
@@ -1610,7 +1612,7 @@ export default function DashboardAnalytics({
                 ? 'bg-indigo-50 border-indigo-150 text-indigo-600' 
                 : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400 glow-indigo'
             }`}>
-              <ShieldAlert className="w-6 h-6 animate-pulse" />
+              <ShieldAlert className="w-6 h-6" />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
@@ -1620,7 +1622,7 @@ export default function DashboardAnalytics({
                   🧠 {t('diagnosticoExclusivo', 'Diagnóstico Exclusivo')}
                 </span>
                 {uniqueSystemAlerts.length > 0 && (
-                  <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full animate-pulse ${
+                  <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full ${
                     isLight ? 'bg-rose-50 text-rose-700' : 'bg-rose-500/15 text-rose-450'
                   }`}>
                     {uniqueSystemAlerts.length} {t('notificacoesSaude', 'Notificações de Saúde')}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, MouseEvent, TouchEvent, SyntheticEvent } from 'react';
+import { useState, useEffect, useRef, useMemo, MouseEvent, TouchEvent, SyntheticEvent } from 'react';
 import { Transaction, Category } from '../types';
 import { useLanguage } from '../utils/i18n';
 import { X, Check, Landmark, Calendar, DollarSign, Layers, Plus, AlertCircle, Sparkles, Trash2, ArrowLeft, Search } from 'lucide-react';
@@ -51,6 +51,7 @@ interface TransactionFormModalProps {
   defaultType?: 'fixos' | 'variaveis' | 'parcelas';
   theme?: 'dark' | 'light';
   currentMonthKey?: string;
+  recentTransactions?: Transaction[];
 }
 
 export default function TransactionFormModal({
@@ -63,7 +64,8 @@ export default function TransactionFormModal({
   onDeleteCategory,
   defaultType = 'fixos',
   theme = 'dark',
-  currentMonthKey
+  currentMonthKey,
+  recentTransactions = []
 }: TransactionFormModalProps) {
   const isLight = theme === 'light';
   const { t, formatCurrency } = useLanguage();
@@ -351,16 +353,46 @@ export default function TransactionFormModal({
     !catSearch.trim() || item.label.toLowerCase().includes(catSearch.toLowerCase().trim())
   );
 
+  const smartSuggestions = useMemo(() => {
+    if (!Array.isArray(recentTransactions) || recentTransactions.length === 0) return [];
+    const seen = new Map<string, { name: string; cat: string; establishment?: string; type: 'fixos' | 'variaveis' | 'parcelas'; ts: number }>();
+    for (const tx of recentTransactions) {
+      if (!tx || tx.is_skipped || !tx.name) continue;
+      const key = tx.name.trim().toLowerCase();
+      if (!key) continue;
+      const ts = new Date(tx.updatedAt || tx.createdAt || 0).getTime() || 0;
+      const existing = seen.get(key);
+      if (!existing || ts >= existing.ts) {
+        seen.set(key, {
+          name: tx.name.trim(),
+          cat: tx.cat || 'outros',
+          establishment: tx.establishment,
+          type: tx.type,
+          ts
+        });
+      }
+    }
+    const sorted = Array.from(seen.values()).sort((a, b) => b.ts - a.ts);
+    const q = name.trim().toLowerCase();
+    if (!q) {
+      return !initialData ? sorted.slice(0, 4) : [];
+    }
+    return sorted
+      .filter((s) => s.name.toLowerCase().includes(q) && s.name.toLowerCase() !== q)
+      .slice(0, 4);
+  }, [recentTransactions, name, initialData]);
+
   if (!isOpen) return null;
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-0 sm:p-4">
         {/* Backdrop overlay */}
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
           onClick={(e) => {
             e.stopPropagation();
             if (showCatDropdown) return;
@@ -370,19 +402,24 @@ export default function TransactionFormModal({
           className={`fixed inset-0 ${isLight ? 'bg-slate-900/40 backdrop-blur-xs' : 'bg-slate-950/80 backdrop-blur-md'}`}
         />
 
-        {/* Modal Window */}
+        {/* Modal Window (Bottom Sheet on mobile, Centered Modal on desktop) */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 20 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 20 }}
-          transition={{ type: "spring", duration: 0.4 }}
+          initial={{ opacity: 0, y: 36, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 36, scale: 0.98 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           onClick={(e) => e.stopPropagation()}
           className={`${
             isLight
               ? 'bg-white border-slate-200 text-slate-900 shadow-2xl shadow-slate-900/10'
               : 'bg-[#0f1524] border-white/10 text-white shadow-2xl'
-          } border w-full max-w-lg rounded-3xl p-6 md:p-8 relative overflow-visible max-h-[90vh] overflow-y-auto z-10`}
+          } border w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 md:p-8 relative overflow-visible max-h-[92vh] overflow-y-auto z-10`}
         >
+          {/* Mobile bottom-sheet handle */}
+          <div className="flex justify-center pb-3 sm:hidden">
+            <div className={`w-10 h-1 rounded-full ${isLight ? 'bg-slate-300' : 'bg-white/15'}`} />
+          </div>
+
           {/* Header */}
           <div className="flex items-center justify-between mb-6">
             <h3 className={`font-display font-extrabold text-lg ${isLight ? 'text-slate-900' : 'text-white'}`}>
@@ -390,7 +427,7 @@ export default function TransactionFormModal({
             </h3>
             <button
               onClick={onClose}
-              className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+              className={`w-9 h-9 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
                 isLight 
                   ? 'border-slate-200 bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200' 
                   : 'border-white/5 bg-white/5 text-slate-400 hover:text-white'
@@ -414,7 +451,7 @@ export default function TransactionFormModal({
           )}
 
           <div className="space-y-4">
-            {/* Description input */}
+            {/* Description input + Smart Autocomplete from user history */}
             <div>
               <label className={`block text-[10px] font-bold uppercase tracking-widest mb-1.5 flex items-center gap-1.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                 <Landmark className="w-3.5 h-3.5 text-indigo-500" /> {t('descricao', 'Descrição do Gastos / Receita')}
@@ -431,6 +468,37 @@ export default function TransactionFormModal({
                     : 'bg-slate-950/50 border-white/5 text-slate-100 placeholder:text-slate-500'
                 }`}
               />
+              {smartSuggestions.length > 0 && (
+                <div className="mt-2 flex items-center gap-1.5 flex-wrap">
+                  <span className={`text-[10px] font-semibold ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                    Sugestões:
+                  </span>
+                  {smartSuggestions.map((sug) => {
+                    const sugCat = categoriesList.find((c) => c.value === sug.cat);
+                    return (
+                      <button
+                        key={sug.name}
+                        type="button"
+                        onClick={() => {
+                          setName(sug.name);
+                          setCat(sug.cat);
+                          if (sug.establishment) setEstablishment(sug.establishment);
+                          if (!initialData) setType(sug.type);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
+                          isLight
+                            ? 'bg-indigo-50/70 hover:bg-indigo-100 border-indigo-200 text-indigo-800'
+                            : 'bg-indigo-500/10 hover:bg-indigo-500/20 border-indigo-500/25 text-indigo-300'
+                        }`}
+                        title="Preencher descrição, categoria e estabelecimento"
+                      >
+                        <span>{sugCat?.icon || '📌'}</span>
+                        <span>{sug.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Transaction type selector */}

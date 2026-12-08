@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { formatDisplayDueDate, adjustDueToMonthKey } from './utils/dateUtils';
+import { computeRadarSnapshot } from './utils/radarUtils';
 import {
   onAuthStateChanged,
   signOut,
@@ -364,7 +365,7 @@ function MainApp() {
       setToastType('info');
       setShowToast(true);
 
-      // Re-register push subscription and sync bills first
+      // Re-register push subscription and sync bills + cobrancas + goals first
       const sub = await silentAutoSubscribe(user, transactions, true);
 
       const res = await fetch('/api/push/trigger-now', {
@@ -373,16 +374,19 @@ function MainApp() {
         body: JSON.stringify({ 
           userId: user.uid,
           subscription: sub,
-          bills: (transactions || []).map(t => ({
-            id: t.id,
-            name: t.name,
-            due: t.due,
-            amount: t.amount || t.total_parcelado || 0,
-            paid_amount: t.paid_amount || 0,
-            type: t.type,
-            monthKey: t.monthKey,
-            isOverdue: t.isOverdue
-          }))
+          bills: buildSyncBillsPayload(transactions),
+          cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+          goals: Array.isArray(goals) ? goals : [],
+          settingsSummary: settings
+            ? {
+                income: settings.income,
+                balance: settings.balance,
+                monthlyIncome: settings.monthlyIncome,
+                monthlyBalance: settings.monthlyBalance,
+                extras: settings.extras
+              }
+            : null,
+          alertThresholdDays: settings?.alertThresholdDays ?? 3
         })
       });
       const data = await res.json();
@@ -419,16 +423,19 @@ function MainApp() {
           userId: user.uid, 
           delaySeconds,
           subscription: sub,
-          bills: (transactions || []).map(t => ({
-            id: t.id,
-            name: t.name,
-            due: t.due,
-            amount: t.amount || t.total_parcelado || 0,
-            paid_amount: t.paid_amount || 0,
-            type: t.type,
-            monthKey: t.monthKey,
-            isOverdue: t.isOverdue
-          }))
+          bills: buildSyncBillsPayload(transactions),
+          cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+          goals: Array.isArray(goals) ? goals : [],
+          settingsSummary: settings
+            ? {
+                income: settings.income,
+                balance: settings.balance,
+                monthlyIncome: settings.monthlyIncome,
+                monthlyBalance: settings.monthlyBalance,
+                extras: settings.extras
+              }
+            : null,
+          alertThresholdDays: settings?.alertThresholdDays ?? 3
         })
       });
       const data = await res.json();
@@ -749,9 +756,63 @@ function MainApp() {
     testConnection();
   }, []);
 
-  const syncBillsToPushServer = (uid: string, billsPayload: any[]) => {
-    if (!uid || !billsPayload || billsPayload.length === 0) return;
-    const signature = `${uid}:${billsPayload.map(b => `${b.id}|${b.due}|${b.amount}|${b.paid_amount}|${b.isOverdue ? 1 : 0}`).join(';')}`;
+  const buildSyncBillsPayload = (sourceTxs: Transaction[]) =>
+    (sourceTxs || [])
+      .filter(t => t && !String(t.id || '').startsWith('v_'))
+      .map(t => ({
+        id: t.id,
+        name: t.name,
+        due: t.due,
+        cat: t.cat,
+        amount: t.amount || t.total_parcelado || 0,
+        total_parcelado: t.total_parcelado,
+        extra_gasto: t.extra_gasto,
+        extra_gastos_history: t.extra_gastos_history,
+        installmentsCount: t.installmentsCount,
+        paid_amount: t.paid_amount || 0,
+        type: t.type,
+        monthKey: t.monthKey,
+        masterId: t.masterId,
+        is_skipped: t.is_skipped,
+        keep_showing: t.keep_showing,
+        extension_months: t.extension_months,
+        target_payoff_month: t.target_payoff_month,
+        target_payoff_date: t.target_payoff_date,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt
+      }));
+
+  const syncBillsToPushServer = (
+    uid: string,
+    billsSource: Transaction[],
+    currentSettings?: Setting | null,
+    currentGoals?: Goal[]
+  ) => {
+    if (!uid) return;
+    const billsPayload = buildSyncBillsPayload(billsSource);
+    const cobrancasPayload = Array.isArray(currentSettings?.cobrancas) ? currentSettings!.cobrancas : [];
+    const goalsPayload = Array.isArray(currentGoals) ? currentGoals : [];
+    const threshold = currentSettings?.alertThresholdDays ?? 3;
+    const settingsSummary = currentSettings
+      ? {
+          income: currentSettings.income,
+          balance: currentSettings.balance,
+          monthlyIncome: currentSettings.monthlyIncome,
+          monthlyBalance: currentSettings.monthlyBalance,
+          extras: currentSettings.extras
+        }
+      : null;
+
+    if (billsPayload.length === 0 && cobrancasPayload.length === 0 && goalsPayload.length === 0) return;
+
+    const signature = JSON.stringify({
+      uid,
+      bills: billsPayload.map(b => [b.id, b.due, b.amount, b.paid_amount, b.monthKey, b.is_skipped ? 1 : 0, b.extra_gasto || 0]),
+      cobrancas: cobrancasPayload.map(c => [c.id, c.status, c.dueDate, c.paidAmount, c.remainingAmount, c.monthKey, (c.payments || []).length]),
+      goals: goalsPayload.map(g => [g.id, g.currentAmount, g.targetAmount, g.deadline]),
+      threshold,
+      inc: settingsSummary?.income || 0
+    });
     if (lastSyncedBillsSignatureRef.current === signature) {
       return;
     }
@@ -761,7 +822,11 @@ function MainApp() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         userId: uid,
-        bills: billsPayload
+        bills: billsPayload,
+        cobrancas: cobrancasPayload,
+        goals: goalsPayload,
+        settingsSummary,
+        alertThresholdDays: threshold
       })
     }).catch(() => {});
   };
@@ -827,7 +892,7 @@ function MainApp() {
         });
       }
 
-      // 1. Post subscription and current bills to Express backend for OS background push
+      // 1. Post subscription and complete current bills/cobrancas/goals to Express backend for OS background push
       const billsToSend = (currentBills && currentBills.length > 0) ? currentBills : transactions;
       const subscribeRes = await fetch('/api/push/subscribe', {
         method: 'POST',
@@ -835,16 +900,19 @@ function MainApp() {
         body: JSON.stringify({
           userId: currentUser.uid,
           subscription: sub,
-          bills: (billsToSend || []).map(t => ({
-            id: t.id,
-            name: t.name,
-            due: t.due,
-            amount: t.amount || t.total_parcelado || 0,
-            paid_amount: t.paid_amount || 0,
-            type: t.type,
-            monthKey: t.monthKey,
-            isOverdue: t.isOverdue
-          }))
+          bills: buildSyncBillsPayload(billsToSend || []),
+          cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+          goals: Array.isArray(goals) ? goals : [],
+          settingsSummary: settings
+            ? {
+                income: settings.income,
+                balance: settings.balance,
+                monthlyIncome: settings.monthlyIncome,
+                monthlyBalance: settings.monthlyBalance,
+                extras: settings.extras
+              }
+            : null,
+          alertThresholdDays: settings?.alertThresholdDays ?? 3
         })
       });
 
@@ -1307,22 +1375,8 @@ function MainApp() {
       setTransactions(items);
       saveLocalUserCache(uid, 'txs', items);
 
-      // Synchronize unpaid transactions with server for OS background push notifications when app is closed
+      // Re-ensure push subscription is synced with latest bills
       if (items.length > 0) {
-        syncBillsToPushServer(
-          uid,
-          items.map(t => ({
-            id: t.id,
-            name: t.name,
-            due: t.due,
-            amount: t.amount,
-            paid_amount: t.paid_amount || 0,
-            type: t.type,
-            monthKey: t.monthKey
-          }))
-        );
-
-        // Re-ensure push subscription is synced with latest bills
         silentAutoSubscribe(user, items);
       }
     }, (error) => {
@@ -2877,13 +2931,39 @@ function MainApp() {
     return enrichedTransactions.filter(t => !t.is_skipped);
   }, [transactions, currentMonthKey]);
 
-  // Alert triggers: Monitor upcoming / overdue bills due on mounting/ledger updates using activeMonthTransactions (enables virtual/projection compatibility)
+  const nowLocalForRadar = new Date();
+  const todayLocalIso = `${nowLocalForRadar.getFullYear()}-${String(nowLocalForRadar.getMonth() + 1).padStart(2, '0')}-${String(nowLocalForRadar.getDate()).padStart(2, '0')}`;
+
+  const realTodayRadar = useMemo(
+    () =>
+      computeRadarSnapshot({
+        transactions,
+        cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+        goals,
+        settingsSummary: settings
+          ? {
+              income: settings.income,
+              balance: settings.balance,
+              monthlyIncome: settings.monthlyIncome,
+              monthlyBalance: settings.monthlyBalance,
+              extras: settings.extras
+            }
+          : null,
+        todayDateStr: todayLocalIso,
+        alertThresholdDays: settings?.alertThresholdDays !== undefined ? settings.alertThresholdDays : 3
+      }),
+    [transactions, settings, goals, todayLocalIso]
+  );
+
+  // Sync full transactions, cobrancas, goals & settings to Express backend for accurate 08:00 / 20:00 background push
   useEffect(() => {
-    if (activeMonthTransactions.length === 0) {
-      setExpiringBillsList([]);
-      setFloatingAlert(null);
-      return;
+    if (user) {
+      syncBillsToPushServer(user.uid, transactions, settings, goals);
     }
+  }, [user?.uid, transactions, settings, goals]);
+
+  // Alert triggers: Monitor upcoming / overdue bills + pending cobrancas in month
+  useEffect(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const expiring: { item: Transaction; diffInDays: number; isOverdue: boolean }[] = [];
@@ -2900,7 +2980,7 @@ function MainApp() {
       const remainingDeficit = itemAmount - (Number(item.paid_amount) || 0);
       const safeDue = typeof item.due === 'string' ? item.due.trim() : String(item.due || '').trim();
 
-      if (remainingDeficit > 0 && safeDue) {
+      if (remainingDeficit > 0.01 && safeDue) {
         let diffInDays = 0;
         let isOverdue = false;
         let isWithinUpcomingThreshold = false;
@@ -2952,43 +3032,30 @@ function MainApp() {
 
     setExpiringBillsList(expiring);
 
-    // Sync computed bills/alerts with Service Worker cache
+    // Sync real-today bills/cobrancas with Service Worker cache
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready.then((reg) => {
         if (reg.active) {
           reg.active.postMessage({
             type: 'SET_REMINDERS',
-            bills: expiring.map(e => ({
-              id: e.item.id,
-              name: e.item.name,
-              due: e.item.due,
-              amount: e.item.amount || e.item.total_parcelado || 0,
+            bills: realTodayRadar.expiringBills.map(e => ({
+              id: e.id,
+              name: e.name,
+              due: e.due,
+              amount: e.remaining,
               isOverdue: e.isOverdue
-            }))
+            })),
+            cobrancas: realTodayRadar.pendingCobrancas
           });
         }
       }).catch(e => console.warn('SW Ready check failed:', e));
     }
 
-    // Sync to Express backend so server can send OS notifications when app is completely closed
-    if (user && transactions.length > 0) {
-      const unpaidTransactions = transactions.filter(t => ((Number(t.amount) || Number(t.total_parcelado) || 0) - (Number(t.paid_amount) || 0)) > 0);
-      syncBillsToPushServer(
-        user.uid,
-        (unpaidTransactions.length > 0 ? unpaidTransactions : transactions).map(t => ({
-          id: t.id,
-          name: t.name,
-          due: t.due,
-          amount: t.amount || t.total_parcelado || 0,
-          paid_amount: t.paid_amount || 0,
-          type: t.type,
-          monthKey: t.monthKey,
-          isOverdue: expiring.some(e => e.item.id === t.id && e.isOverdue)
-        }))
-      );
-    }
+    const pendingCobrancasList = realTodayRadar.pendingCobrancas;
+    const hasBillsAlert = expiring.length > 0;
+    const hasCobrancasAlert = pendingCobrancasList.length > 0;
 
-    if (expiring.length > 0) {
+    if (hasBillsAlert || hasCobrancasAlert) {
       // Auto-display prominent modal on load/sync if not snoozed or disabled
       const neverShowStr = localStorage.getItem('financaspro_bills_never_show');
       const snoozeUntilStr = localStorage.getItem('financaspro_bills_snooze_until');
@@ -3001,56 +3068,74 @@ function MainApp() {
         setIsExpiringBillsModalOpen(true);
       }
 
-      const { item, diffInDays, isOverdue } = expiring[0];
-      const formattedDue = formatDisplayDueDate(item.due);
-      
-      const title = isOverdue ? '🚨 CONTA ATRASADA' : '⚠️ ATENÇÃO - VENCIMENTO';
-      const desc = isOverdue
-        ? `A despesa "${item.name}" está em ATRASO desde ${formattedDue}. Regularize para evitar multas!`
-        : `A despesa "${item.name}" está agendada para ${formattedDue}. Regularize para manter em dia o seu índice de sobras estimadas!`;
+      if (hasBillsAlert) {
+        const { item, isOverdue } = expiring[0];
+        const formattedDue = formatDisplayDueDate(item.due);
+        const title = isOverdue ? '🚨 CONTA ATRASADA' : '⚠️ ATENÇÃO - VENCIMENTO';
+        const desc = isOverdue
+          ? `A despesa "${item.name}" está em ATRASO desde ${formattedDue}. Regularize para evitar multas!`
+          : `A despesa "${item.name}" está agendada para ${formattedDue}. Regularize para manter em dia o seu índice de sobras estimadas!`;
 
-      setFloatingAlert({
-        id: item.id,
-        title,
-        desc,
-        type: 'vencimento'
-      });
+        setFloatingAlert({
+          id: item.id,
+          title,
+          desc,
+          type: 'vencimento'
+        });
+      } else if (hasCobrancasAlert) {
+        const firstCob = pendingCobrancasList[0];
+        setFloatingAlert({
+          id: `cob_${firstCob.id}`,
+          title: firstCob.isOverdue ? '🚨 COBRANÇA VENCIDA' : '💰 COBRANÇA PENDENTE NO MÊS',
+          desc: `${firstCob.debtorName} tem R$ ${firstCob.amountDueThisMonth.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} pendente neste mês.`,
+          type: 'cobranca'
+        });
+      }
 
-      // Browser Web Notifications integration with active visual styling for ALL expiring bills
-      if ('Notification' in window && Notification.permission === 'granted') {
-        const sessionKey = `financaspro_notified_batch_${expiring.map(e => e.item.id).sort().join('_')}`;
+      // Browser Web Notifications integration using accurate realTodayRadar
+      const radarBills = realTodayRadar.expiringBills;
+      if ('Notification' in window && Notification.permission === 'granted' && (radarBills.length > 0 || pendingCobrancasList.length > 0)) {
+        const signatureKey = [
+          ...radarBills.map(b => `${b.id}_${b.remaining.toFixed(2)}`),
+          ...pendingCobrancasList.map(c => `cob_${c.id}_${c.amountDueThisMonth.toFixed(2)}`)
+        ].sort().join('_');
+        const sessionKey = `financaspro_notified_batch_${signatureKey}`;
         if (!sessionStorage.getItem(sessionKey)) {
           try {
             const hasServiceWorker = 'serviceWorker' in navigator;
-            
             let notificationTitle = '';
-            let notificationBody = '';
+            const bodySections: string[] = [];
 
-            if (expiring.length === 1) {
-              notificationTitle = isOverdue ? '🚨 CONTA EM ATRASO' : '⚠️ ATENÇÃO - VENCIMENTO';
-              const pendingVal = item.amount ? ` (R$ ${Number(item.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : '';
-              notificationBody = `A despesa "${item.name}"${pendingVal} com data ${formattedDue}. Toque para regularizar.`;
+            const overdueCount = radarBills.filter(e => e.isOverdue).length;
+            if (overdueCount > 0) {
+              notificationTitle = `🚨 RADAR DO DIA: ${overdueCount} Conta(s) em Atraso`;
+            } else if (radarBills.length > 0) {
+              notificationTitle = `⚠️ RADAR DO DIA: ${radarBills.length} Conta(s) a Pagar`;
             } else {
-              const overdueCount = expiring.filter(e => e.isOverdue).length;
-              notificationTitle = overdueCount > 0 
-                ? `🚨 ATENÇÃO - ${expiring.length} CONTAS A PAGAR (${overdueCount} ATRASADA${overdueCount > 1 ? 'S' : ''})`
-                : `⚠️ ATENÇÃO - VENCIMENTO DE ${expiring.length} CONTAS`;
+              notificationTitle = `💰 RADAR DO DIA: ${pendingCobrancasList.length} Cobrança(s) no Mês`;
+            }
 
-              const listSummary = expiring.slice(0, 5).map(e => {
-                const valStr = e.item.amount ? ` - R$ ${Number(e.item.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '';
-                const st = e.isOverdue ? ' [ATRASADA]' : ` (${formatDisplayDueDate(e.item.due)})`;
-                return `• ${e.item.name}${valStr}${st}`;
+            if (radarBills.length > 0) {
+              const listSummary = radarBills.slice(0, 4).map(b => {
+                const valStr = b.remaining > 0 ? ` - R$ ${b.remaining.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '';
+                const st = b.isOverdue ? ' [ATRASADA]' : b.isDueToday ? ' [VENCE HOJE]' : ` (${formatDisplayDueDate(b.due)})`;
+                return `• ${b.name}${valStr}${st}`;
               });
+              if (radarBills.length > 4) listSummary.push(`... e mais ${radarBills.length - 4} conta(s).`);
+              bodySections.push(`Contas a pagar (${radarBills.length}):\n${listSummary.join('\n')}`);
+            }
 
-              if (expiring.length > 5) {
-                listSummary.push(`... e mais ${expiring.length - 5} conta(s).`);
-              }
-
-              notificationBody = `Você tem ${expiring.length} contas pendentes para regularizar:\n` + listSummary.join('\n');
+            if (pendingCobrancasList.length > 0) {
+              const cobSummary = pendingCobrancasList.slice(0, 3).map(c => {
+                const st = c.isOverdue ? ' [VENCIDA]' : c.isDueToday ? ' [HOJE]' : ' [Pendente]';
+                return `• ${c.debtorName}: R$ ${c.amountDueThisMonth.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}${st}`;
+              });
+              if (pendingCobrancasList.length > 3) cobSummary.push(`... e mais ${pendingCobrancasList.length - 3} pessoa(s).`);
+              bodySections.push(`Cobranças a receber no mês (${pendingCobrancasList.length}):\n${cobSummary.join('\n')}`);
             }
 
             const notificationOptions = {
-              body: notificationBody,
+              body: bodySections.join('\n\n'),
               icon: '/app_icon.png',
               badge: '/app_icon.png',
               vibrate: [200, 100, 200, 100, 200],
@@ -3077,7 +3162,7 @@ function MainApp() {
     } else {
       setFloatingAlert(null);
     }
-  }, [activeMonthTransactions, calendarDate, settings?.alertThresholdDays, settings, dismissedAlerts]);
+  }, [activeMonthTransactions, calendarDate, settings?.alertThresholdDays, settings, dismissedAlerts, realTodayRadar]);
 
   const activeTabTransactions = useMemo(() => {
     let filtered: Transaction[] = [];
@@ -4123,7 +4208,7 @@ function MainApp() {
 
 
 
-      {/* Modal Listing Overdue and Upcoming Bills with Silence Controls */}
+      {/* Modal Listing Radar do Dia: Overdue/Upcoming Bills, Pending Cobranças in Month, Goals & Budget */}
       {isExpiringBillsModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md animate-fade-in overflow-y-auto">
           <motion.div
@@ -4146,14 +4231,22 @@ function MainApp() {
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="px-2.5 py-0.5 rounded-full bg-slate-950/40 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-white/20">
-                        🚨 ALERTA PRIORITÁRIO
+                        📡 RADAR DO DIA
                       </span>
-                      <span className="px-2 py-0.5 text-[11px] font-black rounded-full bg-white text-rose-600 shadow-xs">
-                        {expiringBillsList.length} {expiringBillsList.length === 1 ? 'conta' : 'contas'}
-                      </span>
+                      {expiringBillsList.length > 0 && (
+                        <span className="px-2 py-0.5 text-[11px] font-black rounded-full bg-white text-rose-600 shadow-xs">
+                          {expiringBillsList.length} {expiringBillsList.length === 1 ? 'conta' : 'contas'}
+                        </span>
+                      )}
+                      {realTodayRadar.cobrancasTotals.pendingCount > 0 && (
+                        <span className="px-2 py-0.5 text-[11px] font-black rounded-full bg-amber-300 text-slate-950 shadow-xs">
+                          {realTodayRadar.cobrancasTotals.pendingCount}{' '}
+                          {realTodayRadar.cobrancasTotals.pendingCount === 1 ? 'cobrança' : 'cobranças'}
+                        </span>
+                      )}
                     </div>
                     <h3 className="text-lg font-black tracking-tight text-white mt-1">
-                      Contas a Pagar e Vencimentos
+                      Vencimentos, Cobranças & Resumo
                     </h3>
                   </div>
                 </div>
@@ -4167,7 +4260,7 @@ function MainApp() {
               </div>
 
               {/* Financial Summary Box */}
-              {expiringBillsList.length > 0 && (() => {
+              {(expiringBillsList.length > 0 || realTodayRadar.cobrancasTotals.pendingCount > 0) && (() => {
                 const overdueItems = expiringBillsList.filter(b => b.isOverdue);
                 const upcomingItems = expiringBillsList.filter(b => !b.isOverdue);
                 const totalOverdue = overdueItems.reduce((acc, b) => acc + Math.max(0, (Number(b.item.amount) || 0) - (Number(b.item.paid_amount) || 0)), 0);
@@ -4183,15 +4276,15 @@ function MainApp() {
                       </span>
                     </div>
                     <div className="p-2 rounded-xl bg-amber-950/50 border border-amber-400/30">
-                      <span className="text-[10px] text-amber-200 uppercase font-black block">⚠️ A Vencer</span>
+                      <span className="text-[10px] text-amber-200 uppercase font-black block">⚠️ A Pagar (Próx.)</span>
                       <span className="text-sm font-black font-mono text-amber-300 block">
-                        {upcomingItems.length} ({formatCurrency(totalUpcoming)})
+                        {expiringBillsList.length} ({formatCurrency(totalPending)})
                       </span>
                     </div>
-                    <div className="p-2 rounded-xl bg-slate-900/60 border border-white/10 col-span-2 sm:col-span-1">
-                      <span className="text-[10px] text-slate-300 uppercase font-black block">💰 Total Pendente</span>
+                    <div className="p-2 rounded-xl bg-emerald-950/50 border border-emerald-400/30 col-span-2 sm:col-span-1">
+                      <span className="text-[10px] text-emerald-200 uppercase font-black block">💰 A Receber (Mês)</span>
                       <span className="text-sm font-black font-mono text-emerald-300 block">
-                        {formatCurrency(totalPending)}
+                        {realTodayRadar.cobrancasTotals.pendingCount} ({formatCurrency(realTodayRadar.cobrancasTotals.totalMonthToReceive)})
                       </span>
                     </div>
                   </div>
@@ -4199,99 +4292,222 @@ function MainApp() {
               })()}
             </div>
 
-            {/* List of Expiring / Overdue Bills */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-              {expiringBillsList.length === 0 ? (
-                <div className="text-center py-8 text-slate-500">
-                  <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2 opacity-80" />
-                  <p className="text-sm font-bold">Nenhuma conta em atraso ou a vencer no momento!</p>
-                  <p className="text-xs text-slate-400 mt-1">Todas as suas despesas agendadas estão em dia.</p>
-                </div>
-              ) : (
-                expiringBillsList.map(({ item, diffInDays, isOverdue }) => {
-                  const pendingAmount = item.amount - (item.paid_amount || 0);
-
-                  return (
+            {/* List of Expiring / Overdue Bills + Pending Cobranças + Goals/Budget */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+              {/* Budget / Goal Insights */}
+              {(realTodayRadar.budgetAlert.isOverBudget || realTodayRadar.goalAlerts.length > 0) && (
+                <div className="space-y-2">
+                  {realTodayRadar.budgetAlert.isOverBudget && (
+                    <div className={`p-3 rounded-2xl border flex items-start gap-2.5 text-xs ${
+                      theme === 'light' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-amber-500/10 border-amber-500/25 text-amber-200'
+                    }`}>
+                      <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Atenção ao Orçamento:</strong> suas despesas previstas do mês superam a renda informada em{' '}
+                        <strong className="font-mono">{formatCurrency(realTodayRadar.budgetAlert.deficit)}</strong>.
+                      </span>
+                    </div>
+                  )}
+                  {realTodayRadar.goalAlerts.slice(0, 2).map(g => (
                     <div
-                      key={item.id}
-                      className={`p-4 rounded-2xl border transition-all flex flex-col gap-3 shadow-xs ${
-                        isOverdue
-                          ? theme === 'light'
-                            ? 'bg-rose-50/90 border-rose-300'
-                            : 'bg-rose-950/40 border-rose-500/50 text-slate-100'
-                          : theme === 'light'
-                            ? 'bg-slate-50 border-slate-200'
-                            : 'bg-slate-800/80 border-slate-700/80 text-slate-100'
+                      key={g.id}
+                      className={`p-3 rounded-2xl border flex items-start gap-2.5 text-xs ${
+                        theme === 'light' ? 'bg-indigo-50 border-indigo-200 text-indigo-900' : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-200'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                      <Target className="w-4 h-4 text-indigo-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Meta "{g.title}":</strong>{' '}
+                        {g.kind === 'overdue'
+                          ? `prazo vencido (${g.progressPct}% atingido, faltam ${formatCurrency(g.remaining)}).`
+                          : g.kind === 'due_soon'
+                          ? `vence ${g.diffDays === 0 ? 'hoje' : `em ${g.diffDays} dia(s)`} (${g.progressPct}% atingido).`
+                          : `já atingiu ${g.progressPct}%! Faltam apenas ${formatCurrency(g.remaining)}.`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Section 1: Contas a Pagar */}
+              {expiringBillsList.length === 0 && realTodayRadar.pendingCobrancas.length === 0 ? (
+                <div className="text-center py-8 text-slate-500">
+                  <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-2 opacity-80" />
+                  <p className="text-sm font-bold">Tudo em dia no Radar do Dia!</p>
+                  <p className="text-xs text-slate-400 mt-1">Nenhuma conta a vencer ou cobrança pendente neste mês.</p>
+                </div>
+              ) : (
+                <>
+                  {expiringBillsList.length > 0 && (
+                    <div className="space-y-3">
+                      <div className="text-[11px] font-black uppercase tracking-wider text-slate-400 flex items-center justify-between">
+                        <span>Contas a Pagar ({expiringBillsList.length})</span>
+                      </div>
+                      {expiringBillsList.map(({ item, diffInDays, isOverdue }) => {
+                        const pendingAmount = item.amount - (item.paid_amount || 0);
+
+                        return (
+                          <div
+                            key={item.id}
+                            className={`p-4 rounded-2xl border transition-all flex flex-col gap-3 shadow-xs ${
                               isOverdue
-                                ? 'bg-rose-600 text-white animate-pulse shadow-xs'
-                                : diffInDays === 0
-                                  ? 'bg-amber-500 text-slate-950 font-black'
-                                  : 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30'
-                            }`}>
-                              {isOverdue 
-                                ? '🚨 ATRASADA' 
-                                : diffInDays === 0 
-                                  ? '⚠️ VENCE HOJE' 
-                                  : `⚠️ VENCE EM ${diffInDays} DIA(S)`}
-                            </span>
-                            {item.cat && (
-                              <span className="text-[10px] font-bold text-slate-500 uppercase truncate">
-                                • {item.cat}
+                                ? theme === 'light'
+                                  ? 'bg-rose-50/90 border-rose-300'
+                                  : 'bg-rose-950/40 border-rose-500/50 text-slate-100'
+                                : theme === 'light'
+                                  ? 'bg-slate-50 border-slate-200'
+                                  : 'bg-slate-800/80 border-slate-700/80 text-slate-100'
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-1 min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className={`px-2.5 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider ${
+                                    isOverdue
+                                      ? 'bg-rose-600 text-white animate-pulse shadow-xs'
+                                      : diffInDays === 0
+                                        ? 'bg-amber-500 text-slate-950 font-black'
+                                        : 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30'
+                                  }`}>
+                                    {isOverdue 
+                                      ? '🚨 ATRASADA' 
+                                      : diffInDays === 0 
+                                        ? '⚠️ VENCE HOJE' 
+                                        : `⚠️ VENCE EM ${diffInDays} DIA(S)`}
+                                  </span>
+                                  {item.cat && (
+                                    <span className="text-[10px] font-bold text-slate-500 uppercase truncate">
+                                      • {item.cat}
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                                  {item.name}
+                                </h4>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  Vencimento: <strong className="text-slate-800 dark:text-slate-200">{formatDisplayDueDate(item.due)}</strong>
+                                </p>
+                              </div>
+
+                              <div className="text-right shrink-0">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium uppercase tracking-wider">A Pagar</span>
+                                <span className={`text-base sm:text-lg font-black font-mono ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
+                                  {formatCurrency(pendingAmount > 0 ? pendingAmount : item.amount)}
+                                </span>
+                              </div>
+                            </div>
+
+                            {/* Card Action Buttons */}
+                            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
+                              <button
+                                onClick={() => {
+                                  setDismissedAlerts(prev => ({ ...prev, [item.id]: true }));
+                                }}
+                                className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
+                                  theme === 'light'
+                                    ? 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
+                                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/60'
+                                }`}
+                              >
+                                Dispensar esta
+                              </button>
+
+                              <button
+                                onClick={() => {
+                                  const targetTab = item.type === 'parcelas' ? 'parcelas' : item.type === 'variaveis' ? 'variaveis' : 'fixos';
+                                  setActiveTab(targetTab);
+                                  handleOpenPay(item.id);
+                                  setIsExpiringBillsModalOpen(false);
+                                }}
+                                className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md shadow-emerald-600/20 active:scale-95 flex items-center gap-1.5"
+                              >
+                                <CheckCircle className="w-3.5 h-3.5" />
+                                <span>Marcar como Pago</span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Section 2: Cobranças Pendentes no Mês (Pessoas que devem ao usuário) */}
+                  {realTodayRadar.pendingCobrancas.length > 0 && (
+                    <div className="space-y-3 pt-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-black uppercase tracking-wider text-amber-500 flex items-center gap-1.5">
+                          <HandCoins className="w-3.5 h-3.5" />
+                          Cobranças Pendentes no Mês ({realTodayRadar.pendingCobrancas.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsExpiringBillsModalOpen(false);
+                            setIsCobrancasOpen(true);
+                          }}
+                          className="text-[11px] font-black text-amber-400 hover:text-amber-300 underline cursor-pointer bg-transparent border-none p-0"
+                        >
+                          Abrir Cobranças
+                        </button>
+                      </div>
+
+                      {realTodayRadar.pendingCobrancas.map(cob => (
+                        <div
+                          key={cob.id}
+                          className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
+                            cob.isOverdue
+                              ? theme === 'light'
+                                ? 'bg-rose-50/70 border-rose-200'
+                                : 'bg-rose-950/30 border-rose-500/35'
+                              : theme === 'light'
+                              ? 'bg-amber-50/70 border-amber-200'
+                              : 'bg-amber-500/5 border-amber-500/25'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span
+                                className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase ${
+                                  cob.isOverdue
+                                    ? 'bg-rose-500/20 text-rose-400'
+                                    : cob.isDueToday
+                                    ? 'bg-amber-500 text-slate-950'
+                                    : 'bg-amber-500/15 text-amber-400'
+                                }`}
+                              >
+                                {cob.isOverdue
+                                  ? 'Vencida'
+                                  : cob.isDueToday
+                                  ? 'Vence hoje'
+                                  : cob.isUpcoming && cob.diffDays !== null
+                                  ? `Vence em ${cob.diffDays}d`
+                                  : 'Pendente no mês'}
+                              </span>
+                              {cob.dueDate && (
+                                <span className="text-[10px] text-slate-400">
+                                  Venc.: {formatDisplayDueDate(cob.dueDate)}
+                                </span>
+                              )}
+                            </div>
+                            <h4 className="text-sm font-bold truncate mt-1">{cob.debtorName}</h4>
+                            {cob.totalRemaining > cob.amountDueThisMonth + 0.01 && (
+                              <span className="text-[11px] text-slate-400 block">
+                                Total em aberto: {formatCurrency(cob.totalRemaining)}
                               </span>
                             )}
                           </div>
-                          <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                            {item.name}
-                          </h4>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Vencimento: <strong className="text-slate-800 dark:text-slate-200">{formatDisplayDueDate(item.due)}</strong>
-                          </p>
+
+                          <div className="text-right shrink-0">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 block">Valor do Mês</span>
+                            <span className="text-sm sm:text-base font-black font-mono text-amber-400">
+                              {formatCurrency(cob.amountDueThisMonth)}
+                            </span>
+                          </div>
                         </div>
-
-                        <div className="text-right shrink-0">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400 block font-medium uppercase tracking-wider">A Pagar</span>
-                          <span className={`text-base sm:text-lg font-black font-mono ${isOverdue ? 'text-rose-600 dark:text-rose-400' : 'text-slate-900 dark:text-slate-100'}`}>
-                            {formatCurrency(pendingAmount > 0 ? pendingAmount : item.amount)}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Card Action Buttons */}
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-700/60">
-                        <button
-                          onClick={() => {
-                            setDismissedAlerts(prev => ({ ...prev, [item.id]: true }));
-                          }}
-                          className={`text-xs font-bold px-3 py-1.5 rounded-xl transition-all cursor-pointer ${
-                            theme === 'light'
-                              ? 'text-slate-500 hover:text-slate-800 hover:bg-slate-200/60'
-                              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700/60'
-                          }`}
-                        >
-                          Dispensar esta
-                        </button>
-
-                        <button
-                          onClick={() => {
-                            setActiveTab('fixos');
-                            handleOpenPay(item.id);
-                            setIsExpiringBillsModalOpen(false);
-                          }}
-                          className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md shadow-emerald-600/20 active:scale-95 flex items-center gap-1.5"
-                        >
-                          <CheckCircle className="w-3.5 h-3.5" />
-                          <span>Marcar como Pago</span>
-                        </button>
-                      </div>
+                      ))}
                     </div>
-                  );
-                })
+                  )}
+                </>
               )}
             </div>
 
@@ -6050,6 +6266,7 @@ function MainApp() {
                     showToast={triggerToast}
                     alertThresholdDays={settings?.alertThresholdDays !== undefined ? settings.alertThresholdDays : 3}
                     settings={settings}
+                    goals={goals}
                     onOpenTutorial={() => setIsTutorialOpen(true)}
                   />
                 )}
@@ -6425,6 +6642,46 @@ function MainApp() {
                     </span>
                   </div>
                 </button>
+
+                {/* Option: Radar do Dia & Alertas */}
+                {(() => {
+                  const radarAlertsCount = expiringBillsList.length + realTodayRadar.cobrancasTotals.pendingCount;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsMobileMenuOpen(false);
+                        setIsExpiringBillsModalOpen(true);
+                      }}
+                      className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer text-left border ${
+                        theme === 'light'
+                          ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-700 border-slate-200/60'
+                          : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/5'
+                      }`}
+                    >
+                      <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center shrink-0">
+                        <Bell className="w-4 h-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-extrabold truncate">Radar do Dia & Alertas</span>
+                          <span
+                            className={`text-[9.5px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md shrink-0 font-mono ${
+                              radarAlertsCount > 0
+                                ? 'bg-amber-500/20 text-amber-400'
+                                : 'bg-emerald-500/20 text-emerald-400'
+                            }`}
+                          >
+                            {radarAlertsCount > 0 ? `${radarAlertsCount}` : 'Em dia'}
+                          </span>
+                        </div>
+                        <span className="block text-[10px] font-normal text-slate-400 truncate mt-0.5">
+                          Vencimentos, cobranças e metas
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })()}
 
                 {/* Option: Status do Plano (Quantidade de dias a vencer + aviso para renovação antecipada) */}
                 {(() => {

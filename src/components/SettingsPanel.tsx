@@ -22,6 +22,7 @@ interface SettingsPanelProps {
   showToast: (msg: string, type?: 'success' | 'error' | 'warning') => void;
   alertThresholdDays?: number;
   settings?: any;
+  goals?: any[];
   onOpenTutorial?: () => void;
 }
 
@@ -38,6 +39,7 @@ export default function SettingsPanel({
   showToast,
   alertThresholdDays = 3,
   settings = null,
+  goals = [],
   onOpenTutorial
 }: SettingsPanelProps) {
   const { t, lang, setLang, formatCurrency } = useLanguage();
@@ -185,24 +187,56 @@ export default function SettingsPanel({
         });
       }
 
+      const buildSyncBills = () =>
+        (transactions || [])
+          .filter(t => t && !String(t.id || '').startsWith('v_'))
+          .map(t => ({
+            id: t.id,
+            name: t.name,
+            due: t.due,
+            cat: t.cat,
+            amount: t.amount || t.total_parcelado || 0,
+            total_parcelado: t.total_parcelado,
+            extra_gasto: t.extra_gasto,
+            extra_gastos_history: t.extra_gastos_history,
+            installmentsCount: t.installmentsCount,
+            paid_amount: t.paid_amount || 0,
+            type: t.type,
+            monthKey: t.monthKey,
+            masterId: t.masterId,
+            is_skipped: t.is_skipped,
+            keep_showing: t.keep_showing,
+            extension_months: t.extension_months,
+            target_payoff_month: t.target_payoff_month,
+            target_payoff_date: t.target_payoff_date,
+            createdAt: t.createdAt,
+            updatedAt: t.updatedAt
+          }));
+
+      const buildSettingsSummary = () =>
+        settings
+          ? {
+              income: settings.income,
+              balance: settings.balance,
+              monthlyIncome: settings.monthlyIncome,
+              monthlyBalance: settings.monthlyBalance,
+              extras: settings.extras
+            }
+          : null;
+
       if (auth.currentUser && sub) {
-        // 1. Send subscription & current bills to Express API for background sweeps
+        // 1. Send subscription & current bills/cobrancas/goals to Express API for background sweeps
         await fetch('/api/push/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             userId: auth.currentUser.uid,
             subscription: sub,
-            bills: (transactions || []).map(t => ({
-              id: t.id,
-              name: t.name,
-              due: t.due,
-              amount: t.amount || t.total_parcelado || 0,
-              paid_amount: t.paid_amount || 0,
-              type: t.type,
-              monthKey: t.monthKey,
-              isOverdue: t.isOverdue
-            }))
+            bills: buildSyncBills(),
+            cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+            goals: Array.isArray(goals) ? goals : [],
+            settingsSummary: buildSettingsSummary(),
+            alertThresholdDays: alertDays
           })
         }).catch(() => {});
 
@@ -277,7 +311,19 @@ export default function SettingsPanel({
         body: JSON.stringify({ 
           userId: auth.currentUser.uid,
           subscription: sub,
-          bills: transactions || [],
+          bills: (transactions || []).filter(t => t && !String(t.id || '').startsWith('v_')),
+          cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+          goals: Array.isArray(goals) ? goals : [],
+          settingsSummary: settings
+            ? {
+                income: settings.income,
+                balance: settings.balance,
+                monthlyIncome: settings.monthlyIncome,
+                monthlyBalance: settings.monthlyBalance,
+                extras: settings.extras
+              }
+            : null,
+          alertThresholdDays: alertDays,
           mode
         })
       });
@@ -311,16 +357,42 @@ export default function SettingsPanel({
           delaySeconds,
           mode,
           subscription: sub,
-          bills: (transactions || []).map(t => ({
-            id: t.id,
-            name: t.name,
-            due: t.due,
-            amount: t.amount || t.total_parcelado || 0,
-            paid_amount: t.paid_amount || 0,
-            type: t.type,
-            monthKey: t.monthKey,
-            isOverdue: t.isOverdue
-          }))
+          bills: (transactions || [])
+            .filter(t => t && !String(t.id || '').startsWith('v_'))
+            .map(t => ({
+              id: t.id,
+              name: t.name,
+              due: t.due,
+              cat: t.cat,
+              amount: t.amount || t.total_parcelado || 0,
+              total_parcelado: t.total_parcelado,
+              extra_gasto: t.extra_gasto,
+              extra_gastos_history: t.extra_gastos_history,
+              installmentsCount: t.installmentsCount,
+              paid_amount: t.paid_amount || 0,
+              type: t.type,
+              monthKey: t.monthKey,
+              masterId: t.masterId,
+              is_skipped: t.is_skipped,
+              keep_showing: t.keep_showing,
+              extension_months: t.extension_months,
+              target_payoff_month: t.target_payoff_month,
+              target_payoff_date: t.target_payoff_date,
+              createdAt: t.createdAt,
+              updatedAt: t.updatedAt
+            })),
+          cobrancas: Array.isArray(settings?.cobrancas) ? settings.cobrancas : [],
+          goals: Array.isArray(goals) ? goals : [],
+          settingsSummary: settings
+            ? {
+                income: settings.income,
+                balance: settings.balance,
+                monthlyIncome: settings.monthlyIncome,
+                monthlyBalance: settings.monthlyBalance,
+                extras: settings.extras
+              }
+            : null,
+          alertThresholdDays: alertDays
         })
       });
       const data = await res.json();

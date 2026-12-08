@@ -6,6 +6,7 @@ import Stripe from "stripe";
 import admin from "firebase-admin";
 import fs from "fs";
 import crypto from "crypto";
+import { computeRadarSnapshot } from "./src/utils/radarUtils";
 
 // Load environment variables in Node
 import dotenv from "dotenv";
@@ -230,20 +231,83 @@ function saveLocalSubscription(userId: string, subscription: any) {
   }
 }
 
-function getLocalUserBills(): { [userId: string]: any[] } {
+interface SyncedUserData {
+  bills: any[];
+  cobrancas: any[];
+  goals: any[];
+  settingsSummary: any;
+  alertThresholdDays: number;
+}
+
+function normalizeUserSyncEntry(entry: any): SyncedUserData {
+  if (Array.isArray(entry)) {
+    return {
+      bills: entry,
+      cobrancas: [],
+      goals: [],
+      settingsSummary: null,
+      alertThresholdDays: 3
+    };
+  }
+  return {
+    bills: Array.isArray(entry?.bills) ? entry.bills : [],
+    cobrancas: Array.isArray(entry?.cobrancas) ? entry.cobrancas : [],
+    goals: Array.isArray(entry?.goals) ? entry.goals : [],
+    settingsSummary: entry?.settingsSummary || null,
+    alertThresholdDays:
+      entry?.alertThresholdDays !== undefined && !isNaN(Number(entry.alertThresholdDays))
+        ? Number(entry.alertThresholdDays)
+        : 3
+  };
+}
+
+function getLocalUserBillsMap(): { [userId: string]: SyncedUserData } {
   try {
     if (fs.existsSync(USER_BILLS_FILE)) {
-      return JSON.parse(fs.readFileSync(USER_BILLS_FILE, "utf8")) || {};
+      const raw = JSON.parse(fs.readFileSync(USER_BILLS_FILE, "utf8")) || {};
+      const out: { [userId: string]: SyncedUserData } = {};
+      for (const [uid, val] of Object.entries(raw)) {
+        out[uid] = normalizeUserSyncEntry(val);
+      }
+      return out;
     }
   } catch (e) {}
   return {};
 }
 
-function saveLocalUserBills(userId: string, bills: any[]) {
+function getLocalUserBills(): { [userId: string]: any[] } {
+  const map = getLocalUserBillsMap();
+  const out: { [userId: string]: any[] } = {};
+  for (const [uid, val] of Object.entries(map)) {
+    out[uid] = val.bills;
+  }
+  return out;
+}
+
+function saveLocalUserBills(
+  userId: string,
+  bills: any[],
+  extra?: { cobrancas?: any[]; goals?: any[]; settingsSummary?: any; alertThresholdDays?: number }
+) {
   try {
-    const data = getLocalUserBills();
-    data[userId] = bills;
-    fs.writeFileSync(USER_BILLS_FILE, JSON.stringify(data, null, 2), "utf8");
+    let raw: { [userId: string]: any } = {};
+    if (fs.existsSync(USER_BILLS_FILE)) {
+      try {
+        raw = JSON.parse(fs.readFileSync(USER_BILLS_FILE, "utf8")) || {};
+      } catch (e) {}
+    }
+    const existing = normalizeUserSyncEntry(raw[userId]);
+    raw[userId] = {
+      bills: Array.isArray(bills) ? bills : existing.bills,
+      cobrancas: Array.isArray(extra?.cobrancas) ? extra!.cobrancas : existing.cobrancas,
+      goals: Array.isArray(extra?.goals) ? extra!.goals : existing.goals,
+      settingsSummary: extra?.settingsSummary !== undefined ? extra.settingsSummary : existing.settingsSummary,
+      alertThresholdDays:
+        extra?.alertThresholdDays !== undefined && !isNaN(Number(extra.alertThresholdDays))
+          ? Number(extra.alertThresholdDays)
+          : existing.alertThresholdDays
+    };
+    fs.writeFileSync(USER_BILLS_FILE, JSON.stringify(raw, null, 2), "utf8");
   } catch (e) {
     console.warn("⚠️ Erro ao salvar faturas locais:", e);
   }
@@ -326,77 +390,6 @@ function getBrasiliaDate(): { hour: number; minute: number; dateStr: string; tim
       fullDate: now
     };
   }
-}
-
-interface SmartInsightsData {
-  topExpense: { name: string; amount: number; category: string } | null;
-  totalExpenses: number;
-  totalPaid: number;
-  totalPending: number;
-  paidPercentage: number;
-  topCategory: string | null;
-  expensesCount: number;
-}
-
-function calculateUserSmartInsights(userBills: any[], brYear: number, brMonth: number): SmartInsightsData {
-  const currentMonthKey = `${brYear}-${String(brMonth + 1).padStart(2, '0')}`;
-  let topExpense: { name: string; amount: number; category: string } | null = null;
-  let totalExpenses = 0;
-  let totalPaid = 0;
-  let totalPending = 0;
-  const categoryTotals: { [cat: string]: number } = {};
-  let count = 0;
-
-  for (const tx of userBills) {
-    if (!tx || !tx.name) continue;
-    if (tx.type === 'rendas' || tx.type === 'entradas' || tx.type === 'receita') continue;
-    if (tx.is_skipped) continue;
-
-    // Consider transactions for current month or active non-month-specific expenses
-    if (tx.monthKey && tx.monthKey !== currentMonthKey) continue;
-
-    const amount = Number(tx.amount) || Number(tx.total_parcelado) || 0;
-    const paid = Number(tx.paid_amount) || 0;
-
-    if (amount <= 0 && paid <= 0) continue;
-
-    count++;
-    totalExpenses += amount;
-    totalPaid += paid;
-    totalPending += Math.max(0, amount - paid);
-
-    if (!topExpense || amount > topExpense.amount) {
-      topExpense = {
-        name: tx.name,
-        amount: amount,
-        category: tx.cat || tx.category || 'Geral'
-      };
-    }
-
-    const catName = String(tx.cat || tx.category || 'Outros').trim();
-    categoryTotals[catName] = (categoryTotals[catName] || 0) + amount;
-  }
-
-  let topCategory: string | null = null;
-  let topCatAmount = 0;
-  for (const [cat, sum] of Object.entries(categoryTotals)) {
-    if (sum > topCatAmount) {
-      topCatAmount = sum;
-      topCategory = cat;
-    }
-  }
-
-  const paidPercentage = totalExpenses > 0 ? Math.round((totalPaid / totalExpenses) * 100) : 100;
-
-  return {
-    topExpense,
-    totalExpenses,
-    totalPaid,
-    totalPending,
-    paidPercentage,
-    topCategory,
-    expensesCount: count
-  };
 }
 
 async function dispatchPushToSubscriptions(
@@ -493,151 +486,88 @@ async function runBackgroundPushNotificationChecker(
     return { sent: 0, reason: "Nenhuma assinatura de dispositivo registrada." };
   }
 
-  const localUserBills = getLocalUserBills();
+  const localUserDataMap = getLocalUserBillsMap();
   const notifiedAlerts = getLocalNotifiedAlerts();
   const now = new Date();
 
   let totalDispatched = 0;
   const fmt = (v: number) => (v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtDueBr = (dueStr?: string) => {
+    if (!dueStr) return "Sem data";
+    const s = String(dueStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      const [y, m, d] = s.split("-");
+      return `${d}/${m}/${y}`;
+    }
+    return s;
+  };
 
   for (const userId of userIds) {
     const subs = userSubsMap[userId];
     if (!subs || subs.length === 0) continue;
 
-    let userBills = localUserBills[userId] || [];
+    const syncedData = localUserDataMap[userId] || normalizeUserSyncEntry(null);
+    let userBills = syncedData.bills;
+    let userCobrancas = syncedData.cobrancas;
+    let userGoals = syncedData.goals;
+    let userSettingsSummary = syncedData.settingsSummary;
+    let userThresholdDays = syncedData.alertThresholdDays;
 
-    // Try fetching from Firestore if accessible
+    // Try fetching fresh snapshots from Firestore if Admin SDK is accessible
     try {
       const db = admin.firestore();
       const txSnapshot = await db.collection("transactions").where("userId", "==", userId).get();
       if (!txSnapshot.empty) {
         userBills = txSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
       }
+      const settingsSnap = await db.collection("settings").doc(userId).get();
+      if (settingsSnap.exists) {
+        const sData = settingsSnap.data() || {};
+        if (Array.isArray(sData.cobrancas)) userCobrancas = sData.cobrancas;
+        if (sData.alertThresholdDays !== undefined) userThresholdDays = Number(sData.alertThresholdDays);
+        userSettingsSummary = {
+          income: sData.income,
+          balance: sData.balance,
+          monthlyIncome: sData.monthlyIncome,
+          monthlyBalance: sData.monthlyBalance,
+          extras: sData.extras
+        };
+      }
+      const goalsSnap = await db.collection("goals").where("userId", "==", userId).get();
+      if (!goalsSnap.empty) {
+        userGoals = goalsSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+      }
     } catch (e) {}
 
-    // Reference today at 12:00 BRT
-    const brYear = parseInt(br.dateStr.split('-')[0], 10) || now.getFullYear();
-    const brMonth = (parseInt(br.dateStr.split('-')[1], 10) - 1) || now.getMonth();
-    const brDay = parseInt(br.dateStr.split('-')[2], 10) || now.getDate();
-    const brTodayNoon = new Date(brYear, brMonth, brDay, 12, 0, 0);
+    // Safe Brasília date parsing (fix January month=0 falsy fallback bug!)
+    const dateParts = br.dateStr.split('-').map(Number);
+    const brYear = !isNaN(dateParts[0]) && dateParts[0] > 2000 ? dateParts[0] : now.getFullYear();
+    const brMonth = !isNaN(dateParts[1]) && dateParts[1] >= 1 && dateParts[1] <= 12 ? dateParts[1] - 1 : now.getMonth();
+    const brDay = !isNaN(dateParts[2]) && dateParts[2] >= 1 ? dateParts[2] : now.getDate();
+    const safeDateStr = `${brYear}-${String(brMonth + 1).padStart(2, '0')}-${String(brDay).padStart(2, '0')}`;
 
-    // 1. Process expiring and overdue bills
-    const userExpiringBills: Array<{
-      id: string;
-      name: string;
-      due: string;
-      remaining: number;
-      isOverdue: boolean;
-      isDueToday: boolean;
-      diffDays: number;
-    }> = [];
-
-    for (const tx of userBills) {
-      if (!tx || !tx.name || !tx.due) continue;
-      if (tx.type === 'rendas' || tx.type === 'entradas' || tx.type === 'receita') continue;
-      if (tx.is_skipped) continue;
-
-      const amount = Number(tx.amount) || Number(tx.total_parcelado) || 0;
-      const paid_amount = Number(tx.paid_amount) || 0;
-      if (amount > 0 && paid_amount >= amount) continue;
-
-      let isNearDue = false;
-      let isOverdue = !!tx.isOverdue;
-      let isDueToday = false;
-      let diffDays = 999;
-
-      const dueStr = String(tx.due).trim();
-      let dueDate: Date | null = null;
-
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dueStr)) {
-        const parts = dueStr.split("-").map(Number);
-        let dueYear = parts[0];
-        let dueMonth = parts[1] - 1;
-        const dueDay = parts[2];
-        if (tx.type === 'fixos' || tx.type === 'contas') {
-          dueYear = brYear;
-          dueMonth = brMonth;
-        }
-        const maxDays = new Date(dueYear, dueMonth + 1, 0).getDate();
-        const safeDay = Math.min(Math.max(1, dueDay), maxDays);
-        dueDate = new Date(dueYear, dueMonth, safeDay, 12, 0, 0);
-      } else if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(dueStr)) {
-        const parts = dueStr.split("/").map(Number);
-        let dueYear = parts[2];
-        let dueMonth = parts[1] - 1;
-        const dueDay = parts[0];
-        if (tx.type === 'fixos' || tx.type === 'contas') {
-          dueYear = brYear;
-          dueMonth = brMonth;
-        }
-        const maxDays = new Date(dueYear, dueMonth + 1, 0).getDate();
-        const safeDay = Math.min(Math.max(1, dueDay), maxDays);
-        dueDate = new Date(dueYear, dueMonth, safeDay, 12, 0, 0);
-      } else {
-        const dayMatch = dueStr.match(/\d+/);
-        if (dayMatch) {
-          const dueDay = parseInt(dayMatch[0], 10);
-          let dueYear = brYear;
-          let dueMonth = brMonth;
-          if (tx.monthKey && /^\d{4}-\d{2}$/.test(tx.monthKey)) {
-            const mParts = tx.monthKey.split("-").map(Number);
-            dueYear = mParts[0];
-            dueMonth = mParts[1] - 1;
-          }
-          const maxDays = new Date(dueYear, dueMonth + 1, 0).getDate();
-          const safeDay = Math.min(Math.max(1, dueDay), maxDays);
-          dueDate = new Date(dueYear, dueMonth, safeDay, 12, 0, 0);
-        }
-      }
-
-      if (dueDate) {
-        diffDays = Math.round((dueDate.getTime() - brTodayNoon.getTime()) / (1000 * 60 * 60 * 24));
-        if (diffDays < 0) {
-          isOverdue = true;
-          isNearDue = true;
-        } else if (diffDays === 0) {
-          isDueToday = true;
-          isNearDue = true;
-        } else if (diffDays <= 3) {
-          isNearDue = true;
-        }
-      }
-
-      if (tx.isOverdue) {
-        isOverdue = true;
-        isNearDue = true;
-      }
-
-      if (isNearDue) {
-        userExpiringBills.push({
-          id: tx.id || String(Math.random()),
-          name: tx.name,
-          due: dueStr,
-          remaining: Math.max(0, amount - paid_amount),
-          isOverdue,
-          isDueToday,
-          diffDays
-        });
-      }
-    }
-
-    userExpiringBills.sort((a, b) => {
-      if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
-      return a.diffDays - b.diffDays;
+    // Single source of truth computation (exact current-month projections + bills + cobrancas + goals + budget)
+    const radar = computeRadarSnapshot({
+      transactions: userBills,
+      cobrancas: userCobrancas,
+      goals: userGoals,
+      settingsSummary: userSettingsSummary,
+      todayDateStr: safeDateStr,
+      alertThresholdDays: userThresholdDays
     });
 
-    // 2. Process Smart Insights for current month (biggest expense, control balance)
-    const insights = calculateUserSmartInsights(userBills, brYear, brMonth);
+    const userExpiringBills = radar.expiringBills;
+    const insights = radar.insights;
+    const pendingCobrancas = radar.pendingCobrancas;
+    const cobrancasTotals = radar.cobrancasTotals;
 
     // Keys for anti-spam tracking (Exactly 2 daily slots: 08:00 Manhã and 20:00 Noite - ambas juntas)
     const slot08Key = `push_alert_08h_${userId}_${br.dateStr}`;
     const slot20Key = `push_alert_20h_${userId}_${br.dateStr}`;
     // Legacy keys for anti-spam safety across version transitions
     const bills08Key = `push_bills_08h_${userId}_${br.dateStr}`;
-    const bills12Key = `push_bills_12h_${userId}_${br.dateStr}`;
     const bills20Key = `push_bills_20h_${userId}_${br.dateStr}`;
     const smart09Key = `push_smart_09h_${userId}_${br.dateStr}`;
-    const smart13Key = `push_smart_13h_${userId}_${br.dateStr}`;
     const smart21Key = `push_smart_21h_${userId}_${br.dateStr}`;
 
     // Sync with Firestore notified_alerts to guarantee persistent memory across restarts
@@ -661,7 +591,6 @@ async function runBackgroundPushNotificationChecker(
     } catch (e) {}
 
     // STRICT EXACT-HOUR SCHEDULE RULES: Only 2 times per day (08:00 pela manhã e 20:00 à noite - ambas juntas)
-    // No notifications at 09:00, 12:00, 13:00, 21:00 to prevent customer notification fatigue!
     const is08Trigger = !forceNow && br.hour === 8 && !notifiedAlerts[slot08Key]?.notified && !notifiedAlerts[bills08Key]?.notified;
     const is20Trigger = !forceNow && br.hour === 20 && !notifiedAlerts[slot20Key]?.notified && !notifiedAlerts[bills20Key]?.notified;
 
@@ -678,62 +607,70 @@ async function runBackgroundPushNotificationChecker(
       let slotName = 'manual';
       let notifTitle = '';
       let billsPart = '';
+      let cobrancasPart = '';
       let smartPart = '';
 
       if (forceNow) {
         slotName = 'teste';
         if (overdueBills.length > 0) {
-          notifTitle = `🚨 [TESTE] ${overdueBills.length} Conta(s) em Atraso`;
+          notifTitle = `🚨 [TESTE] RADAR: ${overdueBills.length} Conta(s) em Atraso`;
         } else if (todayBills.length > 0) {
-          notifTitle = `⚠️ [TESTE] ${todayBills.length} Conta(s) Vence(m) Hoje`;
+          notifTitle = `⚠️ [TESTE] RADAR: ${todayBills.length} Conta(s) Vence(m) Hoje`;
         } else if (userExpiringBills.length > 0) {
-          notifTitle = `⚠️ [TESTE] ${userExpiringBills.length} Conta(s) a Vencer`;
+          notifTitle = `⚠️ [TESTE] RADAR: ${userExpiringBills.length} Conta(s) a Vencer`;
+        } else if (cobrancasTotals.pendingCount > 0) {
+          notifTitle = `💰 [TESTE] RADAR: ${cobrancasTotals.pendingCount} Cobrança(s) no Mês`;
         } else {
-          notifTitle = "✅ [TESTE] Finanças em Dia!";
+          notifTitle = "✅ [TESTE] RADAR DO DIA: Finanças em Dia!";
         }
       } else if (is08Trigger) {
         slotName = '08h';
         if (overdueBills.length > 0) {
-          notifTitle = `🚨 ALERTA MATINAL (08:00): ${overdueBills.length} Conta(s) Atrasada(s)`;
+          notifTitle = `🚨 RADAR DO DIA (08:00): ${overdueBills.length} Conta(s) Atrasada(s)`;
         } else if (todayBills.length > 0) {
-          notifTitle = `⚠️ BOM DIA (08:00): ${todayBills.length} Conta(s) Vence(m) Hoje`;
+          notifTitle = `⚠️ RADAR DO DIA (08:00): ${todayBills.length} Conta(s) Vence(m) Hoje`;
         } else if (userExpiringBills.length > 0) {
           notifTitle = `⚠️ RADAR DO DIA (08:00): ${userExpiringBills.length} Conta(s) a Vencer`;
+        } else if (cobrancasTotals.pendingCount > 0) {
+          notifTitle = `💰 RADAR DO DIA (08:00): ${cobrancasTotals.pendingCount} Cobrança(s) no Mês`;
         } else {
-          notifTitle = "✅ BOM DIA (08:00): Contas em Dia & Resumo";
+          notifTitle = "✅ RADAR DO DIA (08:00): Contas em Dia & Resumo";
         }
       } else if (is20Trigger) {
         slotName = '20h';
         if (overdueBills.length > 0 || todayBills.length > 0) {
-          notifTitle = `🌙 8 DA NOITE (20:00): ${overdueBills.length + todayBills.length} Pendência(s) de Atenção`;
+          notifTitle = `🌙 RADAR NOTURNO (20:00): ${overdueBills.length + todayBills.length} Pendência(s) de Atenção`;
         } else if (userExpiringBills.length > 0) {
-          notifTitle = `🌙 RADAR NOTURNO (20:00): Próximas Contas`;
+          notifTitle = `🌙 RADAR NOTURNO (20:00): ${userExpiringBills.length} Próxima(s) Conta(s)`;
+        } else if (cobrancasTotals.pendingCount > 0) {
+          notifTitle = `🌙 RADAR NOTURNO (20:00): ${cobrancasTotals.pendingCount} Cobrança(s) a Receber`;
         } else {
           notifTitle = "✨ NOITE TRANQUILA (20:00): Contas em Dia & Fechamento";
         }
       }
 
-      // 1. Build Bills Section
+      // 1. Build Bills Section (Contas a Pagar do Mês Atual)
       if (userExpiringBills.length === 0) {
-        billsPart = is20Trigger 
-          ? "Tudo organizado! Nenhuma conta atrasada pendente hoje." 
-          : "Parabéns! Nenhuma conta atrasada ou próxima do vencimento hoje.";
+        billsPart = is20Trigger
+          ? "Contas a pagar: Tudo organizado! Nenhuma conta atrasada ou próxima do vencimento hoje."
+          : "Contas a pagar: Nenhuma conta atrasada ou próxima do vencimento hoje.";
       } else if (userExpiringBills.length === 1) {
         const b = userExpiringBills[0];
         const valStr = b.remaining > 0 ? ` de R$ ${fmt(b.remaining)}` : '';
+        const dueLabel = fmtDueBr(b.due);
         if (b.isOverdue) {
-          billsPart = `A despesa "${b.name}"${valStr} está ATRASADA (${b.due}). Regularize para evitar juros.`;
+          billsPart = `A despesa "${b.name}"${valStr} está ATRASADA (venceu ${dueLabel}). Regularize para evitar juros.`;
         } else if (b.isDueToday) {
-          billsPart = `Lembrete: A despesa "${b.name}"${valStr} VENCE HOJE (${b.due}). Aproveite para quitar.`;
+          billsPart = `Lembrete: A despesa "${b.name}"${valStr} VENCE HOJE (${dueLabel}). Aproveite para quitar.`;
         } else {
-          billsPart = `Lembrete: A despesa "${b.name}"${valStr} vence em ${b.diffDays} dia(s) (${b.due}).`;
+          billsPart = `Lembrete: A despesa "${b.name}"${valStr} vence em ${b.diffDays} dia(s) (${dueLabel}).`;
         }
       } else {
         const maxDisplay = 4;
         const lines: string[] = [];
         for (const b of userExpiringBills.slice(0, maxDisplay)) {
           const valStr = b.remaining > 0 ? ` - R$ ${fmt(b.remaining)}` : '';
-          let tag = ` (${b.due})`;
+          let tag = ` (${fmtDueBr(b.due)})`;
           if (b.isOverdue) tag = ' [ATRASADA]';
           else if (b.isDueToday) tag = ' [VENCE HOJE]';
           else if (b.diffDays !== 999) tag = ` [Em ${b.diffDays}d]`;
@@ -743,33 +680,71 @@ async function runBackgroundPushNotificationChecker(
           lines.push(`... e mais ${userExpiringBills.length - maxDisplay} conta(s) pendente(s).`);
         }
         const totalStr = totalRemaining > 0 ? ` Total: R$ ${fmt(totalRemaining)}.` : '';
-        billsPart = `Você tem ${userExpiringBills.length} contas para acompanhar.${totalStr}\n` + lines.join('\n');
+        billsPart = `Você tem ${userExpiringBills.length} conta(s) a pagar no radar.${totalStr}\n` + lines.join('\n');
       }
 
-      // 2. Build Smart Insights Section (Ambas juntas)
-      if (is20Trigger) {
-        // Fechamento noturno inteligente
-        const topStr = insights.topExpense ? `Maior fatura do mês: "${insights.topExpense.name}" (R$ ${fmt(insights.topExpense.amount)}).\n` : '';
-        const pendStr = insights.totalPending > 0 ? `Restam R$ ${fmt(insights.totalPending)} em pendências no mês.\n` : 'Todas as despesas deste mês estão quitadas!\n';
-        smartPart = `\n\n✨ Fechamento Inteligente:\n${topStr}${pendStr}🌙 Dica: Registre compras de hoje antes de dormir para tranquilidade amanhã!`;
-      } else {
-        // Alerta matinal / teste inteligente
-        if (insights.topExpense) {
-          smartPart = `\n\n💡 Controle Inteligente:\nMaior gasto do mês: "${insights.topExpense.name}" (R$ ${fmt(insights.topExpense.amount)}) | ${insights.paidPercentage}% quitado.\n🎯 Meta: Priorize o essencial para proteger seu saldo!`;
+      // 2. Build Cobranças Section (Pessoas que devem ao usuário com pendência no mês)
+      if (pendingCobrancas.length > 0) {
+        const maxCobDisplay = 3;
+        const cobLines: string[] = [];
+        for (const c of pendingCobrancas.slice(0, maxCobDisplay)) {
+          let tag = ' [Pendente no mês]';
+          if (c.isOverdue) tag = ' [VENCIDA]';
+          else if (c.isDueToday) tag = ' [VENCE HOJE]';
+          else if (c.isUpcoming && c.diffDays !== null) tag = ` [Vence em ${c.diffDays}d]`;
+          cobLines.push(`• ${c.debtorName}: R$ ${fmt(c.amountDueThisMonth)}${tag}`);
+        }
+        if (pendingCobrancas.length > maxCobDisplay) {
+          cobLines.push(`... e mais ${pendingCobrancas.length - maxCobDisplay} pessoa(s).`);
+        }
+        cobrancasPart = `\n\n💰 Cobranças a Receber (${cobrancasTotals.pendingCount} pendente(s) no mês · R$ ${fmt(cobrancasTotals.totalMonthToReceive)}):\n${cobLines.join('\n')}`;
+      }
+
+      // 3. Build Smart Insights + Goals + Budget Section
+      const extraBullets: string[] = [];
+      if (radar.budgetAlert.isOverBudget) {
+        extraBullets.push(`⚠️ Despesas do mês superam a renda prevista em R$ ${fmt(radar.budgetAlert.deficit)}.`);
+      }
+      if (radar.goalAlerts.length > 0) {
+        const g = radar.goalAlerts[0];
+        if (g.kind === 'overdue') {
+          extraBullets.push(`🎯 Meta "${g.title}" com prazo vencido (${g.progressPct}% atingido).`);
+        } else if (g.kind === 'due_soon') {
+          extraBullets.push(`🎯 Meta "${g.title}" vence em ${g.diffDays === 0 ? 'hoje' : `${g.diffDays} dia(s)`} (${g.progressPct}%).`);
         } else {
-          smartPart = `\n\n💡 Dica Inteligente:\nComece o dia no controle! Registre novos gastos no FinançasPro para manter sua meta em dia.`;
+          extraBullets.push(`🎯 Meta "${g.title}" está em ${g.progressPct}% — falta R$ ${fmt(g.remaining)}!`);
+        }
+      }
+      const extraText = extraBullets.length > 0 ? `\n${extraBullets.join('\n')}` : '';
+
+      if (is20Trigger) {
+        const topStr = insights.topExpense ? `Maior despesa do mês: "${insights.topExpense.name}" (R$ ${fmt(insights.topExpense.amount)}).\n` : '';
+        const pendStr = insights.totalPending > 0
+          ? `Restam R$ ${fmt(insights.totalPending)} em ${insights.unpaidCount} despesa(s) do mês (${insights.paidPercentage}% quitado).`
+          : insights.expensesCount > 0
+          ? 'Todas as despesas deste mês estão 100% quitadas!'
+          : 'Nenhuma despesa lançada neste mês.';
+        smartPart = `\n\n✨ Fechamento do Mês:\n${topStr}${pendStr}${extraText}\n🌙 Dica: Confira lançamentos de hoje para manter o saldo atualizado.`;
+      } else {
+        if (insights.topExpense) {
+          const pendLine = insights.totalPending > 0
+            ? `Pendente no mês: R$ ${fmt(insights.totalPending)} (${insights.paidPercentage}% quitado).`
+            : `100% das despesas do mês quitadas!`;
+          smartPart = `\n\n💡 Controle Inteligente:\nMaior gasto do mês: "${insights.topExpense.name}" (R$ ${fmt(insights.topExpense.amount)}) | ${pendLine}${extraText}`;
+        } else {
+          smartPart = `\n\n💡 Dica Inteligente:\nComece o dia no controle! Registre gastos e cobranças no FinançasPro.${extraText}`;
         }
       }
 
       // Assemble final body according to requested mode
       let finalBody = '';
       if (targetMode === 'bills') {
-        finalBody = billsPart;
+        finalBody = `${billsPart}${cobrancasPart}`;
       } else if (targetMode === 'smart') {
-        finalBody = smartPart.trim();
+        finalBody = `${cobrancasPart ? cobrancasPart.trim() + '\n\n' : ''}${smartPart.trim()}`;
       } else {
-        // Default: Ambas juntas!
-        finalBody = `${billsPart}${smartPart}`;
+        // Default: Completo (Contas + Cobranças + Insights/Metas/Caixa)
+        finalBody = `${billsPart}${cobrancasPart}${smartPart}`;
       }
 
       const notifTag = forceNow ? `financaspro-alert-test-${Date.now()}` : `financaspro-alert-${slotName}-${br.dateStr}`;
@@ -778,12 +753,12 @@ async function runBackgroundPushNotificationChecker(
 
       // Mark slot notified (and legacy keys to avoid any duplicated trigger)
       if (is08Trigger) {
-        markLocalAlertNotified(slot08Key, { slot: '08h', count: userExpiringBills.length });
+        markLocalAlertNotified(slot08Key, { slot: '08h', count: userExpiringBills.length + pendingCobrancas.length });
         markLocalAlertNotified(bills08Key, { slot: 'bills_08h', count: userExpiringBills.length });
         markLocalAlertNotified(smart09Key, { slot: 'smart_09h', count: insights.expensesCount });
       }
       if (is20Trigger) {
-        markLocalAlertNotified(slot20Key, { slot: '20h', count: userExpiringBills.length });
+        markLocalAlertNotified(slot20Key, { slot: '20h', count: userExpiringBills.length + pendingCobrancas.length });
         markLocalAlertNotified(bills20Key, { slot: 'bills_20h', count: userExpiringBills.length });
         markLocalAlertNotified(smart21Key, { slot: 'smart_21h', count: insights.expensesCount });
       }
@@ -795,16 +770,18 @@ async function runBackgroundPushNotificationChecker(
           await db.collection("notified_alerts").doc(activeSlotKey).set({
             userId,
             slot: slotName,
-            type: "combined_bills_and_smart",
+            type: "combined_bills_cobrancas_smart",
             billsCount: userExpiringBills.length,
+            pendingCobrancasCount: pendingCobrancas.length,
             topExpense: insights.topExpense,
             totalExpenses: insights.totalExpenses,
+            totalPending: insights.totalPending,
             dispatchedAt: new Date().toISOString()
           });
         }
       } catch (e) {}
 
-      console.log(`✅ [COMBINED PUSH] Alerta consolidado das ${slotName} (Contas + Insights juntas) entregue para ${sent} aparelho(s) do usuário ${userId}.`);
+      console.log(`✅ [COMBINED PUSH] Alerta consolidado das ${slotName} (Contas + Cobranças + Insights) entregue para ${sent} aparelho(s) do usuário ${userId}.`);
     }
   }
 
@@ -1480,15 +1457,15 @@ app.get("/api/push/vapid-public-key", async (req, res) => {
 // API route: Save PWA Web Push Subscription for background alerts when app is closed
 app.post("/api/push/subscribe", async (req, res) => {
   try {
-    const { userId, subscription, bills } = req.body;
+    const { userId, subscription, bills, cobrancas, goals, settingsSummary, alertThresholdDays } = req.body;
     if (!userId || !subscription) {
       return res.status(400).json({ error: "userId e subscription são obrigatórios." });
     }
 
     saveLocalSubscription(userId, subscription);
 
-    if (Array.isArray(bills)) {
-      saveLocalUserBills(userId, bills);
+    if (Array.isArray(bills) || Array.isArray(cobrancas) || Array.isArray(goals) || settingsSummary !== undefined || alertThresholdDays !== undefined) {
+      saveLocalUserBills(userId, bills, { cobrancas, goals, settingsSummary, alertThresholdDays });
     }
 
     // Backup to Firestore if permitted
@@ -1513,15 +1490,15 @@ app.post("/api/push/subscribe", async (req, res) => {
   }
 });
 
-// API route: Synchronize user unpaid bills so server can sweep when app is closed
+// API route: Synchronize user bills, cobrancas, goals and settings so server can sweep when app is closed
 app.post("/api/push/sync-bills", async (req, res) => {
   try {
-    const { userId, bills } = req.body;
+    const { userId, bills, cobrancas, goals, settingsSummary, alertThresholdDays } = req.body;
     if (!userId || !Array.isArray(bills)) {
       return res.status(400).json({ error: "userId e faturas são obrigatórios." });
     }
 
-    saveLocalUserBills(userId, bills);
+    saveLocalUserBills(userId, bills, { cobrancas, goals, settingsSummary, alertThresholdDays });
 
     // Run check immediately to trigger push if any bill is due/overdue right now
     runBackgroundPushNotificationChecker().catch((e) => console.warn("Background push check err:", e));
@@ -1536,7 +1513,7 @@ app.post("/api/push/sync-bills", async (req, res) => {
 app.post("/api/push/test-background", async (req, res) => {
   try {
     await ensureVapidKeys();
-    const { userId, delaySeconds = 10, subscription, bills, mode = 'both' } = req.body;
+    const { userId, delaySeconds = 10, subscription, bills, cobrancas, goals, settingsSummary, alertThresholdDays, mode = 'both' } = req.body;
     if (!userId) {
       return res.status(400).json({ error: "userId é obrigatório." });
     }
@@ -1545,8 +1522,8 @@ app.post("/api/push/test-background", async (req, res) => {
     if (subscription) {
       saveLocalSubscription(userId, subscription);
     }
-    if (bills && Array.isArray(bills)) {
-      saveLocalUserBills(userId, bills);
+    if ((bills && Array.isArray(bills)) || Array.isArray(cobrancas) || Array.isArray(goals) || settingsSummary !== undefined || alertThresholdDays !== undefined) {
+      saveLocalUserBills(userId, bills, { cobrancas, goals, settingsSummary, alertThresholdDays });
     }
 
     let allSubs = getLocalSubscriptions();
@@ -1626,14 +1603,14 @@ app.post("/api/push/test-background", async (req, res) => {
   }
 });
 
-// API route: Get current push subscription status and scheduled alert details across all 6 slots
+// API route: Get current push subscription status and scheduled alert details across slots
 app.get("/api/push/status/:userId", (req, res) => {
   try {
     const { userId } = req.params;
     const allSubs = getLocalSubscriptions();
     const userSubs = allSubs[userId] || [];
-    const allBills = getLocalUserBills();
-    const userBills = allBills[userId] || [];
+    const allUserData = getLocalUserBillsMap();
+    const userData = allUserData[userId] || normalizeUserSyncEntry(null);
     const notifiedAlerts = getLocalNotifiedAlerts();
     const br = getBrasiliaDate();
 
@@ -1645,10 +1622,11 @@ app.get("/api/push/status/:userId", (req, res) => {
       userId,
       isSubscribed: userSubs.length > 0,
       deviceCount: userSubs.length,
-      billsCount: userBills.length,
+      billsCount: userData.bills.length,
+      cobrancasCount: userData.cobrancas.length,
       scheduledHours: {
-        manha: "08:00 (Contas do Dia + Informações Inteligentes)",
-        noite: "20:00 (Pendências da Noite + Fechamento Inteligente)"
+        manha: "08:00 (Contas, Cobranças e Resumo Inteligente)",
+        noite: "20:00 (Pendências da Noite e Fechamento)"
       },
       slots: {
         manha08: { slot: "08:00", type: "combined", sent: Boolean(notifiedAlerts[slot08Key]?.notified), time: notifiedAlerts[slot08Key]?.timeStr || null },
@@ -1665,15 +1643,15 @@ app.get("/api/push/status/:userId", (req, res) => {
 // API route: Immediately trigger notification check for a user (bypassing time constraint)
 app.post("/api/push/trigger-now", async (req, res) => {
   try {
-    const { userId, subscription, bills, mode = 'both' } = req.body;
+    const { userId, subscription, bills, cobrancas, goals, settingsSummary, alertThresholdDays, mode = 'both' } = req.body;
     if (!userId) {
       return res.status(400).json({ error: "userId é obrigatório." });
     }
     if (subscription) {
       saveLocalSubscription(userId, subscription);
     }
-    if (bills && Array.isArray(bills)) {
-      saveLocalUserBills(userId, bills);
+    if ((bills && Array.isArray(bills)) || Array.isArray(cobrancas) || Array.isArray(goals) || settingsSummary !== undefined || alertThresholdDays !== undefined) {
+      saveLocalUserBills(userId, bills, { cobrancas, goals, settingsSummary, alertThresholdDays });
     }
     const testMode = (mode === 'bills' || mode === 'smart' ? mode : 'both') as 'bills' | 'smart' | 'both';
     const result = await runBackgroundPushNotificationChecker(true, userId, testMode);

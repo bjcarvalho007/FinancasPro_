@@ -29,12 +29,14 @@ function parseBillDueDay(dueStr, now) {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0);
     return Math.round((d.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
   }
-  // Format: "Dia 15" or just numbers "15"
+  // Format: "Dia 15" or just numbers "15" (clamped to current month length)
   const match = s.match(/\d+/);
   if (match) {
-    const day = parseInt(match[0], 10);
+    const rawDay = parseInt(match[0], 10);
+    const maxDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const safeDay = Math.min(Math.max(1, rawDay), maxDays);
     const currentDay = now.getDate();
-    return day - currentDay;
+    return safeDay - currentDay;
   }
   return null;
 }
@@ -43,25 +45,30 @@ function parseBillDueDay(dueStr, now) {
 async function checkExpiringBillsAndNotify() {
   try {
     const cache = await caches.open('financaspro-alarms');
-    const response = await cache.match('/scheduled-bills.json');
-    if (!response) return;
-    
-    const bills = await response.json();
-    if (!bills || !Array.isArray(bills) || bills.length === 0) return;
+    const [billsRes, cobrancasRes] = await Promise.all([
+      cache.match('/scheduled-bills.json'),
+      cache.match('/scheduled-cobrancas.json')
+    ]);
+
+    const bills = billsRes ? await billsRes.json() : [];
+    const cobrancas = cobrancasRes ? await cobrancasRes.json() : [];
+
+    const validBills = Array.isArray(bills) ? bills : [];
+    const validCobrancas = Array.isArray(cobrancas) ? cobrancas : [];
 
     const now = new Date();
     const currentDay = now.getDate();
-    
+
     // Filter pending/expiring/overdue bills with multi-format support and remaining balance accuracy
-    const pendingBills = bills.map(bill => {
+    const pendingBills = validBills.map(bill => {
       const amt = Number(bill.amount) || 0;
       const paid = Number(bill.paid_amount) || 0;
       const remaining = bill.remaining !== undefined ? Number(bill.remaining) : Math.max(0, amt - paid);
       // If bill is fully paid, skip
-      if (amt > 0 && remaining <= 0) return null;
+      if (amt > 0 && remaining <= 0.01) return null;
 
       const diffDays = parseBillDueDay(bill.due, now);
-      const isOverdue = bill.isOverdue || (diffDays !== null && diffDays < 0);
+      const isOverdue = Boolean(bill.isOverdue) || (diffDays !== null && diffDays < 0);
       const isDueToday = diffDays === 0;
       const isUpcoming = diffDays !== null && diffDays > 0 && diffDays <= 3;
       return {
@@ -76,47 +83,37 @@ async function checkExpiringBillsAndNotify() {
       };
     }).filter(b => b && b.shouldAlert);
 
-    if (pendingBills.length === 0) return;
+    const pendingCobrancas = validCobrancas.filter(c => c && Number(c.amountDueThisMonth) > 0.01);
 
-    // Signature based on current bills list to re-notify if list updates
-    const signature = pendingBills.map(b => `${b.id}-${b.amount || 0}-${b.due}-${b.isOverdue ? 'overdue' : 'due'}`).sort().join('|');
+    if (pendingBills.length === 0 && pendingCobrancas.length === 0) return;
+
+    // Signature based on current bills + cobrancas list to re-notify if list updates
+    const billSig = pendingBills.map(b => `${b.id}-${b.amount || 0}-${b.due}-${b.isOverdue ? 'overdue' : 'due'}`);
+    const cobSig = pendingCobrancas.map(c => `cob_${c.id}-${Number(c.amountDueThisMonth || 0).toFixed(2)}`);
+    const signature = [...billSig, ...cobSig].sort().join('|');
     const cacheKey = `/notified-all-${currentDay}-${signature}.json`;
     const alreadyNotified = await cache.match(cacheKey);
 
     if (!alreadyNotified) {
       let title = '';
-      let body = '';
+      const bodySections = [];
 
       const count = pendingBills.length;
       const overdueList = pendingBills.filter(b => b.isOverdue);
       const todayList = pendingBills.filter(b => !b.isOverdue && b.isDueToday);
 
-      if (count === 1) {
-        const bill = pendingBills[0];
-        const displayVal = bill.remaining !== undefined ? bill.remaining : bill.amount;
-        const valStr = displayVal ? ` (R$ ${Number(displayVal).toLocaleString('pt-BR', { minimumFractionDigits: 2 })})` : '';
-        if (bill.isOverdue) {
-          title = '🚨 CONTA EM ATRASO - FinançasPro';
-          body = `A despesa "${bill.name}"${valStr} está ATRASADA (Venceu dia ${bill.due}). Toque para regularizar.`;
-        } else if (bill.isDueToday) {
-          title = '⚠️ VENCE HOJE - FinançasPro';
-          body = `A despesa "${bill.name}"${valStr} VENCE HOJE (${bill.due}). Aproveite para quitar e evitar juros.`;
-        } else {
-          title = '⚠️ PRÓXIMO DO VENCIMENTO - FinançasPro';
-          body = `A despesa "${bill.name}"${valStr} vence em ${bill.diffDays} dia(s) (${bill.due}).`;
-        }
+      if (overdueList.length > 0 && todayList.length > 0) {
+        title = `🚨 RADAR DO DIA: ${count} Contas (${overdueList.length} Atrasada(s), ${todayList.length} Hoje)`;
+      } else if (overdueList.length > 0) {
+        title = `🚨 RADAR DO DIA: ${overdueList.length} Conta(s) em Atraso`;
+      } else if (count > 0) {
+        title = `⚠️ RADAR DO DIA: ${count} Conta(s) a Pagar`;
       } else {
-        if (overdueList.length > 0 && todayList.length > 0) {
-          title = `🚨 ${count} CONTAS PENDENTES (${overdueList.length} ATRASADA(S), ${todayList.length} HOJE)`;
-        } else if (overdueList.length > 0) {
-          title = `🚨 ${count} CONTAS PENDENTES (${overdueList.length} ATRASADA${overdueList.length > 1 ? 'S' : ''})`;
-        } else if (todayList.length > 0) {
-          title = `⚠️ ${count} CONTAS (${todayList.length} VENCEM HOJE)`;
-        } else {
-          title = `⚠️ LEMBRETE: ${count} CONTAS A VENCER`;
-        }
+        title = `💰 RADAR DO DIA: ${pendingCobrancas.length} Cobrança(s) no Mês`;
+      }
 
-        const maxDisplay = 5;
+      if (count > 0) {
+        const maxDisplay = 4;
         const lines = pendingBills.slice(0, maxDisplay).map(b => {
           const displayVal = b.remaining !== undefined ? b.remaining : b.amount;
           const valStr = displayVal ? ` - R$ ${Number(displayVal).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '';
@@ -131,8 +128,23 @@ async function checkExpiringBillsAndNotify() {
           lines.push(`... e mais ${count - maxDisplay} conta(s).`);
         }
 
-        body = `Você tem ${count} conta(s) para regularizar:\n` + lines.join('\n');
+        bodySections.push(`Contas a pagar (${count}):\n${lines.join('\n')}`);
       }
+
+      if (pendingCobrancas.length > 0) {
+        const maxCob = 3;
+        const cobLines = pendingCobrancas.slice(0, maxCob).map(c => {
+          const valStr = `R$ ${Number(c.amountDueThisMonth).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`;
+          const st = c.isOverdue ? ' [VENCIDA]' : c.isDueToday ? ' [HOJE]' : ' [Pendente]';
+          return `• ${c.debtorName || 'Devedor'}: ${valStr}${st}`;
+        });
+        if (pendingCobrancas.length > maxCob) {
+          cobLines.push(`... e mais ${pendingCobrancas.length - maxCob} pessoa(s).`);
+        }
+        bodySections.push(`Cobranças a receber no mês (${pendingCobrancas.length}):\n${cobLines.join('\n')}`);
+      }
+
+      const body = bodySections.join('\n\n');
 
       const notifOptions = {
         body: body,
@@ -177,7 +189,10 @@ self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SET_REMINDERS') {
     event.waitUntil(
       caches.open('financaspro-alarms').then(async (cache) => {
-        await cache.put('/scheduled-bills.json', new Response(JSON.stringify(event.data.bills || [])));
+        await Promise.all([
+          cache.put('/scheduled-bills.json', new Response(JSON.stringify(event.data.bills || []))),
+          cache.put('/scheduled-cobrancas.json', new Response(JSON.stringify(event.data.cobrancas || [])))
+        ]);
       })
     );
   } else if (event.data && event.data.type === 'TRIGGER_TEST_NOTIFICATION') {

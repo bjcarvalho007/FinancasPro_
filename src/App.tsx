@@ -5698,7 +5698,82 @@ function MainApp() {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Main lists column */}
               <div className="lg:col-span-8 space-y-4">
-                <main className="space-y-4 pt-1">
+                <main className="space-y-3.5 pt-1">
+                  {/* Inline Action Bar: Title + Parcela do Mês + Novo Lançamento (never overlaps list cards) */}
+                  <div className={`flex flex-wrap items-center justify-between gap-2.5 p-3 rounded-2xl border ${
+                    theme === 'light'
+                      ? 'bg-white border-slate-200/80 shadow-xs'
+                      : 'bg-white/[0.025] border-white/10'
+                  }`}>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${
+                        activeTab === 'fixos'
+                          ? 'bg-indigo-500'
+                          : activeTab === 'variaveis'
+                            ? 'bg-amber-500'
+                            : activeTab === 'parcelas'
+                              ? 'bg-pink-500'
+                              : 'bg-emerald-500'
+                      }`} />
+                      <h3 className={`font-display font-extrabold text-xs sm:text-sm uppercase tracking-wider truncate ${
+                        theme === 'light' ? 'text-slate-800' : 'text-white'
+                      }`}>
+                        {activeTab === 'contas'
+                          ? 'Todos os Lançamentos'
+                          : activeTab === 'fixos'
+                            ? 'Contas Fixas'
+                            : activeTab === 'variaveis'
+                              ? 'Gastos Variáveis'
+                              : 'Compras Parceladas'}
+                      </h3>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0 ${
+                        theme === 'light' ? 'bg-slate-100 text-slate-600' : 'bg-white/5 text-slate-400'
+                      }`}>
+                        {filteredDisplayTransactionsOrGroups.length}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      {activeTab === 'parcelas' && (
+                        <button
+                          type="button"
+                          id="btn-quick-installment-trigger"
+                          onClick={() => {
+                            setIsQuickInstallmentOpen(true);
+                            const firstParcela = activeMonthTransactions.find(t => t.type === 'parcelas');
+                            if (firstParcela) {
+                              setQuickInstallmentTxId(firstParcela.id);
+                              setQuickInstallmentValueStr(formatCurrency(firstParcela.amount));
+                            } else {
+                              setQuickInstallmentTxId('');
+                              setQuickInstallmentValueStr('');
+                            }
+                          }}
+                          title="Definir Valor da Parcela do Mês"
+                          className="px-3 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0 border-none"
+                        >
+                          <span className="text-xs leading-none">💸</span>
+                          <span>Parcela do Mês</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        id="floating-add-btn"
+                        onClick={() => {
+                          setEditingTransaction(null);
+                          setIsAddOpen(true);
+                        }}
+                        title="Novo Gasto"
+                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all shadow-sm shadow-indigo-600/20 active:scale-95 whitespace-nowrap shrink-0 border-none"
+                      >
+                        <Plus className="w-4 h-4 shrink-0 text-white" />
+                        <span className="hidden sm:inline">{t('novoLancamento', 'Novo Lançamento')}</span>
+                        <span className="sm:hidden">{t('novo', 'Novo')}</span>
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Controls Bar for layout style, status filters, inline search, and sorting */}
                   <div className={`p-3 rounded-2xl border space-y-2.5 ${
                     theme === 'light' 
@@ -6109,18 +6184,21 @@ function MainApp() {
                                     : 'bg-white/2 border border-white/5 hover:border-white/10'
                                 }`}
                               >
-                                <div className="flex items-center justify-between gap-3 w-full animate-fadeIn">
-                                  <div className="flex items-center gap-3 min-w-0 cursor-pointer" onClick={() => handleOpenEdit(tx)}>
+                                <div className="flex items-center justify-between gap-2.5 w-full animate-fadeIn">
+                                  <div className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer" onClick={() => handleOpenEdit(tx)}>
                                     <div className={`w-8 h-8 rounded-lg border flex items-center justify-center text-base shadow-sm shrink-0 ${
                                       theme === 'light' ? 'bg-slate-50 border-slate-100' : 'bg-slate-900 border border-white/5'
                                     }`}>
                                       {categoryObj.icon}
                                     </div>
-                                    <div className="min-w-0">
-                                      <h4 className={`font-display font-bold text-[13.5px] truncate flex items-center gap-1.5 leading-none ${
-                                        theme === 'light' ? 'text-slate-800' : 'text-white'
-                                      }`}>
-                                        {tx.name} {isPaid && <span className="text-emerald-450 font-sans font-black">✓</span>}
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <h4 className={`font-display font-bold text-[13.5px] truncate leading-tight ${
+                                          theme === 'light' ? 'text-slate-800' : 'text-white'
+                                        }`}>
+                                          {tx.name}
+                                        </h4>
+                                        {isPaid && <span className="text-emerald-450 font-sans font-black text-xs shrink-0">✓</span>}
                                         {tx.type === 'fixos' && (
                                           <span className="text-[8.5px] shrink-0 font-extrabold uppercase px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/10">Fixo</span>
                                         )}
@@ -6132,7 +6210,7 @@ function MainApp() {
                                             Parcela {getInstallmentIndex(tx, currentMonthKey) || 'Ativa'}
                                           </span>
                                         )}
-                                      </h4>
+                                      </div>
                                       <p className="text-[10px] text-slate-550/90 font-medium truncate mt-0.5 flex flex-wrap items-center gap-1">
                                         <span className="tabular-nums">{categoryObj.label} • {displayCurrency(tx.amount)}</span>
                                         {tx.establishment && (
@@ -6142,24 +6220,34 @@ function MainApp() {
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-2 shrink-0">
+                                  <div className="flex items-center gap-1.5 shrink-0">
                                     <button
+                                      type="button"
                                       onClick={() => handleOpenPay(tx.id)}
-                                      className={`px-2.5 py-1 rounded-md text-[9.5px] font-black tracking-wider uppercase cursor-pointer transition-all ${
-                                        isPaid 
-                                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                                      title={isPaid ? 'Pago — clique para ajustar ou estornar' : 'Clique para marcar como pago'}
+                                      aria-label={isPaid ? 'Pago — clique para ajustar ou estornar' : 'Marcar como pago'}
+                                      className={`h-8 px-2 sm:px-2.5 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-all border shrink-0 active:scale-95 ${
+                                        isPaid
+                                          ? theme === 'light'
+                                            ? 'bg-emerald-500 text-white border-emerald-600 shadow-xs hover:bg-emerald-600'
+                                            : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/35 hover:bg-emerald-500/30'
                                           : theme === 'light'
-                                            ? 'bg-slate-100 hover:bg-slate-205 border border-slate-200 text-slate-705'
-                                            : 'bg-white/5 hover:bg-white/10 text-slate-200 border border-white/5'
+                                            ? 'bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 border-emerald-200/90'
+                                            : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/25'
                                       }`}
                                     >
-                                      {isPaid ? 'PAGO' : 'MARCAR COMO PAGO'}
+                                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                      <span className="hidden sm:inline text-[9.5px] font-black uppercase tracking-wider whitespace-nowrap">
+                                        {isPaid ? 'Pago' : 'Pagar'}
+                                      </span>
                                     </button>
 
                                     <button
+                                      type="button"
                                       onClick={() => handleDeleteTransaction(tx.id)}
-                                      className="w-7 h-7 rounded-md bg-rose-500/5 hover:bg-rose-500/10 border border-rose-500/5 text-rose-400 flex items-center justify-center cursor-pointer transition-colors text-[10px]"
+                                      className="w-8 h-8 rounded-xl bg-rose-500/5 hover:bg-rose-500/15 border border-rose-500/10 text-rose-400 flex items-center justify-center cursor-pointer transition-colors text-[10px] shrink-0"
                                       title="Deletar lançamento"
+                                      aria-label="Deletar lançamento"
                                     >
                                       ✕
                                     </button>
@@ -6207,18 +6295,21 @@ function MainApp() {
                                   : 'bg-white/2 border border-white/5 hover:border-white/10'
                               }`}
                             >
-                              <div className="flex items-center justify-between gap-4 w-full">
-                                <div className="flex items-center gap-3.5 min-w-0 cursor-pointer" onClick={() => handleOpenEdit(tx)}>
+                              <div className="flex items-center justify-between gap-2.5 sm:gap-4 w-full">
+                                <div className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onClick={() => handleOpenEdit(tx)}>
                                   <div className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg shadow-sm shrink-0 ${
                                     theme === 'light' ? 'bg-slate-50 border-slate-100' : 'bg-slate-900 border border-white/5'
                                   }`}>
                                     {categoryObj.icon}
                                   </div>
-                                  <div className="min-w-0">
-                                    <h4 className={`font-display font-bold text-[14.5px] truncate flex items-center gap-1.5 leading-tight ${
-                                      theme === 'light' ? 'text-slate-800' : 'text-white'
-                                    }`}>
-                                      {tx.name} {isPaid && <span className="text-emerald-450 font-sans">✓</span>}
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <h4 className={`font-display font-bold text-[14.5px] line-clamp-2 sm:truncate leading-tight ${
+                                        theme === 'light' ? 'text-slate-800' : 'text-white'
+                                      }`}>
+                                        {tx.name}
+                                      </h4>
+                                      {isPaid && <span className="text-emerald-450 font-sans text-xs font-black shrink-0">✓</span>}
                                       {tx.type === 'fixos' && (
                                         <span className="text-[9.5px] shrink-0 font-extrabold uppercase px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Fixo</span>
                                       )}
@@ -6230,8 +6321,8 @@ function MainApp() {
                                           Parcela {getInstallmentIndex(tx, currentMonthKey) || 'Ativa'}
                                         </span>
                                       )}
-                                    </h4>
-                                    <p className="text-[11.5px] text-slate-500 mt-1 uppercase font-semibold tracking-wider flex flex-wrap items-center gap-1 tabular-nums">
+                                    </div>
+                                    <p className="text-[11px] sm:text-[11.5px] text-slate-500 mt-1 uppercase font-semibold tracking-wider flex flex-wrap items-center gap-1 tabular-nums">
                                       <span>{formatDisplayDueDate(tx.due)} • {categoryObj.label}</span>
                                       {tx.establishment && (
                                         <span className="text-indigo-400 font-bold ml-1">🏢 {tx.establishment}</span>
@@ -6241,31 +6332,41 @@ function MainApp() {
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-3">
-                                  <span className={`font-mono tabular-nums text-[14.5px] font-black shrink-0 ${
+                                <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                                  <span className={`font-mono tabular-nums text-[13.5px] sm:text-[14.5px] font-black shrink-0 ${
                                     theme === 'light' ? 'text-slate-900' : 'text-white'
                                   }`}>
                                     {displayCurrency(tx.amount)}
                                   </span>
                                   
-                                  <div className="flex gap-1.5">
+                                  <div className="flex items-center gap-1.5 shrink-0">
                                     <button
+                                      type="button"
                                       onClick={() => handleOpenPay(tx.id)}
-                                      className={`px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider uppercase cursor-pointer transition-all ${
-                                        isPaid 
-                                          ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' 
+                                      title={isPaid ? 'Pago — clique para ajustar ou estornar' : 'Clique para marcar como pago'}
+                                      aria-label={isPaid ? 'Pago — clique para ajustar ou estornar' : 'Marcar como pago'}
+                                      className={`h-8 px-2 sm:px-2.5 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-all border shrink-0 active:scale-95 ${
+                                        isPaid
+                                          ? theme === 'light'
+                                            ? 'bg-emerald-500 text-white border-emerald-600 shadow-xs hover:bg-emerald-600'
+                                            : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/35 hover:bg-emerald-500/30'
                                           : theme === 'light'
-                                            ? 'bg-slate-100 hover:bg-slate-205 border border-slate-200 text-slate-707'
-                                            : 'bg-white/5 hover:bg-white/10 text-slate-200 border border-white/5'
+                                            ? 'bg-emerald-50/80 hover:bg-emerald-100 text-emerald-700 border-emerald-200/90'
+                                            : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border-emerald-500/25'
                                       }`}
                                     >
-                                      {isPaid ? 'PAGO' : 'MARCAR COMO PAGO'}
+                                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                      <span className="hidden sm:inline text-[9.5px] font-black uppercase tracking-wider whitespace-nowrap">
+                                        {isPaid ? 'Pago' : 'Pagar'}
+                                      </span>
                                     </button>
 
                                     <button
+                                      type="button"
                                       onClick={() => handleDeleteTransaction(tx.id)}
-                                      className="w-8 h-8 rounded-lg bg-rose-500/5 hover:bg-rose-500/10 border border-rose-500/5 text-rose-400 flex items-center justify-center cursor-pointer transition-colors"
+                                      className="w-8 h-8 rounded-xl bg-rose-500/5 hover:bg-rose-500/15 border border-rose-500/10 text-rose-400 flex items-center justify-center cursor-pointer transition-colors shrink-0"
                                       title="Deletar lançamento"
+                                      aria-label="Deletar lançamento"
                                     >
                                       ✕
                                     </button>
@@ -6993,8 +7094,8 @@ function MainApp() {
                             <span className="font-mono tabular-nums text-[13px] font-extrabold text-rose-400 block">
                               {displayCurrency(remDue)}
                             </span>
-                            <span className="text-[9px] text-indigo-400 uppercase tracking-wider font-extrabold group-hover:underline mt-0.5 block">
-                              MARCAR COMO PAGO ➔
+                            <span className="text-[9px] text-emerald-400 uppercase tracking-wider font-extrabold group-hover:underline mt-0.5 inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" /> Pagar ➔
                             </span>
                           </div>
                         </div>
@@ -8092,35 +8193,7 @@ function MainApp() {
         </div>
       )}
 
-      {/* Botão flutuante na aba de parcelados */}
-      {activeTab === 'parcelas' && (
-        <motion.button
-          initial={{ scale: 0, opacity: 0, y: 50 }}
-          animate={{ scale: 1, opacity: 1, y: 0 }}
-          exit={{ scale: 0, opacity: 0, y: 50 }}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
-          onClick={() => {
-            setIsQuickInstallmentOpen(true);
-            const firstParcela = activeMonthTransactions.find(t => t.type === 'parcelas');
-            if (firstParcela) {
-              setQuickInstallmentTxId(firstParcela.id);
-              setQuickInstallmentValueStr(formatCurrency(firstParcela.amount));
-            } else {
-              setQuickInstallmentTxId('');
-              setQuickInstallmentValueStr('');
-            }
-          }}
-          className="fixed bottom-52 lg:bottom-20 right-4 md:right-6 z-[50] bg-pink-600 hover:bg-pink-700 text-white font-black px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2 cursor-pointer transition-all border border-pink-500/20 text-[11px] uppercase tracking-wider font-display"
-          title="Definir Valor da Parcela do Mês"
-          id="btn-quick-installment-trigger"
-          style={{
-            boxShadow: "0 10px 25px -5px rgba(219, 39, 119, 0.45)"
-          }}
-        >
-          <span className="text-sm">💸</span> Parcela do Mês
-        </motion.button>
-      )}
+      {/* (Parcela do Mês movida para a barra de ações da aba Parcelados para não obstruir a lista) */}
 
       {/* Quick Installment Update Modal */}
       <AnimatePresence>
@@ -8611,29 +8684,7 @@ function MainApp() {
         )}
       </AnimatePresence>
 
-      {/* Floating Action Button (FAB) for adding transactions */}
-      <AnimatePresence>
-        {(activeTab === 'contas' || activeTab === 'variaveis' || activeTab === 'parcelas' || activeTab === 'fixos') && !isAddOpen && (
-          <motion.button
-            id="floating-add-btn"
-            initial={{ scale: 0, opacity: 0, y: 50 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
-            exit={{ scale: 0, opacity: 0, y: 50 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => {
-              setEditingTransaction(null);
-              setIsAddOpen(true);
-            }}
-            className="fixed bottom-36 right-6 z-40 bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-3.5 rounded-full flex items-center gap-2 cursor-pointer shadow-2xl shadow-indigo-600/30 transition-all font-black text-xs uppercase tracking-wider border-none"
-            title="Novo Gasto"
-          >
-            <Plus className="w-5 h-5 shrink-0 text-white" />
-            <span className="hidden md:inline font-bold">{t('novoLancamento', 'Novo Lançamento')}</span>
-            <span className="md:hidden font-bold">{t('novo', 'Novo')}</span>
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {/* (Botão + Novo integrado à barra de ações acima das listas para não cobrir lançamentos) */}
 
       {/* Floating Action Button (FAB) for recent items on Dashboard - Placed above FAQ button */}
       <AnimatePresence>

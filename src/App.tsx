@@ -84,7 +84,9 @@ import {
   HelpCircle,
   ExternalLink,
   User as UserIcon,
-  RotateCcw
+  RotateCcw,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LANGUAGES, Language, useLanguage, LanguageProvider, normalizeSafeCurrency } from './utils/i18n';
@@ -279,10 +281,12 @@ function MainApp() {
   const [activeTab, setActiveTab] = useState<'contas' | 'fixos' | 'variaveis' | 'parcelas' | 'dashboard' | 'goals' | 'settings' | 'admin'>('dashboard');
   
   // Layout and sorting settings for transactions categories (fixos, variaveis, parcelas)
-  const [tabLayout, setTabLayout] = useState<'detalhado' | 'lista'>('detalhado');
+  const [tabLayout, setTabLayout] = useState<'detalhado' | 'lista'>('lista');
   const [tabSortBy, setTabSortBy] = useState<'cadastro' | 'nome' | 'valor' | 'vencimento'>('cadastro');
   const [tabStatusFilter, setTabStatusFilter] = useState<'all' | 'pending' | 'paid'>('all');
   const [tabSearchQuery, setTabSearchQuery] = useState<string>('');
+  const [selectedDetailTxId, setSelectedDetailTxId] = useState<string | null>(null);
+  const [detailPartialPayStr, setDetailPartialPayStr] = useState<string>('');
 
   // Privacy mode (mask monetary figures across UI) & Quick Search Modal (Ctrl+K)
   const [hideValues, setHideValues] = useState<boolean>(() => {
@@ -2242,6 +2246,12 @@ function MainApp() {
   const handleOpenEdit = (tx: Transaction) => {
     setEditingTransaction(tx);
     setIsAddOpen(true);
+  };
+
+  const handleOpenDetail = (tx: Transaction) => {
+    setSelectedDetailTxId(tx.id);
+    const rem = Math.max(0, tx.amount - (tx.paid_amount || 0));
+    setDetailPartialPayStr(rem > 0 ? formatCurrency(rem) : '');
   };
 
   // Payments / Income confirmation flow
@@ -5774,110 +5784,16 @@ function MainApp() {
                     </div>
                   </div>
 
-                  {/* Controls Bar for layout style, status filters, inline search, and sorting */}
-                  <div className={`p-3 rounded-2xl border space-y-2.5 ${
+                  {/* Controls Bar: Row 1 (Status + Search), Row 2 (Centered Ordenar por + Layout) */}
+                  <div className={`p-3 sm:p-3.5 rounded-2xl border space-y-3 ${
                     theme === 'light' 
-                      ? 'bg-slate-50/70 border-slate-200/70 shadow-xs' 
-                      : 'bg-white/2 border-white/5'
+                      ? 'bg-slate-50/80 border-slate-200/80 shadow-xs' 
+                      : 'bg-white/[0.025] border-white/10'
                   }`}>
-                    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                      {/* Left: layout switcher */}
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[10px] font-black uppercase tracking-wider mr-1 shrink-0 ${
-                          theme === 'light' ? 'text-slate-500' : 'text-slate-400'
-                        }`}>
-                          Layout:
-                        </span>
-                        <button
-                          onClick={() => setTabLayout('detalhado')}
-                          className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                            tabLayout === 'detalhado' 
-                              ? theme === 'light' 
-                                ? 'bg-indigo-600 text-white shadow-sm' 
-                                : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                              : theme === 'light' 
-                                ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
-                                : 'bg-white/3 hover:bg-white/8 text-slate-400'
-                          }`}
-                        >
-                          📊 Detalhado
-                        </button>
-                        <button
-                          onClick={() => setTabLayout('lista')}
-                          className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                            tabLayout === 'lista' 
-                              ? theme === 'light' 
-                                ? 'bg-indigo-600 text-white shadow-sm' 
-                                : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'
-                              : theme === 'light' 
-                                ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
-                                : 'bg-white/3 hover:bg-white/8 text-slate-400'
-                          }`}
-                        >
-                          📋 Lista Simples
-                        </button>
-
-                        {activeTab === 'variaveis' && (
-                          <button
-                            type="button"
-                            onClick={() => setIsGroupVariableEnabled(!isGroupVariableEnabled)}
-                            className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer ${
-                              isGroupVariableEnabled 
-                                ? theme === 'light' 
-                                  ? 'bg-amber-100 text-amber-900 border border-amber-300 shadow-xs' 
-                                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-xs'
-                                : theme === 'light' 
-                                  ? 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200' 
-                                  : 'bg-white/3 hover:bg-white/8 text-slate-400'
-                            }`}
-                            title="Agrupar despesas com a mesma descrição"
-                          >
-                            <span>👥</span>
-                            <span>{isGroupVariableEnabled ? 'Agrupado por Nome' : 'Visualização Individual'}</span>
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Right: sorting options */}
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`text-[10px] font-black uppercase tracking-wider mr-1 shrink-0 ${
-                          theme === 'light' ? 'text-slate-500' : 'text-slate-400'
-                        }`}>
-                          Ordenar:
-                        </span>
-                        <div className="flex items-center gap-1 flex-wrap">
-                          {([
-                            { id: 'cadastro', label: '⭐ Padrão' },
-                            { id: 'nome', label: '🔤 Nome' },
-                            { id: 'valor', label: '💰 Valor' },
-                            { id: 'vencimento', label: '📅 Dia' }
-                          ] as const).map((opt) => (
-                            <button
-                              key={opt.id}
-                              onClick={() => setTabSortBy(opt.id)}
-                              className={`px-2 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                                tabSortBy === opt.id 
-                                  ? theme === 'light'
-                                    ? 'bg-indigo-50 text-indigo-600 font-extrabold border border-indigo-200'
-                                    : 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/25'
-                                  : theme === 'light' 
-                                    ? 'bg-transparent border border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-150/50' 
-                                    : 'bg-transparent border border-transparent text-slate-400 hover:text-white hover:bg-white/5'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Inline status segmented filter + fast text search */}
-                    <div className={`pt-2.5 border-t flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 ${
-                      theme === 'light' ? 'border-slate-200/70' : 'border-white/5'
-                    }`}>
-                      <div className={`inline-flex p-0.5 rounded-xl border self-start ${
-                        theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/40 border-white/10'
+                    {/* Row 1: Status Filter + Fast Search */}
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+                      <div className={`grid grid-cols-3 sm:inline-flex p-1 rounded-xl border ${
+                        theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
                       }`}>
                         {([
                           { id: 'all', label: 'Todos' },
@@ -5890,14 +5806,14 @@ function MainApp() {
                               key={st.id}
                               type="button"
                               onClick={() => setTabStatusFilter(st.id)}
-                              className={`px-3 py-1 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer ${
+                              className={`px-3 py-1.5 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${
                                 active
                                   ? theme === 'light'
                                     ? 'bg-indigo-600 text-white shadow-2xs'
                                     : 'bg-indigo-500/25 text-indigo-200'
                                   : theme === 'light'
-                                  ? 'text-slate-600 hover:text-slate-900'
-                                  : 'text-slate-400 hover:text-white'
+                                    ? 'text-slate-600 hover:text-slate-900'
+                                    : 'text-slate-400 hover:text-white'
                               }`}
                             >
                               {st.label}
@@ -5909,7 +5825,7 @@ function MainApp() {
                       <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border flex-1 sm:max-w-xs ${
                         theme === 'light'
                           ? 'bg-white border-slate-200 focus-within:border-indigo-400'
-                          : 'bg-slate-950/40 border-white/10 focus-within:border-indigo-500'
+                          : 'bg-slate-950/50 border-white/10 focus-within:border-indigo-500'
                       }`}>
                         <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                         <input
@@ -5929,6 +5845,106 @@ function MainApp() {
                             aria-label="Limpar filtro"
                           >
                             ✕
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Row 2: Clean Aligned Ordenar por + Layout Switcher */}
+                    <div className={`pt-2.5 border-t flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 ${
+                      theme === 'light' ? 'border-slate-200/70' : 'border-white/5'
+                    }`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2">
+                        <span className={`text-[10px] font-black uppercase tracking-wider shrink-0 ${
+                          theme === 'light' ? 'text-slate-500' : 'text-slate-400'
+                        }`}>
+                          Ordenar por:
+                        </span>
+                        <div className={`grid grid-cols-4 sm:inline-flex p-1 rounded-xl border ${
+                          theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
+                        }`}>
+                          {([
+                            { id: 'cadastro', label: 'Padrão' },
+                            { id: 'nome', label: 'Nome' },
+                            { id: 'valor', label: 'Valor' },
+                            { id: 'vencimento', label: 'Dia' }
+                          ] as const).map((opt) => {
+                            const active = tabSortBy === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setTabSortBy(opt.id)}
+                                className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${
+                                  active
+                                    ? theme === 'light'
+                                      ? 'bg-indigo-600 text-white shadow-2xs'
+                                      : 'bg-indigo-500/25 text-indigo-200'
+                                    : theme === 'light'
+                                      ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                                      : 'text-slate-400 hover:text-white hover:bg-white/5'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                        <div className={`grid grid-cols-2 sm:inline-flex flex-1 sm:flex-initial p-1 rounded-xl border ${
+                          theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
+                        }`}>
+                          <button
+                            type="button"
+                            onClick={() => setTabLayout('lista')}
+                            className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${
+                              tabLayout === 'lista'
+                                ? theme === 'light'
+                                  ? 'bg-indigo-600 text-white shadow-2xs'
+                                  : 'bg-indigo-500/25 text-indigo-200'
+                                : theme === 'light'
+                                  ? 'text-slate-600 hover:text-slate-900'
+                                  : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            Lista Simples
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setTabLayout('detalhado')}
+                            className={`px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold transition-all cursor-pointer text-center whitespace-nowrap ${
+                              tabLayout === 'detalhado'
+                                ? theme === 'light'
+                                  ? 'bg-indigo-600 text-white shadow-2xs'
+                                  : 'bg-indigo-500/25 text-indigo-200'
+                                : theme === 'light'
+                                  ? 'text-slate-600 hover:text-slate-900'
+                                  : 'text-slate-400 hover:text-white'
+                            }`}
+                          >
+                            Detalhado
+                          </button>
+                        </div>
+
+                        {activeTab === 'variaveis' && (
+                          <button
+                            type="button"
+                            onClick={() => setIsGroupVariableEnabled(!isGroupVariableEnabled)}
+                            className={`px-3 py-2 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 border ${
+                              isGroupVariableEnabled
+                                ? theme === 'light'
+                                  ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-2xs'
+                                  : 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-2xs'
+                                : theme === 'light'
+                                  ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                                  : 'bg-slate-950/50 hover:bg-white/8 text-slate-400 border-white/10'
+                            }`}
+                            title="Agrupar despesas com a mesma descrição"
+                          >
+                            <span>👥</span>
+                            <span>{isGroupVariableEnabled ? 'Agrupado' : 'Individual'}</span>
                           </button>
                         )}
                       </div>
@@ -6178,14 +6194,15 @@ function MainApp() {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true, margin: '-10px' }}
                                 transition={{ duration: 0.3 }}
-                                className={`p-3 rounded-2xl border flex flex-col gap-2 transition-all ${
+                                onClick={() => handleOpenDetail(tx)}
+                                className={`p-3 rounded-2xl border flex flex-col gap-2 transition-all cursor-pointer group ${
                                   theme === 'light' 
-                                    ? 'bg-white border-slate-200/80 hover:border-indigo-155 hover:shadow-xs' 
-                                    : 'bg-white/2 border border-white/5 hover:border-white/10'
+                                    ? 'bg-white border-slate-200/80 hover:border-indigo-300 hover:shadow-xs' 
+                                    : 'bg-white/2 border border-white/5 hover:border-indigo-500/30'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2.5 w-full animate-fadeIn">
-                                  <div className="flex items-center gap-2.5 flex-1 min-w-0 cursor-pointer" onClick={() => handleOpenEdit(tx)}>
+                                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
                                     <div className={`w-8 h-8 rounded-lg border flex items-center justify-center text-base shadow-sm shrink-0 ${
                                       theme === 'light' ? 'bg-slate-50 border-slate-100' : 'bg-slate-900 border border-white/5'
                                     }`}>
@@ -6193,8 +6210,8 @@ function MainApp() {
                                     </div>
                                     <div className="flex-1 min-w-0">
                                       <div className="flex items-center gap-1.5 min-w-0">
-                                        <h4 className={`font-display font-bold text-[13.5px] truncate leading-tight ${
-                                          theme === 'light' ? 'text-slate-800' : 'text-white'
+                                        <h4 className={`font-display font-bold text-[13.5px] truncate leading-tight transition-colors ${
+                                          theme === 'light' ? 'text-slate-800 group-hover:text-indigo-700' : 'text-white group-hover:text-indigo-300'
                                         }`}>
                                           {tx.name}
                                         </h4>
@@ -6212,7 +6229,8 @@ function MainApp() {
                                         )}
                                       </div>
                                       <p className="text-[10px] text-slate-550/90 font-medium truncate mt-0.5 flex flex-wrap items-center gap-1">
-                                        <span className="tabular-nums">{categoryObj.label} • {displayCurrency(tx.amount)}</span>
+                                        <span className="tabular-nums font-semibold">{displayCurrency(tx.amount)}</span>
+                                        <span>• {categoryObj.label}</span>
                                         {tx.establishment && (
                                           <span className="text-indigo-400 font-bold ml-1">🏢 {tx.establishment}</span>
                                         )}
@@ -6223,7 +6241,10 @@ function MainApp() {
                                   <div className="flex items-center gap-1.5 shrink-0">
                                     <button
                                       type="button"
-                                      onClick={() => handleOpenPay(tx.id)}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleOpenPay(tx.id);
+                                      }}
                                       title={isPaid ? 'Pago — clique para ajustar ou estornar' : 'Clique para marcar como pago'}
                                       aria-label={isPaid ? 'Pago — clique para ajustar ou estornar' : 'Marcar como pago'}
                                       className={`h-8 px-2 sm:px-2.5 rounded-xl flex items-center justify-center gap-1 cursor-pointer transition-all border shrink-0 active:scale-95 ${
@@ -6244,7 +6265,10 @@ function MainApp() {
 
                                     <button
                                       type="button"
-                                      onClick={() => handleDeleteTransaction(tx.id)}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleDeleteTransaction(tx.id);
+                                      }}
                                       className="w-8 h-8 rounded-xl bg-rose-500/5 hover:bg-rose-500/15 border border-rose-500/10 text-rose-400 flex items-center justify-center cursor-pointer transition-colors text-[10px] shrink-0"
                                       title="Deletar lançamento"
                                       aria-label="Deletar lançamento"
@@ -6258,24 +6282,29 @@ function MainApp() {
                                 <div className={`pt-1.5 border-t border-dashed ${
                                   theme === 'light' ? 'border-slate-100' : 'border-white/5'
                                 } flex items-center justify-between gap-1.5`}>
-                                  <div className="flex items-center gap-1">
-                                    <span className="text-[10px]">{isPaid ? '🟢' : '🟡'}</span>
-                                    <span className={`text-[9.5px] font-extrabold uppercase tracking-wider ${
+                                  <div className="flex items-center gap-1 min-w-0">
+                                    <span className="text-[10px] shrink-0">{isPaid ? '🟢' : '🟡'}</span>
+                                    <span className={`text-[9.5px] font-extrabold uppercase tracking-wider truncate ${
                                       isPaid 
                                         ? theme === 'light' ? 'text-emerald-700/90' : 'text-emerald-400'
                                         : theme === 'light' ? 'text-amber-600/90' : 'text-amber-500'
                                     }`}>
                                       {isPaid 
                                         ? tx.paid_at ? `Pago no dia ${tx.paid_at}` : 'Pago (Liquidado)'
-                                        : `Aguardando • ${tx.type === 'fixos' ? 'Vencimento' : 'Data'}: ${formatDisplayDueDate(tx.due)}`
+                                        : `${tx.type === 'fixos' ? 'Venc.' : 'Dia'} ${formatDisplayDueDate(tx.due)}`
                                       }
                                     </span>
                                   </div>
-                                  {tx.paid_amount > 0 && !isPaid && (
-                                    <span className="text-[9.5px] font-black uppercase text-amber-500 tabular-nums">
-                                      Parcial: {displayCurrency(tx.paid_amount)}
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {tx.paid_amount > 0 && !isPaid && (
+                                      <span className="text-[9.5px] font-black uppercase text-amber-500 tabular-nums">
+                                        Parcial: {displayCurrency(tx.paid_amount)}
+                                      </span>
+                                    )}
+                                    <span className="text-[9.5px] font-bold text-indigo-400/90 group-hover:underline">
+                                      Detalhes ➔
                                     </span>
-                                  )}
+                                  </div>
                                 </div>
                               </motion.div>
                             );
@@ -6296,7 +6325,7 @@ function MainApp() {
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2.5 sm:gap-4 w-full">
-                                <div className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onClick={() => handleOpenEdit(tx)}>
+                                <div className="flex items-center gap-3 flex-1 min-w-0 cursor-pointer" onClick={() => handleOpenDetail(tx)}>
                                   <div className={`w-10 h-10 rounded-xl border flex items-center justify-center text-lg shadow-sm shrink-0 ${
                                     theme === 'light' ? 'bg-slate-50 border-slate-100' : 'bg-slate-900 border border-white/5'
                                   }`}>
@@ -7149,6 +7178,810 @@ function MainApp() {
         currentMonthName={monthsList[calendarDate.getMonth()]}
         formatCurrency={formatCurrency}
       />
+
+      {/* Full-View Expense Detail Modal (opens when user clicks any expense) */}
+      <AnimatePresence>
+        {selectedDetailTxId && (() => {
+          const tx = activeMonthTransactions.find(t => t.id === selectedDetailTxId);
+          if (!tx) return null;
+
+          const categoryObj = activeMonthCategoryList.find(c => c.value === tx.cat) || { icon: '📦', label: tx.cat || 'Outros' };
+          const remDue = Math.max(0, tx.amount - (tx.paid_amount || 0));
+          const isPaid = remDue <= 0.009;
+          const isPartial = (tx.paid_amount || 0) > 0 && !isPaid;
+
+          const handleDetailPaySubmit = async () => {
+            if (!user) return;
+            const payVal = handleParseMoney(detailPartialPayStr);
+            if (payVal <= 0) {
+              triggerToast('Digite um valor maior que zero para pagar.', 'error');
+              return;
+            }
+            const targetPaidSum = (tx.paid_amount || 0) + payVal;
+            const finishedPaying = targetPaidSum >= tx.amount - 0.009;
+            const previousTxBackup = { ...tx };
+            const updatedTx: Transaction = {
+              ...tx,
+              paid_amount: targetPaidSum,
+              paid_at: finishedPaying ? new Date().toLocaleDateString('pt-BR') + ' às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : tx.paid_at || '',
+              updatedAt: new Date().toISOString()
+            };
+            const path = `transactions/${tx.id}`;
+            try {
+              await setDoc(doc(db, 'transactions', tx.id), updatedTx);
+              const newRem = Math.max(0, tx.amount - targetPaidSum);
+              setDetailPartialPayStr(newRem > 0.009 ? formatCurrency(newRem) : '');
+              triggerToast(
+                finishedPaying
+                  ? 'Pagamento completo registrado!'
+                  : `Pagamento parcial de ${formatCurrency(payVal)} registrado!`,
+                'success',
+                {
+                  label: 'Desfazer',
+                  onClick: async () => {
+                    try {
+                      await setDoc(doc(db, 'transactions', tx.id), previousTxBackup);
+                      triggerToast('Pagamento desfeito!', 'success');
+                    } catch (undoErr) {
+                      handleFirestoreError(undoErr, OperationType.UPDATE, path);
+                    }
+                  }
+                }
+              );
+            } catch (err) {
+              handleFirestoreError(err, OperationType.UPDATE, path);
+            }
+          };
+
+          const handleDetailResetPayment = async () => {
+            if (!user) return;
+            const previousTxBackup = { ...tx };
+            const updatedTx: Transaction = {
+              ...tx,
+              paid_amount: 0,
+              paid_at: '',
+              updatedAt: new Date().toISOString()
+            };
+            const path = `transactions/${tx.id}`;
+            try {
+              await setDoc(doc(db, 'transactions', tx.id), updatedTx);
+              setDetailPartialPayStr(formatCurrency(tx.amount));
+              triggerToast('Pagamento estornado para pendente.', 'success', {
+                label: 'Desfazer',
+                onClick: async () => {
+                  try {
+                    await setDoc(doc(db, 'transactions', tx.id), previousTxBackup);
+                  } catch (undoErr) {
+                    handleFirestoreError(undoErr, OperationType.UPDATE, path);
+                  }
+                }
+              });
+            } catch (err) {
+              handleFirestoreError(err, OperationType.UPDATE, path);
+            }
+          };
+
+          const renderParcelasSection = () => {
+            if (tx.type !== 'parcelas') return null;
+            const masterId = tx.masterId || tx.id;
+            const masterTx = transactions.find(t => t.id === masterId) || tx;
+            const totalOriginalBase = masterTx.total_parcelado || masterTx.amount || 0;
+            const totalExtraGasto = masterTx.extra_gasto || 0;
+            const totalOriginal = totalOriginalBase + totalExtraGasto;
+            const totalPaidAcrossMonths = transactions
+              .filter(t => t.type === 'parcelas' && (t.id === masterId || t.masterId === masterId))
+              .reduce((sum, t) => sum + (t.paid_amount || 0), 0);
+            const totalDevedorRestante = Math.max(0, totalOriginal - totalPaidAcrossMonths);
+            const startMonthKey = masterTx.monthKey || (masterTx.createdAt ? masterTx.createdAt.substring(0, 7) : currentMonthKey);
+            const standardEndMonthKey = masterTx.installmentsCount
+              ? addMonthsToKey(startMonthKey, masterTx.installmentsCount - 1)
+              : (masterTx.target_payoff_month || (masterTx.target_payoff_date ? masterTx.target_payoff_date.substring(0, 7) : currentMonthKey));
+            const extendedEndMonthKey = addMonthsToKey(standardEndMonthKey, masterTx.extension_months || 0);
+            const isDeadlineEnded = currentMonthKey > extendedEndMonthKey;
+
+            const handleLancarPagamento = async () => {
+              const currentValStr = installmentInputs[tx.id] !== undefined ? installmentInputs[tx.id] : 'R$ 0,00';
+              const newVal = handleParseMoney(currentValStr);
+              if (newVal <= 0) return;
+              const idxStr = getInstallmentIndex(tx, currentMonthKey) || '';
+
+              const executePayment = async () => {
+                const updatedTx = {
+                  ...tx,
+                  amount: newVal,
+                  paid_amount: newVal,
+                  paid_at: new Date().toLocaleDateString('pt-BR') + ' às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                  updatedAt: new Date().toISOString()
+                };
+                const path = `transactions/${tx.id}`;
+                try {
+                  await setDoc(doc(db, 'transactions', tx.id), updatedTx);
+                  setInstallmentInputs(prev => ({ ...prev, [tx.id]: 'R$ 0,00' }));
+                  const finalRemaining = totalDevedorRestante - newVal;
+                  const isLastIdx = idxStr ? (idxStr.split('/')[0] === idxStr.split('/')[1] || idxStr.split('/')[0] === String(tx.installmentsCount)) : false;
+                  if (isLastIdx || finalRemaining <= 0.05) {
+                    setCelebratedTx({ name: tx.name, amount: totalOriginalBase });
+                    setShowCelebrationModal(true);
+                  } else {
+                    triggerToast(`Pagamento de ${formatCurrency(newVal)} lançado com sucesso!`, 'success');
+                  }
+                } catch (err) {
+                  handleFirestoreError(err, OperationType.UPDATE, path);
+                }
+                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+              };
+
+              setConfirmModal({
+                isOpen: true,
+                title: '❓ Confirmar Parcela',
+                message: `Este valor de ${formatCurrency(newVal)} é referente ao pagamento de uma das parcelas do parcelamento "${tx.name}" (${idxStr ? `Parcela ${idxStr}` : 'parcela'})? Ao confirmar, daremos baixa nesta parcela.`,
+                confirmText: 'Sim, dar baixa na parcela',
+                cancelText: 'Cancelar',
+                classNameConfirm: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                onConfirm: executePayment
+              });
+            };
+
+            const handleManterMostrando = async () => {
+              const path = `transactions/${masterId}`;
+              try {
+                await updateDoc(doc(db, 'transactions', masterId), {
+                  keep_showing: true,
+                  updatedAt: new Date().toISOString()
+                });
+                triggerToast(`Gasto "${tx.name}" mantido ativo com sucesso e sem avisos!`, 'success');
+              } catch (err) {
+                handleFirestoreError(err, OperationType.UPDATE, path);
+              }
+            };
+
+            const handleQuitarTudo = () => {
+              const newVal = totalDevedorRestante;
+              if (newVal <= 0) return;
+
+              const executePayment = async () => {
+                const updatedTx = {
+                  ...tx,
+                  amount: newVal,
+                  paid_amount: newVal,
+                  paid_at: new Date().toLocaleDateString('pt-BR') + ' às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                  updatedAt: new Date().toISOString()
+                };
+                const path = `transactions/${tx.id}`;
+                try {
+                  await setDoc(doc(db, 'transactions', tx.id), updatedTx);
+                  triggerToast(`Quitação efetuada! Pagamento de ${formatCurrency(newVal)} lançado com sucesso.`, 'success');
+                  setCelebratedTx({ name: tx.name, amount: totalOriginalBase });
+                  setShowCelebrationModal(true);
+                } catch (err) {
+                  handleFirestoreError(err, OperationType.UPDATE, path);
+                }
+                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+              };
+
+              setConfirmModal({
+                isOpen: true,
+                title: '💰 Quitar Lançamento',
+                message: `Você deseja pagar todo o saldo devedor restante de ${formatCurrency(newVal)} para o parcelamento "${tx.name}"? Isso liquidará totalmente a dívida.`,
+                confirmText: 'Sim, quitar valor total',
+                cancelText: 'Cancelar',
+                classNameConfirm: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+                onConfirm: executePayment
+              });
+            };
+
+            const handleTriggerAddExtraGasto = () => {
+              const valStr = extraGastoInputs[masterId];
+              if (!valStr || valStr === 'R$ 0,00') return;
+              const valueToAdd = handleParseMoney(valStr);
+              if (valueToAdd <= 0) return;
+
+              const currMonthKey = tx.monthKey || currentMonthKey;
+              const nextMonthKey = addMonthsToKey(currMonthKey, 1);
+
+              const getInstallmentAmountForMonthKey = (mKey: string): number => {
+                const foundTx = transactions.find(t =>
+                  (t.masterId === masterId || t.id === masterId) &&
+                  t.monthKey === mKey &&
+                  !t.is_skipped
+                );
+                if (foundTx && typeof foundTx.amount === 'number' && foundTx.amount > 0) {
+                  return foundTx.amount;
+                }
+                const history = masterTx.extra_gastos_history || [];
+                const unassignedExtraGasto = history.length > 0
+                  ? history.filter(h => !h.assignedMonthKey).reduce((sum, h) => sum + (h.amount || 0), 0)
+                  : (masterTx.extra_gasto || 0);
+                const monthAssignedExtraGasto = history
+                  .filter(h => h.assignedMonthKey === mKey)
+                  .reduce((sum, h) => sum + (h.amount || 0), 0);
+
+                let count = masterTx.installmentsCount || 1;
+                if (!masterTx.installmentsCount) {
+                  const sMonthKey = masterTx.monthKey || (masterTx.createdAt ? masterTx.createdAt.substring(0, 7) : currentMonthKey);
+                  const eMonthKey = masterTx.target_payoff_month || (masterTx.target_payoff_date ? masterTx.target_payoff_date.substring(0, 7) : currentMonthKey);
+                  count = Math.max(1, getMonthsDiff(sMonthKey, eMonthKey) + 1);
+                }
+                const baseInstallment = (masterTx.amount && masterTx.amount > 0 && masterTx.amount !== (masterTx.total_parcelado || 0))
+                  ? masterTx.amount
+                  : (totalOriginalBase / count);
+                return baseInstallment + (unassignedExtraGasto / count) + monthAssignedExtraGasto;
+              };
+
+              const currentMonthBaseAmount = getInstallmentAmountForMonthKey(currMonthKey);
+              const nextMonthBaseAmount = getInstallmentAmountForMonthKey(nextMonthKey);
+              const currentMonthNewAmount = currentMonthBaseAmount + valueToAdd;
+              const nextMonthNewAmount = nextMonthBaseAmount + valueToAdd;
+
+              const executeAddExtraGasto = async (mode: 'current' | 'next' | 'debt_only') => {
+                const path = `transactions/${masterId}`;
+                try {
+                  const assignedKey = mode === 'current' ? currMonthKey : mode === 'next' ? nextMonthKey : undefined;
+                  const newHistoryItem: ExtraGastoHistoryItem = {
+                    id: `eg-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+                    amount: valueToAdd,
+                    createdAt: new Date().toISOString(),
+                    ...(assignedKey ? { assignedMonthKey: assignedKey } : {})
+                  };
+                  const updatedHistory = [...(masterTx.extra_gastos_history || []), newHistoryItem];
+
+                  await updateDoc(doc(db, 'transactions', masterId), {
+                    extra_gasto: totalExtraGasto + valueToAdd,
+                    extra_gastos_history: updatedHistory,
+                    updatedAt: new Date().toISOString()
+                  });
+
+                  if (mode === 'current') {
+                    const existingCurrTx = transactions.find(t =>
+                      (t.masterId === masterId || t.id === masterId) &&
+                      t.monthKey === currMonthKey &&
+                      !t.is_skipped
+                    );
+                    const targetDocId = existingCurrTx ? existingCurrTx.id : (tx.id.startsWith('v_') ? tx.id : `v_${masterId}_${currMonthKey}`);
+                    await setDoc(doc(db, 'transactions', targetDocId), {
+                      userId: masterTx.userId || user?.uid,
+                      name: masterTx.name,
+                      amount: currentMonthNewAmount,
+                      type: masterTx.type,
+                      cat: masterTx.cat,
+                      due: adjustDueToMonthKey(masterTx.due, currMonthKey),
+                      paid_amount: existingCurrTx?.paid_amount || tx.paid_amount || 0,
+                      paid_at: existingCurrTx?.paid_at || tx.paid_at || '',
+                      masterId: masterId,
+                      monthKey: currMonthKey,
+                      total_parcelado: masterTx.total_parcelado,
+                      establishment: masterTx.establishment,
+                      installmentsCount: masterTx.installmentsCount,
+                      updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                    triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado ao saldo devedor e somado à parcela deste mês (${formatCurrency(currentMonthNewAmount)})!`, 'success');
+                  } else if (mode === 'next') {
+                    const existingNextTx = transactions.find(t =>
+                      (t.masterId === masterId || t.id === masterId) &&
+                      t.monthKey === nextMonthKey &&
+                      !t.is_skipped
+                    );
+                    const targetDocId = existingNextTx ? existingNextTx.id : `v_${masterId}_${nextMonthKey}`;
+                    await setDoc(doc(db, 'transactions', targetDocId), {
+                      userId: masterTx.userId || user?.uid,
+                      name: masterTx.name,
+                      amount: nextMonthNewAmount,
+                      type: masterTx.type,
+                      cat: masterTx.cat,
+                      due: adjustDueToMonthKey(masterTx.due, nextMonthKey),
+                      paid_amount: existingNextTx?.paid_amount || 0,
+                      paid_at: existingNextTx?.paid_at || '',
+                      masterId: masterId,
+                      monthKey: nextMonthKey,
+                      total_parcelado: masterTx.total_parcelado,
+                      establishment: masterTx.establishment,
+                      installmentsCount: masterTx.installmentsCount,
+                      createdAt: new Date().toISOString(),
+                      updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                    triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado ao saldo devedor e somado à parcela do mês seguinte (${formatCurrency(nextMonthNewAmount)})!`, 'success');
+                  } else {
+                    triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado apenas ao saldo devedor com sucesso!`, 'success');
+                  }
+                  setExtraGastoInputs(prev => ({ ...prev, [masterId]: '' }));
+                } catch (err) {
+                  handleFirestoreError(err, OperationType.UPDATE, path);
+                }
+                setConfirmModal(prev => ({ ...prev, isOpen: false }));
+              };
+
+              setConfirmModal({
+                isOpen: true,
+                title: '➕ Adicionar Novo Gasto ao Parcelamento',
+                message: `Você está adicionando um novo gasto de ${formatCurrency(valueToAdd)} ao parcelamento "${tx.name}". Como deseja aplicar este valor?`,
+                showThreeButtons: true,
+                confirmText: `⚡ SIM, SOMAR NA PARCELA DO MÊS (${formatCurrency(currentMonthBaseAmount)} ➔ ${formatCurrency(currentMonthNewAmount)})`,
+                classNameConfirm: 'bg-indigo-600 hover:bg-indigo-700 text-white font-bold',
+                onConfirm: () => executeAddExtraGasto('current'),
+                confirmText2: `📅 SIM, SOMAR NA PARCELA DO MÊS SEGUINTE (${formatCurrency(nextMonthBaseAmount)} ➔ ${formatCurrency(nextMonthNewAmount)})`,
+                classNameConfirm2: 'bg-emerald-600 hover:bg-emerald-700 text-white font-bold',
+                onConfirm2: () => executeAddExtraGasto('next'),
+                confirmText3: '💳 NÃO, SOMAR APENAS NO SALDO DEVEDOR',
+                classNameConfirm3: 'bg-amber-600 hover:bg-amber-700 text-white font-bold',
+                onConfirm3: () => executeAddExtraGasto('debt_only'),
+                cancelText: 'Cancelar'
+              });
+            };
+
+            return (
+              <div className={`p-4 rounded-2xl border space-y-4 ${
+                theme === 'light' ? 'bg-indigo-50/40 border-indigo-200/80' : 'bg-indigo-950/20 border-indigo-500/20'
+              }`}>
+                {isDeadlineEnded && totalDevedorRestante > 0.05 && !masterTx.keep_showing && (
+                  <div className={`p-3.5 rounded-2xl border space-y-3 ${
+                    theme === 'light' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                  }`}>
+                    <div className="flex items-start gap-2">
+                      <span className="text-base shrink-0">⚠️</span>
+                      <div>
+                        <h5 className="font-display font-extrabold text-xs uppercase tracking-wider">Prazo de planejamento encerrado!</h5>
+                        <p className="text-[11px] leading-relaxed mt-0.5">
+                          Ainda resta um saldo pendente de <strong className="font-bold">{formatCurrency(totalDevedorRestante)}</strong>.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-dashed border-amber-500/20">
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setExtensionInputs(prev => ({ ...prev, [tx.id]: Math.max(1, (prev[tx.id] || 3) - 1) }))}
+                          className="w-7 h-7 rounded-lg bg-amber-500/20 text-xs font-bold cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className="w-6 text-center text-xs font-extrabold font-mono">{extensionInputs[tx.id] || 3}</span>
+                        <button
+                          type="button"
+                          onClick={() => setExtensionInputs(prev => ({ ...prev, [tx.id]: (prev[tx.id] || 3) + 1 }))}
+                          className="w-7 h-7 rounded-lg bg-amber-500/20 text-xs font-bold cursor-pointer"
+                        >
+                          +
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const countToAdd = extensionInputs[tx.id] || 3;
+                            try {
+                              await updateDoc(doc(db, 'transactions', masterId), {
+                                extension_months: (masterTx.extension_months || 0) + countToAdd,
+                                updatedAt: new Date().toISOString()
+                              });
+                              triggerToast(`Planejamento estendido por mais ${countToAdd} meses!`, 'success');
+                            } catch (err) {
+                              handleFirestoreError(err, OperationType.UPDATE, `transactions/${masterId}`);
+                            }
+                          }}
+                          className="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[10px] uppercase rounded-lg cursor-pointer"
+                        >
+                          Estender
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleManterMostrando}
+                          className="px-2.5 py-1.5 rounded-lg text-[10px] font-bold uppercase border border-amber-500/30 cursor-pointer"
+                        >
+                          Manter Gasto
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleQuitarTudo}
+                          className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[10px] font-bold uppercase cursor-pointer"
+                        >
+                          Quitar tudo
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-1">
+                    <span className={`text-[10px] font-extrabold uppercase tracking-wider block ${theme === 'light' ? 'text-indigo-600' : 'text-indigo-400'}`}>
+                      💳 Demonstrativo do Parcelamento
+                    </span>
+                    <div className="text-xs space-y-1">
+                      <div className={theme === 'light' ? 'text-slate-600' : 'text-slate-300'}>
+                        Valor inicial devido: <strong className="tabular-nums">{displayCurrency(totalOriginalBase)}</strong>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className={theme === 'light' ? 'text-slate-600' : 'text-slate-300'}>Saldo devedor atual:</span>
+                        <strong className="text-rose-400 font-bold tabular-nums px-1.5 py-0.5 rounded bg-rose-500/10 border border-rose-500/15">
+                          {displayCurrency(totalDevedorRestante)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  {totalDevedorRestante > 0.05 && (
+                    <button
+                      type="button"
+                      onClick={handleQuitarTudo}
+                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[10.5px] font-black uppercase tracking-wider cursor-pointer transition-all shrink-0 border-none"
+                    >
+                      💰 Quitar Saldo Total
+                    </button>
+                  )}
+                </div>
+
+                {/* Add Extra Spending */}
+                <div className={`p-3 rounded-xl border space-y-2 ${
+                  theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
+                }`}>
+                  <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${theme === 'light' ? 'text-amber-600' : 'text-amber-400'}`}>
+                    ➕ Adicionar Gasto Extra ao Parcelamento
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="R$ 0,00"
+                      value={extraGastoInputs[masterId] || ''}
+                      onChange={(e) => setExtraGastoInputs(prev => ({ ...prev, [masterId]: handleMaskMoney(e.target.value) }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleTriggerAddExtraGasto();
+                        }
+                      }}
+                      className={`flex-1 px-3 py-2 rounded-xl border font-mono font-bold text-xs focus:outline-none ${
+                        theme === 'light'
+                          ? 'bg-slate-50 border-slate-200 text-slate-800 focus:border-amber-400'
+                          : 'bg-slate-900 border-white/10 text-slate-100 focus:border-amber-500'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleTriggerAddExtraGasto}
+                      className="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10.5px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shrink-0"
+                    >
+                      Somar
+                    </button>
+                  </div>
+                </div>
+
+                {/* Define Monthly Installment Payment */}
+                <div className={`p-3 rounded-xl border space-y-2 ${
+                  theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
+                }`}>
+                  <div>
+                    <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${theme === 'light' ? 'text-indigo-600' : 'text-indigo-400'}`}>
+                      {t('quantoDesejaPagar', 'Definir valor da parcela este mês')}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block">
+                      Ajusta e liquida o valor da parcela somente deste mês.
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="R$ 0,00"
+                      value={installmentInputs[tx.id] !== undefined ? installmentInputs[tx.id] : 'R$ 0,00'}
+                      onChange={(e) => setInstallmentInputs(prev => ({ ...prev, [tx.id]: handleMaskMoney(e.target.value) }))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleLancarPagamento();
+                        }
+                      }}
+                      className={`flex-1 px-3 py-2 rounded-xl border font-mono font-bold text-xs focus:outline-none ${
+                        theme === 'light'
+                          ? 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'
+                          : 'bg-slate-900 border-white/10 text-slate-100 focus:border-indigo-500'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleLancarPagamento}
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shrink-0"
+                    >
+                      🚀 {t('lancar', 'Lançar')}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          };
+
+          const isLight = theme === 'light';
+
+          return (
+            <div className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedDetailTxId(null)}
+                className="fixed inset-0 bg-slate-950/80 backdrop-blur-md"
+              />
+
+              <motion.div
+                initial={{ opacity: 0, y: 24, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 24, scale: 0.98 }}
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                className={`w-full h-[94dvh] sm:h-auto sm:max-h-[90vh] sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl relative z-10 flex flex-col border overflow-hidden ${
+                  isLight
+                    ? 'bg-white border-slate-200 text-slate-900'
+                    : 'bg-[#0f1524] border-white/10 text-white'
+                }`}
+              >
+                {/* Header */}
+                <div className={`px-5 py-4 border-b flex items-start justify-between gap-3 shrink-0 ${
+                  isLight ? 'border-slate-200/80 bg-slate-50/70' : 'border-white/10 bg-white/[0.02]'
+                }`}>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-11 h-11 rounded-2xl border flex items-center justify-center text-xl shadow-sm shrink-0 ${
+                      isLight ? 'bg-white border-slate-200' : 'bg-slate-900 border-white/10'
+                    }`}>
+                      {categoryObj.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="font-display font-black text-base sm:text-lg leading-tight break-words">
+                          {tx.name}
+                        </h3>
+                        {tx.type === 'fixos' && (
+                          <span className="text-[9.5px] shrink-0 font-extrabold uppercase px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
+                            Conta Fixa
+                          </span>
+                        )}
+                        {tx.type === 'variaveis' && (
+                          <span className="text-[9.5px] shrink-0 font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/25">
+                            Variável
+                          </span>
+                        )}
+                        {tx.type === 'parcelas' && (
+                          <span className="text-[9.5px] shrink-0 font-extrabold uppercase px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-500 border border-pink-500/25">
+                            Parcela {getInstallmentIndex(tx, currentMonthKey) || 'Ativa'}
+                          </span>
+                        )}
+                      </div>
+                      <p className={`text-xs mt-1 flex flex-wrap items-center gap-1.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                        <span>{categoryObj.label}</span>
+                        <span>•</span>
+                        <span>{tx.type === 'fixos' ? 'Vencimento' : 'Data'}: {formatDisplayDueDate(tx.due)}</span>
+                        {tx.establishment && (
+                          <>
+                            <span>•</span>
+                            <span className="text-indigo-400 font-bold">🏢 {tx.establishment}</span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDetailTxId(null)}
+                    className={`w-9 h-9 rounded-xl border flex items-center justify-center cursor-pointer shrink-0 transition-colors ${
+                      isLight
+                        ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-600'
+                        : 'bg-slate-900 hover:bg-slate-800 border-white/10 text-slate-300'
+                    }`}
+                    title="Fechar detalhes"
+                    aria-label="Fechar detalhes"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Scrollable Body */}
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                  {/* 3 Financial Metrics */}
+                  <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                    <div className={`p-3 rounded-2xl border ${
+                      isLight ? 'bg-slate-50 border-slate-200/80' : 'bg-slate-950/60 border-white/5'
+                    }`}>
+                      <span className={`text-[9.5px] font-bold uppercase tracking-wider block ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                        Valor do Mês
+                      </span>
+                      <span className="font-mono tabular-nums text-sm sm:text-base font-black mt-1 block">
+                        {displayCurrency(tx.amount)}
+                      </span>
+                    </div>
+
+                    <div className={`p-3 rounded-2xl border ${
+                      isLight ? 'bg-emerald-50/70 border-emerald-200/80' : 'bg-emerald-500/5 border-emerald-500/20'
+                    }`}>
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-500 block">
+                        Já Pago
+                      </span>
+                      <span className="font-mono tabular-nums text-sm sm:text-base font-black text-emerald-500 mt-1 block">
+                        {displayCurrency(tx.paid_amount || 0)}
+                      </span>
+                    </div>
+
+                    <div className={`p-3 rounded-2xl border ${
+                      isPaid
+                        ? isLight ? 'bg-emerald-50/40 border-emerald-200/60' : 'bg-emerald-500/5 border-emerald-500/15'
+                        : isLight ? 'bg-amber-50/70 border-amber-200/80' : 'bg-amber-500/5 border-amber-500/20'
+                    }`}>
+                      <span className={`text-[9.5px] font-bold uppercase tracking-wider block ${isPaid ? 'text-emerald-500' : 'text-amber-500'}`}>
+                        Falta Pagar
+                      </span>
+                      <span className={`font-mono tabular-nums text-sm sm:text-base font-black mt-1 block ${isPaid ? 'text-emerald-500' : 'text-amber-500'}`}>
+                        {displayCurrency(remDue)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Status & Expense Type Guidance */}
+                  <div className={`p-3.5 rounded-2xl border flex flex-col gap-1.5 ${
+                    isPaid
+                      ? isLight ? 'bg-emerald-50/60 border-emerald-200 text-emerald-900' : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                      : isLight ? 'bg-amber-50/60 border-amber-200 text-amber-900' : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
+                  }`}>
+                    <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+                      <span>{isPaid ? '🟢' : isPartial ? '🟡' : '⚪'}</span>
+                      <span>
+                        {isPaid
+                          ? tx.paid_at ? `Liquidado em ${tx.paid_at}` : 'Pago Integralmente'
+                          : isPartial
+                            ? `Pagamento Parcial Iniciado (${displayCurrency(tx.paid_amount || 0)} pagos)`
+                            : 'Aguardando Pagamento'}
+                      </span>
+                    </div>
+                    <p className="text-[11px] opacity-85 leading-relaxed">
+                      {tx.type === 'fixos'
+                        ? 'Conta fixa recorrente: repetida automaticamente nos próximos meses até você encerrar.'
+                        : tx.type === 'variaveis'
+                          ? 'Gasto variável do mês: você pode pagar o valor completo ou pagar um pouco por vez.'
+                          : 'Compra parcelada: gerencie o pagamento deste mês, quite o saldo restante ou adicione gastos extras.'}
+                    </p>
+                  </div>
+
+                  {/* Partial or Full Payment Action Box */}
+                  <div className={`p-4 rounded-2xl border space-y-3 ${
+                    isLight ? 'bg-slate-50/80 border-slate-200' : 'bg-slate-950/50 border-white/10'
+                  }`}>
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div>
+                        <h4 className="font-display font-extrabold text-xs uppercase tracking-wider">
+                          {isPaid ? 'Situação do Pagamento' : 'Pagar Total ou Pagar um Pouco'}
+                        </h4>
+                        <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+                          {isPaid
+                            ? 'Este gasto já está quitado neste mês. Caso precise corrigir, você pode estornar abaixo.'
+                            : 'Informe o valor que deseja pagar agora (pode ser parcial ou o total restante).'}
+                        </p>
+                      </div>
+                      {(tx.paid_amount || 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleDetailResetPayment}
+                          className={`px-3 py-1.5 rounded-xl text-[10.5px] font-bold flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                            isLight
+                              ? 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200'
+                              : 'bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/25'
+                          }`}
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          <span>Estornar Pago</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {!isPaid && (
+                      <>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setDetailPartialPayStr(formatCurrency(remDue))}
+                            className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition-colors ${
+                              isLight
+                                ? 'bg-white hover:bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/25'
+                            }`}
+                          >
+                            Total ({formatCurrency(remDue)})
+                          </button>
+                          {remDue >= 2 && (
+                            <button
+                              type="button"
+                              onClick={() => setDetailPartialPayStr(formatCurrency(Number((remDue / 2).toFixed(2))))}
+                              className={`px-2.5 py-1 rounded-lg text-[10.5px] font-bold border cursor-pointer transition-colors ${
+                                isLight
+                                  ? 'bg-white hover:bg-indigo-50 text-indigo-700 border-slate-200'
+                                  : 'bg-white/5 hover:bg-white/10 text-slate-300 border-white/10'
+                              }`}
+                            >
+                              Metade ({formatCurrency(remDue / 2)})
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="R$ 0,00"
+                            value={detailPartialPayStr}
+                            onChange={(e) => setDetailPartialPayStr(handleMaskMoney(e.target.value))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleDetailPaySubmit();
+                              }
+                            }}
+                            className={`flex-1 px-4 py-2.5 rounded-xl border font-mono tabular-nums font-bold text-sm focus:outline-none ${
+                              isLight
+                                ? 'bg-white border-slate-300 text-slate-900 focus:border-emerald-500'
+                                : 'bg-slate-900 border-white/10 text-white focus:border-emerald-500'
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={handleDetailPaySubmit}
+                            className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-all shadow-md shadow-emerald-600/20 active:scale-95 border-none shrink-0"
+                          >
+                            <CheckCircle2 className="w-4 h-4" />
+                            <span>Confirmar Pagamento</span>
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {/* Specific controls for Installment expenses */}
+                  {renderParcelasSection()}
+                </div>
+
+                {/* Footer Actions */}
+                <div className={`px-5 py-3.5 border-t flex flex-wrap items-center justify-between gap-2.5 shrink-0 ${
+                  isLight ? 'border-slate-200/80 bg-slate-50/70' : 'border-white/10 bg-white/[0.02]'
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedDetailTxId(null);
+                        handleOpenEdit(tx);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border cursor-pointer transition-colors ${
+                        isLight
+                          ? 'bg-white hover:bg-indigo-50 text-indigo-700 border-slate-200'
+                          : 'bg-white/5 hover:bg-indigo-500/15 text-indigo-300 border-white/10'
+                      }`}
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Editar Dados</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteTransaction(tx.id)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border-rose-500/20 cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Excluir</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDetailTxId(null)}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider border cursor-pointer transition-colors ${
+                      isLight
+                        ? 'bg-slate-200/70 hover:bg-slate-200 text-slate-800 border-slate-300'
+                        : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-white/10'
+                    }`}
+                  >
+                    Fechar
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          );
+        })()}
+      </AnimatePresence>
 
       {/* Transaction Add/Edit Form Overlay Modal */}
       <TransactionFormModal
@@ -8125,7 +8958,7 @@ function MainApp() {
       )}
 
       {showCelebrationModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[85] flex items-center justify-center p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

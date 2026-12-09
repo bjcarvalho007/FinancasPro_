@@ -4515,18 +4515,26 @@ function MainApp() {
                 { id: 'contas', label: t('contasFixas'), icon: Receipt },
                 { id: 'variaveis', label: t('gastoVariavel'), icon: Coins },
                 { id: 'parcelas', label: t('parcelados'), icon: CreditCard },
+                { id: 'cobrancas', label: 'Cobranças', icon: HandCoins },
                 { id: 'goals', label: t('metas'), icon: Target },
                 { id: 'settings', label: t('configuracoes'), icon: Settings },
                 ...(isAdmin ? [{ id: 'admin', label: 'Admin', icon: Crown }] : [])
               ];
               return menuItems;
             })().map((item) => {
-              const isSelected = activeTab === item.id;
+              const isSelected = item.id === 'cobrancas' ? isCobrancasOpen : (!isCobrancasOpen && activeTab === item.id);
               const Icon = item.icon;
               return (
                 <button
                   key={item.id}
-                  onClick={() => setActiveTab(item.id as any)}
+                  onClick={() => {
+                    if (item.id === 'cobrancas') {
+                      handleOpenCobrancas();
+                    } else {
+                      setIsCobrancasOpen(false);
+                      setActiveTab(item.id as any);
+                    }
+                  }}
                   className={`relative overflow-hidden w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[12px] font-bold tracking-tight transition-colors border text-left cursor-pointer ${
                     isSelected
                       ? theme === 'light'
@@ -4546,8 +4554,13 @@ function MainApp() {
                       }`}
                     />
                   )}
-                  <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? (theme === 'light' ? 'text-white' : 'text-indigo-400') : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? (theme === 'light' ? 'text-white' : 'text-indigo-400') : item.id === 'cobrancas' ? 'text-amber-500' : 'text-slate-400'}`} />
                   <span className="truncate relative z-10 flex-1">{item.label}</span>
+                  {item.id === 'cobrancas' && pendingCobrancasCount > 0 && (
+                    <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black leading-none shadow-sm font-mono tabular-nums">
+                      {pendingCobrancasCount > 99 ? '99+' : pendingCobrancasCount}
+                    </span>
+                  )}
                   {item.id === 'admin' && adminUnreadNewUsersCount > 0 && (
                     <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black leading-none shadow-sm animate-pulse">
                       {adminUnreadNewUsersCount > 99 ? '99+' : adminUnreadNewUsersCount}
@@ -5148,8 +5161,8 @@ function MainApp() {
           </div>
         </div>
 
-        {/* Top Right Controls - Pro visual layout */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Top Right Controls - Clean, focused header */}
+        <div className="flex items-center gap-2 shrink-0">
           {/* Hot button to subscribe for desktop trial accounts */}
           {isWithinFiveDaysTrial && !isVIP && !hasActiveSubscription && (
             <button
@@ -5160,22 +5173,7 @@ function MainApp() {
             </button>
           )}
 
-          {/* Button: Busca Rápida (Ctrl+K) */}
-          <button
-            type="button"
-            onClick={() => setIsQuickSearchOpen(true)}
-            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
-              theme === 'light'
-                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
-                : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-            }`}
-            title="Busca Rápida (Ctrl + K)"
-            aria-label="Abrir busca rápida"
-          >
-            <Search className="w-4 h-4 shrink-0" />
-          </button>
-
-          {/* Button: Modo Privacidade (Ocultar Valores) */}
+          {/* Button: Modo Privacidade (Olhinho - Ocultar Valores) */}
           <button
             type="button"
             onClick={togglePrivacyMode}
@@ -5194,40 +5192,6 @@ function MainApp() {
             {hideValues ? <EyeOff className="w-4 h-4 shrink-0" /> : <Eye className="w-4 h-4 shrink-0" />}
           </button>
 
-          {/* Button: Ganhos */}
-          <button
-            onClick={handleOpenIncome}
-            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 ${
-              theme === 'light' 
-                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs' 
-                : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-            }`}
-            title={t('ganhos')}
-            aria-label={t('ganhos')}
-          >
-            <DollarSign className="w-4 h-4 text-emerald-400 shrink-0" />
-          </button>
-
-          {/* Button: Cobranças (Valores a Receber) - Icon-only */}
-          <button
-            type="button"
-            onClick={handleOpenCobrancas}
-            className={`w-9.5 h-9.5 rounded-xl relative flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
-              theme === 'light' 
-                ? 'bg-amber-50 hover:bg-amber-100 border-amber-200/90 text-amber-700 shadow-2xs' 
-                : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 border-amber-500/25'
-            }`}
-            title="Cobranças (Valores a Receber)"
-            aria-label="Cobranças (Valores a Receber)"
-          >
-            <HandCoins className="w-4.5 h-4.5 text-amber-500 shrink-0" />
-            {pendingCobrancasCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[17px] h-4 px-1 rounded-full text-[9px] font-black bg-amber-500 text-slate-950 flex items-center justify-center font-mono tabular-nums leading-none shadow-xs ring-2 ring-white dark:ring-slate-950">
-                {pendingCobrancasCount}
-              </span>
-            )}
-          </button>
-          
           {/* 3-dots Menu Button */}
           <button
             type="button"
@@ -5249,21 +5213,6 @@ function MainApp() {
                 {adminUnreadNewUsersCount > 9 ? '9+' : adminUnreadNewUsersCount}
               </span>
             )}
-          </button>
-
-          {/* Desktop Logout Button (PC) */}
-          <button
-            type="button"
-            onClick={handleUserLogout}
-            className={`hidden lg:flex w-9.5 h-9.5 rounded-xl items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
-              theme === 'light'
-                ? 'bg-rose-50 border-rose-200 hover:bg-rose-100 text-rose-600'
-                : 'bg-rose-500/10 hover:bg-rose-500/20 border-rose-500/20 text-rose-400'
-            }`}
-            title={t('sair')}
-            aria-label={t('sair')}
-          >
-            <LogOut className="w-4 h-4" />
           </button>
         </div>
       </header>
@@ -5574,9 +5523,38 @@ function MainApp() {
 
           {activeTab !== 'dashboard' && activeTab !== 'contas' && activeTab !== 'variaveis' && activeTab !== 'parcelas' && activeTab !== 'fixos' && renderSummaryCardsMobile()}
 
-          {/* If on dashboard or transaction list tabs, render the two cards side-by-side above the month selector */}
+          {/* Search bar + Summary cards above the month selector */}
           {(activeTab === 'dashboard' || activeTab === 'contas' || activeTab === 'variaveis' || activeTab === 'parcelas' || activeTab === 'fixos') && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+            <div className="space-y-3 mb-4">
+              {/* Quick Search Bar positioned cleanly above Sobra Estimada de Caixa */}
+              <button
+                type="button"
+                onClick={() => setIsQuickSearchOpen(true)}
+                className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border text-left transition-all cursor-pointer group ${
+                  theme === 'light'
+                    ? 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-indigo-300 text-slate-500 shadow-2xs'
+                    : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/10 hover:border-indigo-500/40 text-slate-400'
+                }`}
+                aria-label="Pesquisar gastos, cobranças ou metas"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Search className="w-4 h-4 text-indigo-400 shrink-0 group-hover:scale-110 transition-transform" />
+                  <span className={`text-xs sm:text-[13px] truncate ${
+                    theme === 'light' ? 'text-slate-500 group-hover:text-slate-700' : 'text-slate-400 group-hover:text-slate-200'
+                  }`}>
+                    Pesquisar gastos, contas, cobranças ou metas...
+                  </span>
+                </div>
+                <span className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg border shrink-0 ${
+                  theme === 'light'
+                    ? 'bg-slate-100 border-slate-200 text-slate-500'
+                    : 'bg-slate-900/80 border-white/10 text-slate-400'
+                }`}>
+                  Ctrl + K
+                </span>
+              </button>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* Card 1: Sobra Estimada de Caixa */}
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
@@ -5656,6 +5634,7 @@ function MainApp() {
                   <DollarSign className="w-5 h-5" />
                 </div>
               </motion.div>
+              </div>
             </div>
           )}
 
@@ -8211,6 +8190,34 @@ function MainApp() {
                   </div>
                 </button>
 
+                {/* Option: Ganhos & Renda Mensal */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMobileMenuOpen(false);
+                    handleOpenIncome();
+                  }}
+                  className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all cursor-pointer text-left border ${
+                    isIncomeOpen
+                      ? theme === 'light'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 shadow-xs'
+                        : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : theme === 'light'
+                      ? 'bg-slate-50/70 hover:bg-slate-100 text-slate-700 border-slate-200/60'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/5'
+                  }`}
+                >
+                  <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                    <DollarSign className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 truncate">
+                    <span className="block text-xs font-extrabold">{t('ganhos', 'Ganhos & Renda')}</span>
+                    <span className="block text-[10px] font-normal text-slate-400 truncate">
+                      Salário, saldo inicial e ganhos extras
+                    </span>
+                  </div>
+                </button>
+
                 {/* Option: Radar do Dia & Alertas */}
                 {(() => {
                   const radarAlertsCount = expiringBillsList.length + realTodayRadar.cobrancasTotals.pendingCount;
@@ -8688,12 +8695,12 @@ function MainApp() {
           </div>
         )}
       </AnimatePresence>
-      {/* UNIFIED FULLY-RESPONSIVE DOCKED BOTTOM BAR (BOTH PC & MOBILE) */}
+      {/* UNIFIED FULLY-RESPONSIVE DOCKED BOTTOM BAR (MOBILE) */}
       <div className={`fixed bottom-0 left-0 right-0 z-50 border-t backdrop-blur-xl transition-all duration-300 lg:hidden ${
         theme === 'light' 
           ? 'bg-white/95 border-slate-200/80 shadow-[0_-8px_30px_rgb(0,0,0,0.04)] text-slate-850' 
           : 'bg-[#090d1af5] border-white/5 shadow-[0_-8px_30px_rgb(0,0,0,0.4)] text-slate-100'
-      } px-1.5 pb-safe pt-2 flex items-center justify-around h-16`}>
+      } px-1 pb-safe pt-1.5 flex items-center justify-around h-16`}>
         <div className="max-w-4xl w-full mx-auto flex items-center justify-around h-full">
           {( () => {
             const tabs = [
@@ -8701,17 +8708,25 @@ function MainApp() {
               { id: 'contas', val: t('fixas'), icon: Receipt },
               { id: 'variaveis', val: t('variados'), icon: Coins },
               { id: 'parcelas', val: t('parcelados'), icon: CreditCard },
+              { id: 'cobrancas', val: 'Cobranças', icon: HandCoins },
               { id: 'goals', val: t('metas'), icon: Target }
             ];
             return tabs;
           })().map((tab) => {
-            const isSelected = activeTab === tab.id;
+            const isSelected = tab.id === 'cobrancas' ? isCobrancasOpen : (!isCobrancasOpen && activeTab === tab.id);
             const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className="flex flex-col items-center justify-center flex-1 min-h-[44px] h-full py-1 cursor-pointer relative group transition-colors"
+                onClick={() => {
+                  if (tab.id === 'cobrancas') {
+                    handleOpenCobrancas();
+                  } else {
+                    setIsCobrancasOpen(false);
+                    setActiveTab(tab.id as any);
+                  }
+                }}
+                className="flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] h-full py-1 px-0.5 cursor-pointer relative group transition-colors"
               >
                 <div className={`relative p-1.5 rounded-xl transition-colors duration-150 ${
                   isSelected 
@@ -8731,9 +8746,14 @@ function MainApp() {
                       }`}
                     />
                   )}
-                  <Icon className="w-5 h-5 relative z-10" />
+                  <Icon className={`w-5 h-5 relative z-10 ${tab.id === 'cobrancas' && !isSelected ? 'text-amber-500' : ''}`} />
+                  {tab.id === 'cobrancas' && pendingCobrancasCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 z-20 min-w-[15px] h-3.5 px-1 rounded-full text-[8.5px] font-black bg-amber-500 text-slate-950 flex items-center justify-center font-mono tabular-nums leading-none shadow-xs ring-1 ring-white dark:ring-slate-950">
+                      {pendingCobrancasCount > 9 ? '9+' : pendingCobrancasCount}
+                    </span>
+                  )}
                 </div>
-                <span className={`text-[9.5px] font-black tracking-tight mt-0.5 transition-colors ${
+                <span className={`text-[8.5px] xs:text-[9px] font-black tracking-tight mt-0.5 transition-colors truncate max-w-full ${
                   isSelected 
                     ? theme === 'light' ? 'text-indigo-600 font-extrabold' : 'text-indigo-300 font-extrabold'
                     : theme === 'light' ? 'text-slate-500 font-semibold' : 'text-slate-400 font-semibold'

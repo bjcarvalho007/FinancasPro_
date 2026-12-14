@@ -122,3 +122,33 @@ export interface AppNotification {
   read: boolean;
   createdAt?: string;
 }
+
+export type BroadcastCategory = 'feedback_request' | 'announcement' | 'promotion' | 'tip';
+export type BroadcastAudience = 'all' | 'free' | 'premium';
+
+export interface AppBroadcast {
+  id: string;
+  title: string;
+  message: string;
+  category: BroadcastCategory;
+  targetAudience: BroadcastAudience;
+  requireFeedback: boolean;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface UserFeedback {
+  id: string;
+  userId: string;
+  authorName: string;
+  userPlanLabel?: string;
+  rating: number;
+  message: string;
+  broadcastId?: string;
+  broadcastTitle?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  createdAt: string;
+  reviewedAt?: string;
+}

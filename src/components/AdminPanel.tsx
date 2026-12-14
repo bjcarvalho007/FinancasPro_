@@ -5,9 +5,13 @@ import {
   ShieldCheck, Crown, Users, UserCheck, UserX, Search, Mail, Copy, Check, 
   Calendar, Sparkles, Clock, TrendingUp, Edit3, Zap, RefreshCw, Send,
   AlertTriangle, Filter, History, Laptop, Smartphone, Monitor, Globe, Activity, ChevronRight, X,
-  Trash2, BellRing, UserPlus, CheckCheck, UserMinus
+  Trash2, BellRing, UserPlus, CheckCheck, UserMinus, Megaphone, MessageSquareHeart, Star
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { AppBroadcast, UserFeedback } from '../types';
+import { ADMIN_EMAIL_TEMPLATES, AdminEmailCategory, AdminEmailTemplateId } from '../utils/adminEmailTemplates';
+import AdminBroadcastsTab from './AdminBroadcastsTab';
+import AdminEmailsCenter from './AdminEmailsCenter';
 
 export interface UserProfileData {
   uid: string;
@@ -55,7 +59,12 @@ export default function AdminPanel({
   const [statusFilter, setStatusFilter] = useState<'all' | 'premium' | 'free' | 'expiring' | 'inactive' | 'recent_login'>('all');
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
 
-  // Admin New-User Notifications State
+  // Admin Sub-Tabs, Broadcasts & Feedbacks State
+  const [adminSubTab, setAdminSubTab] = useState<'users' | 'broadcasts' | 'feedbacks' | 'emails'>('users');
+  const [broadcasts, setBroadcasts] = useState<AppBroadcast[]>([]);
+  const [userFeedbacks, setUserFeedbacks] = useState<UserFeedback[]>([]);
+
+  // Admin Notifications State (New Users & User Feedbacks)
   const [adminNotifications, setAdminNotifications] = useState<Array<{
     id: string;
     type: string;
@@ -63,6 +72,10 @@ export default function AdminPanel({
     userEmail: string;
     username?: string;
     planType?: string;
+    feedbackId?: string;
+    feedbackPreview?: string;
+    rating?: number;
+    broadcastTitle?: string;
     read: boolean;
     createdAt: string;
     readAt?: string;
@@ -81,6 +94,8 @@ export default function AdminPanel({
 
   // Email Selection Modal State
   const [emailUserModal, setEmailUserModal] = useState<UserProfileData | null>(null);
+  const [modalEmailCategory, setModalEmailCategory] = useState<'all' | AdminEmailCategory>('all');
+  const [modalPromoNote, setModalPromoNote] = useState<string>('');
 
   // Login History Modal State
   const [selectedUserForLogs, setSelectedUserForLogs] = useState<UserProfileData | null>(null);
@@ -553,6 +568,10 @@ export default function AdminPanel({
             userEmail: data.userEmail || '',
             username: data.username || '',
             planType: data.planType || 'Trial',
+            feedbackId: data.feedbackId || '',
+            feedbackPreview: data.feedbackPreview || '',
+            rating: typeof data.rating === 'number' ? data.rating : undefined,
+            broadcastTitle: data.broadcastTitle || '',
             read: Boolean(data.read),
             createdAt: data.createdAt || '',
             readAt: data.readAt || ''
@@ -566,10 +585,44 @@ export default function AdminPanel({
       }
     );
 
+    const unsubBroadcasts = onSnapshot(
+      query(collection(db, 'app_broadcasts'), limit(50)),
+      (bcSnap) => {
+        const items: AppBroadcast[] = [];
+        bcSnap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          items.push({ ...data, id: String(data.id || docSnap.id) } as AppBroadcast);
+        });
+        items.sort((a, b) => (parseDateToMs(b.createdAt) || 0) - (parseDateToMs(a.createdAt) || 0));
+        setBroadcasts(items);
+      },
+      (err) => {
+        console.warn('Aviso: app_broadcasts listener:', err);
+      }
+    );
+
+    const unsubFeedbacks = onSnapshot(
+      query(collection(db, 'user_feedbacks'), limit(100)),
+      (fbSnap) => {
+        const items: UserFeedback[] = [];
+        fbSnap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          items.push({ ...data, id: String(data.id || docSnap.id) } as UserFeedback);
+        });
+        items.sort((a, b) => (parseDateToMs(b.createdAt) || 0) - (parseDateToMs(a.createdAt) || 0));
+        setUserFeedbacks(items);
+      },
+      (err) => {
+        console.warn('Aviso: user_feedbacks listener:', err);
+      }
+    );
+
     return () => {
       unsubUsers();
       unsubTokens();
       unsubAdminNotifs();
+      unsubBroadcasts();
+      unsubFeedbacks();
     };
   }, [isAuthorized]);
 
@@ -769,90 +822,29 @@ export default function AdminPanel({
     setTimeout(() => setCopiedEmail(null), 2500);
   };
 
-  // Pre-fill email client mailto link based on chosen template
+  // Pre-fill email client mailto link or copy based on chosen template
   const handleSendTemplateEmail = (
     email: string,
-    templateType: 'new_user_welcome' | 'premium_expiring_soon' | 'expiring_soon' | 'expired' | 'promotional',
+    templateType: AdminEmailTemplateId,
     username?: string,
-    dataVencimento?: string
+    dataVencimento?: string,
+    copyOnly: boolean = false
   ) => {
     const name = username || email.split('@')[0];
-    let subject = '';
-    let body = '';
+    const tpl =
+      ADMIN_EMAIL_TEMPLATES.find((t) => t.id === templateType) ||
+      ADMIN_EMAIL_TEMPLATES[0];
 
-    if (templateType === 'new_user_welcome') {
-      subject = '👋 Bem-vindo(a) ao FinançasPro! Veja como começar agora';
-      body =
-        `Olá, ${name}!\n\n` +
-        `Seja muito bem-vindo(a) ao FinançasPro! Ficamos muito felizes em ter você com a gente.\n\n` +
-        `Sua conta já está pronta para uso. Para aproveitar ao máximo desde o primeiro dia, recomendamos estes 3 passos rápidos:\n` +
-        `1. Cadastre sua Renda Base e Saldo Inicial na aba Ajustes ou no resumo do painel\n` +
-        `2. Lance suas Contas Fixas, Gastos Variáveis e Parcelamentos do mês\n` +
-        `3. Ative os alertas do Radar do Dia para ser avisado(a) antes de cada vencimento\n\n` +
-        `Você também conta com Metas Financeiras, Cobranças a Receber com envio pelo WhatsApp e relatórios completos.\n\n` +
-        `Acesse seu painel sempre que quiser por aqui:\n` +
-        `https://www.financaspro.solutions/\n\n` +
-        `Se precisar de qualquer ajuda nos primeiros passos, basta responder este e-mail.\n\n` +
-        `Bom controle financeiro!\n` +
-        `Equipe FinançasPro`;
-    } else if (templateType === 'premium_expiring_soon') {
-      const vencimentoFormatado = dataVencimento 
-        ? new Date(dataVencimento).toLocaleDateString('pt-BR')
-        : '';
-      const vencimentoMsg = vencimentoFormatado ? ` (data prevista de vencimento: ${vencimentoFormatado})` : '';
+    const { subject, body } = tpl.build({
+      name,
+      dataVencimento,
+      promoHighlight: modalPromoNote
+    });
 
-      subject = '⚠️ Sua assinatura Premium do FinançasPro está vencendo! Renove seu plano';
-      body =
-        `Olá, ${name}!\n\n` +
-        `Esperamos que você esteja aproveitando ao máximo a gestão das suas finanças com o FinançasPro.\n\n` +
-        `Passando para te avisar que o seu plano Premium está prestes a expirar${vencimentoMsg}.\n\n` +
-        `Para não perder o acesso a nenhum dos seus recursos exclusivos e manter seu histórico e controle financeiro sempre atualizados sem nenhuma interrupção, garanta a renovação do seu plano por apenas R$ 11,99/mês:\n` +
-        `• Gestão completa e ilimitada de contas, receitas e despesas fixas\n` +
-        `• Controle avançado de parcelamentos e metas financeiras inteligentes\n` +
-        `• Relatórios gráficos analíticos detalhados e exportação em 1 clique\n` +
-        `• Sincronização segura na nuvem e suporte prioritário\n\n` +
-        `Renove seu Acesso Premium agora mesmo pelo link:\n` +
-        `https://www.financaspro.solutions/\n\n` +
-        `Caso já tenha efetuado o pagamento ou renovação recente, por favor desconsidere este aviso.\n\n` +
-        `Atenciosamente,\n` +
-        `Equipe FinançasPro`;
-    } else if (templateType === 'expiring_soon') {
-      subject = '⏳ Seu teste gratuito do FinançasPro está prestes a vencer! Não perca seu controle financeiro';
-      body =
-        `Olá, ${name}!\n\n` +
-        `Passando para te avisar que faltam poucos dias para o término do seu período de teste gratuito do FinançasPro.\n\n` +
-        `Não deixe seu controle financeiro parar! Garanta o Acesso Premium por apenas R$ 11,99/mês e continue aproveitando todas as vantagens sem nenhuma interrupção:\n` +
-        `• Gestão completa de contas, receitas e despesas fixas\n` +
-        `• Controle de parcelamentos e metas financeiras inteligentes\n` +
-        `• Relatórios gráficos interativos e exportação em 1 clique\n\n` +
-        `Ative seu Plano Premium agora mesmo antes que o período de teste acabe:\n` +
-        `https://www.financaspro.solutions/\n\n` +
-        `Atenciosamente,\n` +
-        `Equipe FinançasPro`;
-    } else if (templateType === 'expired') {
-      subject = '🚨 Seu período de teste do FinançasPro acabou! Ative o Premium por R$ 11,99/mês';
-      body =
-        `Olá, ${name}!\n\n` +
-        `Notamos que o seu período de teste gratuito do FinançasPro chegou ao fim.\n\n` +
-        `Para continuar organizando suas finanças com receitas, despesas, parcelamentos e relatórios sem nenhuma interrupção, faça o upgrade para o FinançasPro Premium por apenas R$ 11,99/mês!\n\n` +
-        `Aproveite para reativar seu acesso instantaneamente pelo link abaixo:\n` +
-        `https://www.financaspro.solutions/\n\n` +
-        `Atenciosamente,\n` +
-        `Equipe FinançasPro`;
-    } else {
-      // promotional
-      subject = '🚨 Restam apenas 2 vagas no valor promocional de R$ 11,99/mês | FinançasPro';
-      body =
-        `Olá, ${name}!\n\n` +
-        `Restam APENAS 2 VAGAS para você garantir o Acesso Premium ao FinançasPro pelo valor promocional de R$ 11,99/mês!\n\n` +
-        `Com o FinançasPro você conta com:\n` +
-        `• Controle de receitas, despesas fixas e parcelamentos\n` +
-        `• Gestão de metas financeiras e relatórios gráficos interativos\n` +
-        `• Exportação de relatórios detalhados em 1 clique\n\n` +
-        `Aproveite para liberar seu acesso antes que as vagas acabem:\n` +
-        `https://www.financaspro.solutions/\n\n` +
-        `Atenciosamente,\n` +
-        `Equipe FinançasPro`;
+    if (copyOnly) {
+      navigator.clipboard.writeText(`Assunto: ${subject}\n\n${body}`);
+      showToast(`Modelo "${tpl.badge}" copiado com os dados de ${name}!`, 'success');
+      return;
     }
 
     window.open(`mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank');
@@ -1208,10 +1200,10 @@ export default function AdminPanel({
                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
                   : 'bg-white/10 hover:bg-white/15 border-white/15 text-white'
               }`}
-              title="Mostrar ou ocultar alertas de novos cadastros"
+              title="Mostrar ou ocultar alertas de novos cadastros e feedbacks"
             >
               <BellRing className={`w-4 h-4 ${unreadAdminNotifications.length > 0 ? 'text-emerald-300 animate-bounce' : 'text-indigo-300'}`} />
-              <span>Novos Cadastros</span>
+              <span>Alertas</span>
               {unreadAdminNotifications.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black leading-none">
                   {unreadAdminNotifications.length}
@@ -1232,7 +1224,63 @@ export default function AdminPanel({
         </div>
       </div>
 
-      {/* New-User Registration Alerts Panel */}
+      {/* Admin Workspace Sub-Navigation Tabs */}
+      <div className={`p-2 rounded-2xl border flex flex-wrap gap-1.5 ${
+        currentTheme === 'light' ? 'bg-white border-slate-200 shadow-xs' : 'bg-slate-900/80 border-white/10'
+      }`}>
+        {[
+          {
+            id: 'users' as const,
+            label: `Usuários (${metrics.total})`,
+            icon: <Users className="w-3.5 h-3.5" />,
+            badge: 0
+          },
+          {
+            id: 'broadcasts' as const,
+            label: `Notificações aos Usuários (${broadcasts.filter((b) => b.active).length})`,
+            icon: <Megaphone className="w-3.5 h-3.5" />,
+            badge: 0
+          },
+          {
+            id: 'feedbacks' as const,
+            label: 'Feedbacks & Tela Inicial',
+            icon: <MessageSquareHeart className="w-3.5 h-3.5" />,
+            badge: userFeedbacks.filter((f) => f.status === 'pending').length
+          },
+          {
+            id: 'emails' as const,
+            label: `E-mails Prontos (${ADMIN_EMAIL_TEMPLATES.length})`,
+            icon: <Mail className="w-3.5 h-3.5" />,
+            badge: 0
+          }
+        ].map((tab) => {
+          const active = adminSubTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAdminSubTab(tab.id)}
+              className={`px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
+                active
+                  ? 'bg-indigo-600 text-white shadow-md'
+                  : currentTheme === 'light'
+                  ? 'text-slate-600 hover:bg-slate-100'
+                  : 'text-slate-300 hover:bg-white/5'
+              }`}
+            >
+              {tab.icon}
+              <span>{tab.label}</span>
+              {tab.badge > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black leading-none">
+                  {tab.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Admin Real-Time Alerts Panel (New Signups + User Feedback Responses) */}
       <AnimatePresence>
         {showAdminNotifsPanel && adminNotifications.length > 0 && (
           <motion.div
@@ -1248,11 +1296,11 @@ export default function AdminPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                  <UserPlus className="w-4.5 h-4.5" />
+                  <BellRing className="w-4.5 h-4.5" />
                 </div>
                 <div>
                   <h3 className="font-display font-black text-sm flex items-center gap-2">
-                    <span>Alertas de Novos Usuários Cadastrados</span>
+                    <span>Alertas do Admin (Cadastros & Feedbacks)</span>
                     {unreadAdminNotifications.length > 0 && (
                       <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
                         {unreadAdminNotifications.length} não lido{unreadAdminNotifications.length > 1 ? 's' : ''}
@@ -1260,7 +1308,7 @@ export default function AdminPanel({
                     )}
                   </h3>
                   <p className="text-[11px] text-slate-400">
-                    Notificações automáticas sempre que alguém cria uma nova conta na plataforma.
+                    Notificações automáticas de novas contas criadas e respostas de feedback enviadas pelos usuários.
                   </p>
                 </div>
               </div>
@@ -1278,79 +1326,151 @@ export default function AdminPanel({
             </div>
 
             <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-              {adminNotifications.slice(0, 15).map((notif) => (
-                <div
-                  key={notif.id}
-                  className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
-                    notif.read
-                      ? currentTheme === 'light'
-                        ? 'bg-slate-50 border-slate-200 opacity-75'
-                        : 'bg-slate-950/50 border-white/5 opacity-75'
-                      : currentTheme === 'light'
-                      ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
-                      : 'bg-emerald-950/25 border-emerald-500/30 shadow-xs'
-                  }`}
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {!notif.read && (
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              {adminNotifications.slice(0, 15).map((notif) => {
+                const isFeedbackAlert = notif.type === 'user_feedback';
+                return (
+                  <div
+                    key={notif.id}
+                    className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
+                      notif.read
+                        ? currentTheme === 'light'
+                          ? 'bg-slate-50 border-slate-200 opacity-75'
+                          : 'bg-slate-950/50 border-white/5 opacity-75'
+                        : isFeedbackAlert
+                        ? currentTheme === 'light'
+                          ? 'bg-amber-50/75 border-amber-300 shadow-xs'
+                          : 'bg-amber-950/25 border-amber-500/35 shadow-xs'
+                        : currentTheme === 'light'
+                        ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
+                        : 'bg-emerald-950/25 border-emerald-500/30 shadow-xs'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-0.5 flex-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {!notif.read && (
+                          <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isFeedbackAlert ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                        )}
+                        <span className="font-bold text-xs truncate">
+                          {notif.username ? `${notif.username} (${notif.userEmail})` : notif.userEmail}
+                        </span>
+                        {isFeedbackAlert ? (
+                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/35 flex items-center gap-1">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            <span>Feedback ({notif.rating || 5}★)</span>
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
+                            {notif.planType === 'Trial' ? 'Teste Grátis 5d' : notif.planType || 'Cadastro'}
+                          </span>
+                        )}
+                      </div>
+                      {isFeedbackAlert && notif.feedbackPreview && (
+                        <p className="text-xs italic text-slate-300 line-clamp-2">
+                          &ldquo;{notif.feedbackPreview}&rdquo;
+                        </p>
                       )}
-                      <span className="font-bold text-xs truncate">
-                        {notif.userEmail}
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
-                        {notif.planType === 'Trial' ? 'Teste Grátis 5d' : notif.planType || 'Cadastro'}
-                      </span>
+                      <p className="text-[10.5px] text-slate-400 font-mono">
+                        {isFeedbackAlert ? 'Respondido em' : 'Cadastrado em'} {formatDateTime(notif.createdAt) || notif.createdAt}
+                      </p>
                     </div>
-                    <p className="text-[10.5px] text-slate-400 font-mono">
-                      Cadastrado em {formatDateTime(notif.createdAt) || notif.createdAt}
-                    </p>
-                  </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleSendTemplateEmail(
-                          notif.userEmail,
-                          'new_user_welcome',
-                          notif.username
-                        )
-                      }
-                      className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all"
-                      title="Abrir modelo de boas-vindas para este novo usuário"
-                    >
-                      <Send className="w-3 h-3" />
-                      <span>Boas-vindas</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {isFeedbackAlert ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!notif.read) handleMarkNotificationRead(notif.id);
+                            setAdminSubTab('feedbacks');
+                          }}
+                          className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+                          title="Abrir fila de aprovação de feedbacks"
+                        >
+                          <MessageSquareHeart className="w-3.5 h-3.5" />
+                          <span>Avaliar / Aceitar</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSendTemplateEmail(
+                              notif.userEmail,
+                              'new_user_welcome',
+                              notif.username
+                            )
+                          }
+                          className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all"
+                          title="Abrir modelo de boas-vindas para este novo usuário"
+                        >
+                          <Send className="w-3 h-3" />
+                          <span>Boas-vindas</span>
+                        </button>
+                      )}
 
-                    {!notif.read && (
+                      {!notif.read && (
+                        <button
+                          type="button"
+                          onClick={() => handleMarkNotificationRead(notif.id)}
+                          className="p-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 cursor-pointer transition-all"
+                          title="Marcar como lida"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
                       <button
                         type="button"
-                        onClick={() => handleMarkNotificationRead(notif.id)}
-                        className="p-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 cursor-pointer transition-all"
-                        title="Marcar como lida"
+                        onClick={() => handleDeleteAdminNotification(notif.id)}
+                        className="p-1.5 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-400 cursor-pointer transition-all"
+                        title="Remover alerta"
                       >
-                        <Check className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5" />
                       </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteAdminNotification(notif.id)}
-                      className="p-1.5 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-400 cursor-pointer transition-all"
-                      title="Remover alerta"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {adminSubTab === 'broadcasts' ? (
+        <AdminBroadcastsTab
+          mode="broadcasts"
+          currentTheme={currentTheme}
+          adminEmail={adminEmail}
+          broadcasts={broadcasts}
+          feedbacks={userFeedbacks}
+          showToast={showToast}
+        />
+      ) : adminSubTab === 'feedbacks' ? (
+        <AdminBroadcastsTab
+          mode="feedbacks"
+          currentTheme={currentTheme}
+          adminEmail={adminEmail}
+          broadcasts={broadcasts}
+          feedbacks={userFeedbacks}
+          showToast={showToast}
+        />
+      ) : adminSubTab === 'emails' ? (
+        <AdminEmailsCenter
+          currentTheme={currentTheme}
+          showToast={showToast}
+          users={usersList.map((u) => {
+            const isPremium = isUserPro(u);
+            const days = calculateDaysRemaining(u.dataVencimento);
+            return {
+              email: u.email,
+              username: u.username,
+              dataVencimento: u.dataVencimento,
+              isPremium,
+              isExpiringSoon: isPremium && days !== null && days <= 5,
+              isInactive: isUserInactiveAccount(u)
+            };
+          })}
+        />
+      ) : (
+        <>
 
       {/* Metrics Grid Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -1821,6 +1941,8 @@ export default function AdminPanel({
           })
         )}
       </div>
+      </>
+      )}
 
       {/* Edit Expiration Modal */}
       <AnimatePresence>
@@ -2099,11 +2221,11 @@ export default function AdminPanel({
               className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-50 space-y-5 text-white max-h-[90vh] flex flex-col"
             >
               {/* Modal Header */}
-              <div className="flex items-start justify-between border-b border-white/10 pb-4 shrink-0">
+              <div className="flex items-start justify-between border-b border-white/10 pb-3.5 shrink-0">
                 <div className="space-y-1">
                   <h3 className="font-display font-black text-base text-white flex items-center gap-2">
                     <Mail className="w-5 h-5 text-indigo-400" />
-                    Enviar E-mail ao Usuário
+                    Enviar E-mail Pronto ao Usuário
                   </h3>
                   <p className="text-xs text-slate-400 flex items-center gap-1.5 flex-wrap">
                     <span>Destinatário:</span>
@@ -2121,126 +2243,104 @@ export default function AdminPanel({
                 </button>
               </div>
 
-              <p className="text-xs text-slate-300 leading-relaxed shrink-0">
-                Selecione qual mensagem deseja enviar para <strong className="text-white">{emailUserModal.username || emailUserModal.email}</strong>. Ao clicar na opção, o seu programa/cliente de e-mail será aberto automaticamente com o assunto e corpo preenchidos.
-              </p>
-
-              {/* Template List */}
-              <div className="space-y-3 overflow-y-auto pr-1 flex-1">
-                {/* Opção Extra: Boas-vindas para Novos Usuários */}
-                <div
-                  onClick={() => handleSendTemplateEmail(emailUserModal.email, 'new_user_welcome', emailUserModal.username)}
-                  className="p-4 rounded-2xl bg-slate-900/90 border border-cyan-500/40 hover:border-cyan-400 hover:bg-cyan-500/10 transition-all cursor-pointer group flex items-start gap-3.5 shadow-md"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <UserPlus className="w-5 h-5 text-cyan-400" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-bold text-sm text-cyan-300 group-hover:text-cyan-200 flex items-center gap-1.5">
-                        <span>👋 Boas-vindas (Novo Usuário)</span>
-                      </h4>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                        Novo Usuário
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 leading-normal">
-                      Mensagem acolhedora de boas-vindas com 3 passos práticos para novos cadastrados começarem a usar o sistema e ativarem alertas.
-                    </p>
-                  </div>
+              {/* Category Filter Pills + Optional Promo Highlight */}
+              <div className="space-y-2.5 shrink-0">
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'all' as const, label: `Todos (${ADMIN_EMAIL_TEMPLATES.length})` },
+                    { id: 'onboarding' as const, label: 'Boas-vindas' },
+                    { id: 'assinatura' as const, label: 'Planos & Expiração' },
+                    { id: 'promocao' as const, label: 'Promoções' },
+                    { id: 'relacionamento' as const, label: 'Feedback & Novidades' }
+                  ].map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setModalEmailCategory(cat.id)}
+                      className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border transition-all cursor-pointer ${
+                        modalEmailCategory === cat.id
+                          ? 'bg-indigo-600 border-indigo-400 text-white'
+                          : 'bg-slate-900 border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {cat.label}
+                    </button>
+                  ))}
                 </div>
 
-                {/* Opção 0: Plano Premium Expirando / Vencendo */}
-                <div
-                  onClick={() => handleSendTemplateEmail(emailUserModal.email, 'premium_expiring_soon', emailUserModal.username, emailUserModal.dataVencimento)}
-                  className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-500/40 hover:border-emerald-400 hover:bg-emerald-500/10 transition-all cursor-pointer group flex items-start gap-3.5 shadow-md"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Crown className="w-5 h-5 text-emerald-400" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-bold text-sm text-emerald-300 group-hover:text-emerald-200 flex items-center gap-1.5">
-                        <span>👑 Plano Premium Expirando</span>
-                      </h4>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                        Renovação
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 leading-normal">
-                      Para usuários com assinatura Premium ativa que está vencendo. Alerta sobre a expiração da assinatura e envia o link para renovação de R$ 11,99/mês.
-                    </p>
-                  </div>
-                </div>
+                {(modalEmailCategory === 'all' || modalEmailCategory === 'promocao') && (
+                  <input
+                    type="text"
+                    value={modalPromoNote}
+                    onChange={(e) => setModalPromoNote(e.target.value)}
+                    placeholder="Opcional: texto personalizado para o modelo de Promoção Especial..."
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-white/10 text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                  />
+                )}
+              </div>
 
-                {/* Opção 1: Prestes a vencer */}
-                <div
-                  onClick={() => handleSendTemplateEmail(emailUserModal.email, 'expiring_soon', emailUserModal.username)}
-                  className="p-4 rounded-2xl bg-slate-900/90 border border-amber-500/30 hover:border-amber-400 hover:bg-amber-500/10 transition-all cursor-pointer group flex items-start gap-3.5 shadow-md"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Clock className="w-5 h-5 animate-pulse" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-bold text-sm text-amber-300 group-hover:text-amber-200">
-                        ⏳ Teste Prestes a Vencer
-                      </h4>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                        Alerta Prévio
-                      </span>
+              {/* Expanded Direct Email Template Catalog */}
+              <div className="space-y-2.5 overflow-y-auto pr-1 flex-1">
+                {ADMIN_EMAIL_TEMPLATES.filter((t) =>
+                  modalEmailCategory === 'all' ? true : t.category === modalEmailCategory
+                ).map((tpl) => (
+                  <div
+                    key={tpl.id}
+                    className="p-3.5 rounded-2xl bg-slate-900/90 border border-white/10 hover:border-indigo-400/60 transition-all space-y-2 shadow-sm"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="font-bold text-xs sm:text-sm text-white">
+                            {tpl.title}
+                          </h4>
+                          <span className="text-[9.5px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                            {tpl.badge}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                          {tpl.shortDesc}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-normal">
-                      Para usuários em teste gratuito com vencimento em breve. Alerta sobre o fim do teste e incentiva o upgrade para R$ 11,99/mês.
-                    </p>
-                  </div>
-                </div>
 
-                {/* Opção 2: Teste Expirado */}
-                <div
-                  onClick={() => handleSendTemplateEmail(emailUserModal.email, 'expired', emailUserModal.username)}
-                  className="p-4 rounded-2xl bg-slate-900/90 border border-rose-500/30 hover:border-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer group flex items-start gap-3.5 shadow-md"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <AlertTriangle className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-bold text-sm text-rose-300 group-hover:text-rose-200">
-                        🚨 Teste Gratuito Expirado
-                      </h4>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                        Expirou
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-slate-300 leading-normal">
-                      Para usuários cujo teste gratuito já encerrou. Solicita a ativação do plano Premium por R$ 11,99/mês para desbloqueio do sistema.
-                    </p>
-                  </div>
-                </div>
+                    <div className="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSendTemplateEmail(
+                            emailUserModal.email,
+                            tpl.id,
+                            emailUserModal.username,
+                            emailUserModal.dataVencimento,
+                            true
+                          )
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-200 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all"
+                      >
+                        <Copy className="w-3 h-3 text-cyan-400" />
+                        <span>Copiar Texto</span>
+                      </button>
 
-                {/* Opção 3: Oferta Promocional (2 Vagas) */}
-                <div
-                  onClick={() => handleSendTemplateEmail(emailUserModal.email, 'promotional', emailUserModal.username)}
-                  className="p-4 rounded-2xl bg-slate-900/90 border border-indigo-500/30 hover:border-indigo-400 hover:bg-indigo-500/10 transition-all cursor-pointer group flex items-start gap-3.5 shadow-md"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform">
-                    <Crown className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-bold text-sm text-indigo-300 group-hover:text-indigo-200">
-                        ✨ Oferta Promocional (2 Vagas)
-                      </h4>
-                      <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                        Promoção
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleSendTemplateEmail(
+                            emailUserModal.email,
+                            tpl.id,
+                            emailUserModal.username,
+                            emailUserModal.dataVencimento,
+                            false
+                          )
+                        }
+                        className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shadow-sm transition-all"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Abrir no E-mail</span>
+                      </button>
                     </div>
-                    <p className="text-[11px] text-slate-300 leading-normal">
-                      Mensagem com foco em escassez (restam 2 vagas na promoção) para incentivar a assinatura imediata por R$ 11,99/mês.
-                    </p>
                   </div>
-                </div>
+                ))}
               </div>
 
               {/* Modal Footer */}
@@ -2250,7 +2350,7 @@ export default function AdminPanel({
                   onClick={() => setEmailUserModal(null)}
                   className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all cursor-pointer border border-white/10"
                 >
-                  Cancelar
+                  Fechar
                 </button>
               </div>
             </motion.div>

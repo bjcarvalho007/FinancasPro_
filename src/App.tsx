@@ -20,7 +20,7 @@ import {
   updateDoc,
   limit
 } from 'firebase/firestore';
-import { Transaction, Category, Goal, Setting, AppNotification, ExtraEarning, ExtraGastoHistoryItem, CobrancaItem, CobrancaPayment } from './types';
+import { Transaction, Category, Goal, Setting, AppNotification, ExtraEarning, ExtraGastoHistoryItem, CobrancaItem, CobrancaPayment, AppBroadcast } from './types';
 import AuthScreen from './components/AuthScreen';
 import SplashLoader from './components/SplashLoader';
 import TransactionFormModal from './components/TransactionFormModal';
@@ -36,6 +36,7 @@ import UserProfileModal from './components/UserProfileModal';
 import CobrancasWorkspace from './components/CobrancasWorkspace';
 import AnimatedCurrency from './components/AnimatedCurrency';
 import QuickSearchModal from './components/QuickSearchModal';
+import { UserBroadcastBanner, FeedbackResponseModal } from './components/BroadcastFeedbackModals';
 import { 
   TrendingUp, 
   Plus, 
@@ -176,6 +177,10 @@ function MainApp() {
   const [settings, setSettings] = useState<Setting | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [adminUnreadNewUsersCount, setAdminUnreadNewUsersCount] = useState<number>(0);
+  const [appBroadcasts, setAppBroadcasts] = useState<AppBroadcast[]>([]);
+  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<Record<string, boolean>>({});
+  const [feedbackModalBroadcast, setFeedbackModalBroadcast] = useState<AppBroadcast | null>(null);
+  const [isSubmittingFeedback, setIsSubmittingFeedback] = useState<boolean>(false);
   const [isFirebaseOffline, setIsFirebaseOffline] = useState<boolean>(false);
   const [minSplashLoading, setMinSplashLoading] = useState<boolean>(true);
   const pushSyncInFlightRef = useRef<boolean>(false);
@@ -183,6 +188,8 @@ function MainApp() {
   const lastSyncedBillsSignatureRef = useRef<string>('');
   const adminSeenNotifIdsRef = useRef<Set<string>>(new Set());
   const adminNotifInitializedRef = useRef<boolean>(false);
+  const userSeenBroadcastIdsRef = useRef<Set<string>>(new Set());
+  const userBroadcastsInitRef = useRef<boolean>(false);
   
   // Instant local user data hydration from cache upon authentication
   useEffect(() => {
@@ -1420,7 +1427,14 @@ function MainApp() {
       qAdminAlerts,
       (snapshot) => {
         let unread = 0;
-        const newlyArrived: Array<{ id: string; userEmail: string; planType?: string }> = [];
+        const newlyArrived: Array<{
+          id: string;
+          type: string;
+          userEmail: string;
+          username?: string;
+          planType?: string;
+          rating?: number;
+        }> = [];
 
         snapshot.forEach((docSnap) => {
           const data = docSnap.data() || {};
@@ -1429,8 +1443,11 @@ function MainApp() {
             if (adminNotifInitializedRef.current && !adminSeenNotifIdsRef.current.has(docSnap.id)) {
               newlyArrived.push({
                 id: docSnap.id,
+                type: String(data.type || 'new_user'),
                 userEmail: String(data.userEmail || ''),
-                planType: String(data.planType || 'Trial')
+                username: String(data.username || ''),
+                planType: String(data.planType || 'Trial'),
+                rating: typeof data.rating === 'number' ? data.rating : undefined
               });
             }
           }
@@ -1442,18 +1459,29 @@ function MainApp() {
 
         if (newlyArrived.length > 0) {
           const latest = newlyArrived[0];
-          triggerToast(`👤 Novo usuário cadastrado: ${latest.userEmail}`, 'success', {
-            label: 'Ver no Admin',
-            onClick: () => setActiveTab('admin')
-          });
+          const isFb = latest.type === 'user_feedback';
+          triggerToast(
+            isFb
+              ? `⭐ Novo feedback (${latest.rating || 5}★) enviado por ${latest.username || latest.userEmail}`
+              : `👤 Novo usuário cadastrado: ${latest.userEmail}`,
+            'success',
+            {
+              label: isFb ? 'Avaliar no Admin' : 'Ver no Admin',
+              onClick: () => setActiveTab('admin')
+            }
+          );
 
           if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
             try {
-              const title = '👤 Novo Usuário no FinançasPro!';
-              const body = `${latest.userEmail} acabou de criar uma conta (${latest.planType || 'Trial'}).`;
+              const title = isFb
+                ? '⭐ Novo Feedback no FinançasPro!'
+                : '👤 Novo Usuário no FinançasPro!';
+              const body = isFb
+                ? `${latest.username || latest.userEmail} enviou uma avaliação (${latest.rating || 5}★). Clique para revisar e aprovar.`
+                : `${latest.userEmail} acabou de criar uma conta (${latest.planType || 'Trial'}).`;
               if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.ready
-                  .then((reg) => reg.showNotification(title, { body, icon: '/app_icon.png', badge: '/app_icon.png', tag: `admin-new-user-${latest.id}` }))
+                  .then((reg) => reg.showNotification(title, { body, icon: '/app_icon.png', badge: '/app_icon.png', tag: `admin-alert-${latest.id}` }))
                   .catch(() => new Notification(title, { body, icon: '/app_icon.png' }));
               } else {
                 new Notification(title, { body, icon: '/app_icon.png' });
@@ -1849,6 +1877,182 @@ function MainApp() {
       unsubNotifications();
     };
   }, [user]);
+
+  // Stream Admin Broadcast Notifications & Per-User Dismiss/Reply State
+  useEffect(() => {
+    if (!user) {
+      setAppBroadcasts([]);
+      setDismissedBroadcastIds({});
+      userSeenBroadcastIdsRef.current = new Set();
+      userBroadcastsInitRef.current = false;
+      return;
+    }
+
+    const qBroadcasts = query(
+      collection(db, 'app_broadcasts'),
+      where('active', '==', true),
+      limit(20)
+    );
+    const unsubBroadcasts = onSnapshot(
+      qBroadcasts,
+      (snapshot) => {
+        const items: AppBroadcast[] = [];
+        const newArrivals: AppBroadcast[] = [];
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          const item = { ...data, id: String(data.id || docSnap.id) } as AppBroadcast;
+          items.push(item);
+          if (userBroadcastsInitRef.current && !userSeenBroadcastIdsRef.current.has(item.id)) {
+            newArrivals.push(item);
+          }
+          userSeenBroadcastIdsRef.current.add(item.id);
+        });
+        items.sort((a, b) => Date.parse(b.createdAt || '') - Date.parse(a.createdAt || ''));
+        userBroadcastsInitRef.current = true;
+        setAppBroadcasts(items);
+
+        if (newArrivals.length > 0) {
+          const first = newArrivals[0];
+          triggerToast(`📢 ${first.title}`, 'success', first.requireFeedback ? {
+            label: 'Responder',
+            onClick: () => setFeedbackModalBroadcast(first)
+          } : undefined);
+        }
+      },
+      (err) => {
+        console.warn('Aviso stream app_broadcasts:', err);
+      }
+    );
+
+    const qReads = query(
+      collection(db, 'users', user.uid, 'broadcast_reads'),
+      limit(50)
+    );
+    const unsubReads = onSnapshot(
+      qReads,
+      (snapshot) => {
+        const map: Record<string, boolean> = {};
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          if (data.dismissed === true || data.responded === true) {
+            map[docSnap.id] = true;
+          }
+        });
+        setDismissedBroadcastIds(map);
+      },
+      (err) => {
+        console.warn('Aviso stream broadcast_reads:', err);
+      }
+    );
+
+    return () => {
+      unsubBroadcasts();
+      unsubReads();
+    };
+  }, [user]);
+
+  const visibleBroadcasts = useMemo(() => {
+    const userIsPro = hasActiveSubscription || isVIP;
+    return appBroadcasts.filter((bc) => {
+      if (!bc.active) return false;
+      if (dismissedBroadcastIds[bc.id]) return false;
+      if (bc.targetAudience === 'premium' && !userIsPro) return false;
+      if (bc.targetAudience === 'free' && userIsPro) return false;
+      return true;
+    });
+  }, [appBroadcasts, dismissedBroadcastIds, hasActiveSubscription, isVIP]);
+
+  const handleDismissBroadcast = async (bc: AppBroadcast) => {
+    if (!user) return;
+    setDismissedBroadcastIds((prev) => ({ ...prev, [bc.id]: true }));
+    try {
+      await setDoc(doc(db, 'users', user.uid, 'broadcast_reads', bc.id), {
+        broadcastId: bc.id,
+        userId: user.uid,
+        dismissed: true,
+        responded: false,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.warn('Aviso ao salvar leitura de comunicado:', err);
+    }
+  };
+
+  const handleSubmitBroadcastFeedback = async ({
+    rating,
+    authorName,
+    message
+  }: {
+    rating: number;
+    authorName: string;
+    message: string;
+  }) => {
+    if (!user || !feedbackModalBroadcast || isSubmittingFeedback) return;
+    setIsSubmittingFeedback(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const feedbackId = `fb_${user.uid.slice(0, 8)}_${Date.now()}`;
+      const safeName = authorName.includes('@')
+        ? authorName.split('@')[0].trim()
+        : authorName.trim();
+      const finalAuthorName = (safeName || 'Usuário FinançasPro').slice(0, 80);
+      const userPlanLabel = isVIP
+        ? 'Membro VIP'
+        : hasActiveSubscription
+        ? 'Assinante Pro'
+        : 'Usuário FinançasPro';
+
+      await setDoc(doc(db, 'user_feedbacks', feedbackId), {
+        id: feedbackId,
+        userId: user.uid,
+        authorName: finalAuthorName,
+        userPlanLabel,
+        rating,
+        message: message.trim().slice(0, 800),
+        broadcastId: feedbackModalBroadcast.id,
+        broadcastTitle: feedbackModalBroadcast.title.slice(0, 150),
+        status: 'pending',
+        createdAt: nowIso
+      });
+
+      await setDoc(doc(db, 'users', user.uid, 'broadcast_reads', feedbackModalBroadcast.id), {
+        broadcastId: feedbackModalBroadcast.id,
+        userId: user.uid,
+        dismissed: true,
+        responded: true,
+        updatedAt: nowIso
+      });
+
+      if (user.email) {
+        const notifId = `feedback_${feedbackId}`;
+        await setDoc(doc(db, 'admin_notifications', notifId), {
+          id: notifId,
+          type: 'user_feedback',
+          userId: user.uid,
+          userEmail: user.email,
+          username: finalAuthorName,
+          feedbackId,
+          feedbackPreview: message.trim().slice(0, 260),
+          rating,
+          broadcastTitle: feedbackModalBroadcast.title.slice(0, 150),
+          read: false,
+          createdAt: nowIso
+        }).catch(() => {});
+      }
+
+      setDismissedBroadcastIds((prev) => ({
+        ...prev,
+        [feedbackModalBroadcast.id]: true
+      }));
+      setFeedbackModalBroadcast(null);
+      triggerToast('Feedback enviado! Obrigado por ajudar o FinançasPro a melhorar.', 'success');
+    } catch (err) {
+      console.error('Erro ao enviar feedback:', err);
+      triggerToast('Não foi possível enviar seu feedback. Tente novamente.', 'error');
+    } finally {
+      setIsSubmittingFeedback(false);
+    }
+  };
 
   const [tutorialInitialView, setTutorialInitialView] = useState<'step_by_step' | 'summary' | 'faq'>('step_by_step');
 
@@ -5441,6 +5645,18 @@ function MainApp() {
               </div>
             </div>
           )}
+
+          {/* Admin Broadcast Notifications / Feedback Request Banner */}
+          <AnimatePresence>
+            {visibleBroadcasts.length > 0 && (
+              <UserBroadcastBanner
+                broadcasts={visibleBroadcasts}
+                theme={theme}
+                onDismiss={handleDismissBroadcast}
+                onReplyFeedback={(bc) => setFeedbackModalBroadcast(bc)}
+              />
+            )}
+          </AnimatePresence>
 
           {/* Alerta de Expiração Próxima do Plano Premium (Gentle, friendly & soft) */}
           {isSubscriptionEndingSoon && !isPremiumAlertDismissed && (
@@ -10285,6 +10501,15 @@ function MainApp() {
         onClose={() => setIsTutorialOpen(false)} 
         onOpen={() => setIsTutorialOpen(true)} 
         initialView={tutorialInitialView}
+      />
+
+      <FeedbackResponseModal
+        isOpen={!!feedbackModalBroadcast}
+        broadcast={feedbackModalBroadcast}
+        defaultAuthorName={formattedUserName || user?.email?.split('@')[0] || 'Usuário'}
+        submitting={isSubmittingFeedback}
+        onClose={() => setFeedbackModalBroadcast(null)}
+        onSubmit={handleSubmitBroadcastFeedback}
       />
     </div>
   );

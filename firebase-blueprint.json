@@ -132,20 +132,74 @@
     },
     "admin_notification": {
       "title": "Admin Notification",
-      "description": "Alerts delivered to the administrator when new users register",
+      "description": "Alerts delivered to the administrator when new users register or users submit feedback",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "type": { "type": "string", "enum": ["new_user"] },
+        "type": { "type": "string", "enum": ["new_user", "user_feedback"] },
         "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "userEmail": { "type": "string", "maxLength": 200 },
         "username": { "type": "string", "maxLength": 150 },
         "planType": { "type": "string", "maxLength": 40 },
+        "feedbackId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "feedbackPreview": { "type": "string", "maxLength": 300 },
+        "rating": { "type": "number" },
+        "broadcastTitle": { "type": "string", "maxLength": 150 },
         "read": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time", "maxLength": 100 },
         "readAt": { "type": "string", "format": "date-time", "maxLength": 100 }
       },
       "required": ["id", "type", "userId", "userEmail", "read", "createdAt"]
+    },
+    "app_broadcast": {
+      "title": "App Broadcast",
+      "description": "Announcements and feedback requests published by the administrator to users",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 150 },
+        "message": { "type": "string", "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["feedback_request", "announcement", "promotion", "tip"] },
+        "targetAudience": { "type": "string", "enum": ["all", "free", "premium"] },
+        "requireFeedback": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 100 },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 100 }
+      },
+      "required": ["id", "title", "message", "category", "targetAudience", "requireFeedback", "active", "createdBy", "createdAt"]
+    },
+    "broadcast_read": {
+      "title": "Broadcast Read State",
+      "description": "Tracks whether a user dismissed or responded to an admin broadcast",
+      "type": "object",
+      "properties": {
+        "broadcastId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dismissed": { "type": "boolean" },
+        "responded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time", "maxLength": 100 }
+      },
+      "required": ["broadcastId", "userId", "dismissed", "responded", "updatedAt"]
+    },
+    "user_feedback": {
+      "title": "User Feedback",
+      "description": "User feedback responses reviewed by admin; approved items appear on the public pre-login screen without PII",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "userPlanLabel": { "type": "string", "maxLength": 40 },
+        "rating": { "type": "number" },
+        "message": { "type": "string", "maxLength": 800 },
+        "broadcastId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "broadcastTitle": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 100 },
+        "reviewedAt": { "type": "string", "format": "date-time", "maxLength": 100 }
+      },
+      "required": ["id", "userId", "authorName", "rating", "message", "status", "createdAt"]
     },
     "deleted_account": {
       "title": "Deleted Account",
@@ -165,6 +219,10 @@
     "/users/{userId}": {
       "schema": "user",
       "description": "User profile collection root"
+    },
+    "/users/{userId}/broadcast_reads/{broadcastId}": {
+      "schema": "broadcast_read",
+      "description": "Per-user read/response receipts for admin broadcasts"
     },
     "/transactions/{transactionId}": {
       "schema": "transaction",
@@ -200,7 +258,15 @@
     },
     "/admin_notifications/{notifId}": {
       "schema": "admin_notification",
-      "description": "New user registration alerts restricted to the system administrator"
+      "description": "New user registration and user feedback alerts restricted to the system administrator"
+    },
+    "/app_broadcasts/{broadcastId}": {
+      "schema": "app_broadcast",
+      "description": "Announcements and feedback requests published by the administrator"
+    },
+    "/user_feedbacks/{feedbackId}": {
+      "schema": "user_feedback",
+      "description": "User feedback submissions moderated by admin; approved entries render pre-login"
     },
     "/deleted_accounts/{userId}": {
       "schema": "deleted_account",

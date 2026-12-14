@@ -495,44 +495,98 @@ export default function CobrancasWorkspace({
     >
       {/* Top Full-Screen Bar */}
       <header
-        className={`shrink-0 border-b backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3.5 ${
+        className={`shrink-0 border-b backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3 ${
           isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101d]/95 border-white/10'
         }`}
       >
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Back + Title */}
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className={`h-9.5 px-3 rounded-xl flex items-center gap-1.5 text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                isLight
-                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
-              }`}
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Voltar</span>
-            </button>
+        <div className="max-w-7xl mx-auto">
+          {/* Primary Header Row: Back Button + Title on Left | Month Filter (md+) & Nova Cobrança CTA on Right */}
+          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Voltar"
+                title="Voltar"
+                className={`h-10 w-10 sm:w-auto sm:px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                  isLight
+                    ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                }`}
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline whitespace-nowrap">Voltar</span>
+              </button>
 
-            <div className="w-9.5 h-9.5 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
-              <HandCoins className="w-5 h-5" />
+              <div className={`hidden sm:block h-5 w-px shrink-0 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
+
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
+                  <HandCoins className="w-4.5 h-4.5" />
+                </div>
+                <h1 className="font-display font-extrabold text-sm sm:text-lg tracking-tight truncate">
+                  Cobranças &amp; Valores a Receber
+                </h1>
+              </div>
             </div>
 
-            <div className="min-w-0">
-              <h1 className="font-display font-extrabold text-base sm:text-lg tracking-tight truncate">
-                Cobranças &amp; Valores a Receber
-              </h1>
-              <p className={`text-[11px] truncate ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Gerencie parcelas, juros, vencimentos e recebimentos que somam automaticamente na sua renda.
-              </p>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {/* Desktop Month Switcher */}
+              <div
+                className={`hidden md:flex items-center gap-1 h-10 px-1.5 rounded-xl border ${
+                  isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900/90 border-white/10'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onChangeMonth(-1)}
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                    isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
+                  }`}
+                  aria-label="Mês anterior"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2 text-xs font-bold capitalize min-w-[120px] text-center inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                  <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>{formatMonthKey(currentMonthKey)}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChangeMonth(1)}
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                    isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
+                  }`}
+                  aria-label="Próximo mês"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="h-10 bg-amber-600 hover:bg-amber-500 text-white font-bold px-3.5 sm:px-4 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-sm transition-all active:scale-[0.98] whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4 shrink-0" />
+                <span>Nova Cobrança</span>
+              </button>
             </div>
           </div>
 
-          {/* Right: Month Switcher + Primary CTA */}
-          <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+          {/* Mobile Month Filter Bar (clean dedicated sub-row on < md so header never wraps awkwardly) */}
+          <div
+            className={`md:hidden mt-2.5 pt-2.5 border-t flex items-center justify-between gap-2 ${
+              isLight ? 'border-slate-200/80' : 'border-white/10'
+            }`}
+          >
+            <span className={`text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span>Mês de referência</span>
+            </span>
+
             <div
-              className={`flex items-center gap-1 p-1 rounded-xl border ${
+              className={`flex items-center gap-1 h-9 px-1 rounded-xl border ${
                 isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900 border-white/10'
               }`}
             >
@@ -546,7 +600,7 @@ export default function CobrancasWorkspace({
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2 text-xs font-bold capitalize min-w-[115px] text-center">
+              <span className="px-2 text-xs font-bold capitalize min-w-[116px] text-center whitespace-nowrap">
                 {formatMonthKey(currentMonthKey)}
               </span>
               <button
@@ -560,15 +614,6 @@ export default function CobrancasWorkspace({
                 <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="h-9.5 bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md transition-colors shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Nova Cobrança</span>
-            </button>
           </div>
         </div>
       </header>
@@ -665,23 +710,24 @@ export default function CobrancasWorkspace({
 
           {/* Filter, Scope, Sort & Search Toolbar */}
           <div
-            className={`p-3.5 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+            className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col xl:flex-row xl:items-center justify-between gap-3 ${
               isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0d1323] border-white/10'
             }`}
           >
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Scope */}
+            {/* Left: Period Scope & Status Filters */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
+              {/* Period Scope */}
               <div
-                className={`p-1 rounded-xl flex items-center gap-1 border ${
-                  isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-950/80 border-white/5'
+                className={`p-1 rounded-xl inline-flex items-center gap-1 self-start shrink-0 ${
+                  isLight ? 'bg-slate-100' : 'bg-slate-950/80'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => setScopeFilter('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  className={`h-8 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     scopeFilter === 'all'
-                      ? 'bg-amber-600 text-white'
+                      ? 'bg-amber-600 text-white shadow-xs'
                       : isLight
                       ? 'text-slate-600 hover:text-slate-900'
                       : 'text-slate-400 hover:text-white'
@@ -692,9 +738,9 @@ export default function CobrancasWorkspace({
                 <button
                   type="button"
                   onClick={() => setScopeFilter('current')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  className={`h-8 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
                     scopeFilter === 'current'
-                      ? 'bg-amber-600 text-white'
+                      ? 'bg-amber-600 text-white shadow-xs'
                       : isLight
                       ? 'text-slate-600 hover:text-slate-900'
                       : 'text-slate-400 hover:text-white'
@@ -704,15 +750,17 @@ export default function CobrancasWorkspace({
                 </button>
               </div>
 
-              {/* Status */}
+              <div className={`hidden sm:block h-5 w-px shrink-0 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
+
+              {/* Status Tabs (Single crisp scrollable row on mobile) */}
               <div
-                className={`p-1 rounded-xl flex flex-wrap items-center gap-1 border ${
-                  isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-950/80 border-white/5'
+                className={`p-1 rounded-xl flex items-center gap-1 overflow-x-auto no-scrollbar ${
+                  isLight ? 'bg-slate-100' : 'bg-slate-950/80'
                 }`}
               >
                 {(
                   [
-                    { id: 'all', label: 'Todos Status' },
+                    { id: 'all', label: 'Todos' },
                     { id: 'pendente', label: 'Em Aberto' },
                     { id: 'vencidas', label: `Vencidas${kpis.overdueCount > 0 ? ` (${kpis.overdueCount})` : ''}` },
                     { id: 'pago', label: 'Quitadas' }
@@ -722,13 +770,13 @@ export default function CobrancasWorkspace({
                     key={tab.id}
                     type="button"
                     onClick={() => setStatusFilter(tab.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                    className={`h-8 px-3 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       statusFilter === tab.id
                         ? tab.id === 'vencidas'
-                          ? 'bg-rose-600 text-white'
+                          ? 'bg-rose-600 text-white shadow-xs'
                           : tab.id === 'pago'
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-indigo-600 text-white'
+                          ? 'bg-emerald-600 text-white shadow-xs'
+                          : 'bg-indigo-600 text-white shadow-xs'
                         : isLight
                         ? 'text-slate-600 hover:text-slate-900'
                         : 'text-slate-400 hover:text-white'
@@ -740,35 +788,16 @@ export default function CobrancasWorkspace({
               </div>
             </div>
 
-            {/* Right: Sort & Search */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <div className="relative flex items-center">
-                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as SortOption)}
-                  aria-label="Ordenar cobranças"
-                  className={`text-xs font-bold pl-8 pr-3 py-2 rounded-xl border focus:outline-none cursor-pointer ${
-                    isLight
-                      ? 'bg-slate-50 border-slate-200 text-slate-800'
-                      : 'bg-slate-950 border-white/10 text-slate-200'
-                  }`}
-                >
-                  <option value="priority">Ordenar: Prioridade</option>
-                  <option value="highest">Ordenar: Maior Saldo</option>
-                  <option value="due_date">Ordenar: Vencimento</option>
-                  <option value="name">Ordenar: Nome (A–Z)</option>
-                </select>
-              </div>
-
-              <div className="relative sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+            {/* Right: Search & Sort */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+              <div className="relative flex-1 sm:w-56 lg:w-64">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Buscar por pessoa ou motivo..."
-                  className={`w-full text-xs pl-8 pr-8 py-2 rounded-xl border focus:outline-none ${
+                  className={`w-full h-9 text-xs pl-8 pr-8 rounded-xl border focus:outline-none ${
                     isLight
                       ? 'bg-slate-50 border-slate-200 text-slate-900 focus:border-amber-500'
                       : 'bg-slate-950 border-white/10 text-white focus:border-amber-500'
@@ -784,6 +813,25 @@ export default function CobrancasWorkspace({
                     <X className="w-3.5 h-3.5" />
                   </button>
                 )}
+              </div>
+
+              <div className="relative flex items-center shrink-0">
+                <ArrowUpDown className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortOption)}
+                  aria-label="Ordenar cobranças"
+                  className={`w-full sm:w-auto h-9 text-xs font-bold pl-8 pr-3 rounded-xl border focus:outline-none cursor-pointer ${
+                    isLight
+                      ? 'bg-slate-50 border-slate-200 text-slate-800'
+                      : 'bg-slate-950 border-white/10 text-slate-200'
+                  }`}
+                >
+                  <option value="priority">Ordenar: Prioridade</option>
+                  <option value="highest">Ordenar: Maior Saldo</option>
+                  <option value="due_date">Ordenar: Vencimento</option>
+                  <option value="name">Ordenar: Nome (A–Z)</option>
+                </select>
               </div>
             </div>
           </div>

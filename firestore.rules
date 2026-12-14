@@ -120,16 +120,68 @@ service cloud.firestore {
 
     function isValidAdminNotification(data) {
       return data.keys().hasAll(['id', 'type', 'userId', 'userEmail', 'read', 'createdAt'])
-        && data.keys().hasOnly(['id', 'type', 'userId', 'userEmail', 'username', 'planType', 'read', 'createdAt', 'readAt'])
+        && data.keys().hasOnly([
+          'id', 'type', 'userId', 'userEmail', 'username', 'planType',
+          'feedbackId', 'feedbackPreview', 'rating', 'broadcastTitle',
+          'read', 'createdAt', 'readAt'
+        ])
         && isValidId(data.id)
-        && data.type is string && data.type == 'new_user'
+        && data.type is string && (data.type == 'new_user' || data.type == 'user_feedback')
         && isValidId(data.userId)
         && data.userEmail is string && data.userEmail.size() > 0 && data.userEmail.size() <= 200
         && data.read is bool
         && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 100
         && (!data.keys().hasAny(['username']) || (data.username is string && data.username.size() <= 150))
         && (!data.keys().hasAny(['planType']) || (data.planType is string && data.planType.size() <= 40))
+        && (!data.keys().hasAny(['feedbackId']) || isValidId(data.feedbackId))
+        && (!data.keys().hasAny(['feedbackPreview']) || (data.feedbackPreview is string && data.feedbackPreview.size() <= 300))
+        && (!data.keys().hasAny(['rating']) || (data.rating is number && data.rating >= 1 && data.rating <= 5))
+        && (!data.keys().hasAny(['broadcastTitle']) || (data.broadcastTitle is string && data.broadcastTitle.size() <= 150))
         && (!data.keys().hasAny(['readAt']) || (data.readAt is string && data.readAt.size() <= 100));
+    }
+
+    function isValidAppBroadcast(data) {
+      return data.keys().hasAll(['id', 'title', 'message', 'category', 'targetAudience', 'requireFeedback', 'active', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'message', 'category', 'targetAudience', 'requireFeedback', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 150
+        && data.message is string && data.message.size() > 0 && data.message.size() <= 1200
+        && data.category is string && (data.category == 'feedback_request' || data.category == 'announcement' || data.category == 'promotion' || data.category == 'tip')
+        && data.targetAudience is string && (data.targetAudience == 'all' || data.targetAudience == 'free' || data.targetAudience == 'premium')
+        && data.requireFeedback is bool
+        && data.active is bool
+        && data.createdBy is string && data.createdBy == 'bjcarvalho07@gmail.com'
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 100
+        && (!data.keys().hasAny(['updatedAt']) || (data.updatedAt is string && data.updatedAt.size() <= 100));
+    }
+
+    function isValidBroadcastRead(data, userId, broadcastId) {
+      return data.keys().hasAll(['broadcastId', 'userId', 'dismissed', 'responded', 'updatedAt'])
+        && data.keys().hasOnly(['broadcastId', 'userId', 'dismissed', 'responded', 'updatedAt'])
+        && data.userId == userId
+        && data.broadcastId == broadcastId
+        && data.dismissed is bool
+        && data.responded is bool
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 100;
+    }
+
+    function isValidUserFeedback(data) {
+      return data.keys().hasAll(['id', 'userId', 'authorName', 'rating', 'message', 'status', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'userId', 'authorName', 'userPlanLabel', 'rating', 'message',
+          'broadcastId', 'broadcastTitle', 'status', 'createdAt', 'reviewedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 80
+        && (!data.keys().hasAny(['userPlanLabel']) || (data.userPlanLabel is string && data.userPlanLabel.size() <= 40))
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.message is string && data.message.size() >= 3 && data.message.size() <= 800
+        && (!data.keys().hasAny(['broadcastId']) || isValidId(data.broadcastId))
+        && (!data.keys().hasAny(['broadcastTitle']) || (data.broadcastTitle is string && data.broadcastTitle.size() <= 150))
+        && data.status is string && (data.status == 'pending' || data.status == 'approved' || data.status == 'rejected')
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 100
+        && (!data.keys().hasAny(['reviewedAt']) || (data.reviewedAt is string && data.reviewedAt.size() <= 100));
     }
 
     function isValidDeletedAccount(data) {
@@ -157,6 +209,14 @@ service cloud.firestore {
         allow create: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
         allow update: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
         allow delete: if isValidId(userId) && isValidId(logId) && (isOwner(userId) || isAdminUser());
+      }
+
+      match /broadcast_reads/{broadcastId} {
+        allow get: if isValidId(userId) && isValidId(broadcastId) && (isOwner(userId) || isAdminUser());
+        allow list: if isValidId(userId) && (isOwner(userId) || isAdminUser());
+        allow create: if isValidId(userId) && isValidId(broadcastId) && isOwner(userId) && isValidBroadcastRead(incoming(), userId, broadcastId);
+        allow update: if isValidId(userId) && isValidId(broadcastId) && isOwner(userId) && isValidBroadcastRead(incoming(), userId, broadcastId);
+        allow delete: if isValidId(userId) && isValidId(broadcastId) && (isOwner(userId) || isAdminUser());
       }
     }
 
@@ -246,11 +306,14 @@ service cloud.firestore {
       allow list: if isAdminUser();
       allow create: if isSignedIn()
         && isValidId(notifId)
-        && notifId == ('new_user_' + request.auth.uid)
         && isValidAdminNotification(incoming())
         && incoming().userId == request.auth.uid
         && incoming().read == false
-        && (!request.auth.token.keys().hasAny(['email']) || incoming().userEmail == request.auth.token.email);
+        && (!request.auth.token.keys().hasAny(['email']) || incoming().userEmail == request.auth.token.email)
+        && (
+          (incoming().type == 'new_user' && notifId == ('new_user_' + request.auth.uid))
+          || (incoming().type == 'user_feedback' && notifId.matches('^feedback_[a-zA-Z0-9_\\-]+$'))
+        );
       allow update: if isValidId(notifId)
         && isAdminUser()
         && isValidAdminNotification(incoming())
@@ -260,6 +323,40 @@ service cloud.firestore {
         && incoming().userEmail == existing().userEmail
         && incoming().createdAt == existing().createdAt
         && incoming().diff(existing()).affectedKeys().hasOnly(['read', 'readAt']);
+    }
+
+    match /app_broadcasts/{broadcastId} {
+      allow get: if isValidId(broadcastId) && (isAdminUser() || (isSignedIn() && existing().active == true));
+      allow list: if isAdminUser() || (isSignedIn() && resource.data.active == true);
+      allow create: if isValidId(broadcastId)
+        && isAdminUser()
+        && isValidAppBroadcast(incoming())
+        && incoming().id == broadcastId;
+      allow update: if isValidId(broadcastId)
+        && isAdminUser()
+        && isValidAppBroadcast(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(broadcastId) && isAdminUser();
+    }
+
+    match /user_feedbacks/{feedbackId} {
+      allow get: if isValidId(feedbackId) && (existing().status == 'approved' || isAdminUser() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if resource.data.status == 'approved' || isAdminUser() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && isValidId(feedbackId)
+        && isValidUserFeedback(incoming())
+        && incoming().id == feedbackId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'pending';
+      allow update: if isValidId(feedbackId)
+        && isAdminUser()
+        && isValidUserFeedback(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedAt']);
+      allow delete: if isValidId(feedbackId) && isAdminUser();
     }
 
     match /deleted_accounts/{userId} {

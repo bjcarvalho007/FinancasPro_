@@ -5,7 +5,7 @@ import {
   createUserWithEmailAndPassword
 } from 'firebase/auth';
 import { auth, db } from '../firebase';
-import { doc, setDoc, getDocFromServer } from 'firebase/firestore';
+import { doc, setDoc, getDocFromServer, collection, query, where, limit, getDocs } from 'firebase/firestore';
 import { 
   Mail, 
   Lock, 
@@ -28,10 +28,13 @@ import {
   EyeOff,
   Globe,
   ChevronDown,
-  ExternalLink
+  ExternalLink,
+  Star,
+  Quote
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LANGUAGES, useLanguage } from '../utils/i18n';
+import { UserFeedback } from '../types';
 
 interface AuthScreenProps {
   onSuccess: () => void;
@@ -93,6 +96,39 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const [isTrialSignUp, setIsTrialSignUp] = useState<boolean>(false);
   const [showPaymentInfoModal, setShowPaymentInfoModal] = useState<boolean>(false);
   const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '3_months' | '6_months'>('1_month');
+  const [approvedFeedbacks, setApprovedFeedbacks] = useState<UserFeedback[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const loadApprovedFeedbacks = async () => {
+      try {
+        const qFb = query(
+          collection(db, 'user_feedbacks'),
+          where('status', '==', 'approved'),
+          limit(12)
+        );
+        const snap = await getDocs(qFb);
+        if (!active) return;
+        const items: UserFeedback[] = [];
+        snap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          items.push({ ...data, id: String(data.id || docSnap.id) } as UserFeedback);
+        });
+        items.sort((a, b) => {
+          const tA = Date.parse(a.reviewedAt || a.createdAt || '') || 0;
+          const tB = Date.parse(b.reviewedAt || b.createdAt || '') || 0;
+          return tB - tA;
+        });
+        setApprovedFeedbacks(items.slice(0, 6));
+      } catch {
+        // Silently omit showcase if offline or empty
+      }
+    };
+    loadApprovedFeedbacks();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleMercadoPagoCheckout = () => {
     setShowPaymentInfoModal(true);
@@ -754,12 +790,13 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.35 }}
-              className={`w-full ${
-                showPitch 
-                  ? 'max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 items-start' 
-                  : 'max-w-md my-auto'
-              }`}
+              className={`w-full flex flex-col items-center gap-6 ${showPitch ? 'max-w-6xl' : 'max-w-md my-auto'}`}
             >
+              <div className={`w-full ${
+                showPitch 
+                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 items-start' 
+                  : ''
+              }`}>
               {/* Pitch Column: On mobile order-1 (first on top), on desktop lg:order-1 (left column) */}
               {showPitch && (
                 <div className="lg:col-span-7 order-1 space-y-4 sm:space-y-5 p-5 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b]/95 border border-white/5 shadow-2xl backdrop-blur-md flex flex-col justify-between">
@@ -1020,6 +1057,91 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 </div>
               </div>
               </div>
+              </div>
+
+              {/* Admin-Approved Real User Feedbacks Showcase (Pre-Login Public Section) */}
+              {approvedFeedbacks.length > 0 && (() => {
+                const avgScore =
+                  approvedFeedbacks.reduce((acc, item) => acc + (Number(item.rating) || 5), 0) /
+                  approvedFeedbacks.length;
+                return (
+                  <div className="w-full rounded-3xl bg-[#090e1b]/95 border border-white/10 p-5 sm:p-6 shadow-2xl space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-3.5">
+                      <div className="space-y-0.5">
+                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
+                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                          <span>Avaliações Reais de Quem Usa</span>
+                        </span>
+                        <h3 className="font-display font-black text-base sm:text-lg text-white tracking-tight">
+                          Feedbacks Aprovados pela Comunidade FinançasPro
+                        </h3>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs font-bold text-slate-300 bg-slate-950/70 border border-white/10 px-3 py-1.5 rounded-xl shrink-0 self-start sm:self-auto">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        <span className="font-mono text-white">{avgScore.toFixed(1)} / 5.0</span>
+                        <span className="text-slate-500">•</span>
+                        <span className="text-[11px] text-slate-400">
+                          {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação' : 'avaliações'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className={`grid gap-3.5 ${showPitch ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
+                      {approvedFeedbacks.map((fb) => {
+                        const dateMs = Date.parse(fb.reviewedAt || fb.createdAt || '');
+                        const formattedMonth = !Number.isNaN(dateMs)
+                          ? new Date(dateMs).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+                          : '';
+                        return (
+                          <div
+                            key={fb.id}
+                            className="p-4 rounded-2xl bg-slate-950/60 border border-white/8 hover:border-amber-500/30 transition-all flex flex-col justify-between gap-3"
+                          >
+                            <div className="space-y-2.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-0.5">
+                                  {[1, 2, 3, 4, 5].map((n) => (
+                                    <Star
+                                      key={n}
+                                      className={`w-3.5 h-3.5 ${
+                                        n <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-700'
+                                      }`}
+                                    />
+                                  ))}
+                                </div>
+                                <Quote className="w-4 h-4 text-indigo-400/50 shrink-0" />
+                              </div>
+
+                              <p className="text-xs text-slate-200 leading-relaxed font-normal">
+                                &ldquo;{fb.message}&rdquo;
+                              </p>
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/5 text-[10.5px]">
+                              <div className="min-w-0">
+                                <span className="font-bold text-white block truncate">
+                                  {fb.authorName}
+                                </span>
+                                {fb.userPlanLabel && (
+                                  <span className="text-emerald-400/90 font-semibold text-[10px]">
+                                    {fb.userPlanLabel}
+                                  </span>
+                                )}
+                              </div>
+                              {formattedMonth && (
+                                <span className="text-slate-500 font-mono text-[10px] shrink-0">
+                                  {formattedMonth}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </motion.div>
           )}
         </AnimatePresence>

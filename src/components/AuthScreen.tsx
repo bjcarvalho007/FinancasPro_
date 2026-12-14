@@ -5,7 +5,7 @@ import {
   createUserWithEmailAndPassword
 } from 'firebase/auth';
 import { auth, db } from '../firebase';
-import { doc, setDoc, getDocFromServer, collection, query, where, limit, getDocs } from 'firebase/firestore';
+import { doc, setDoc, getDocFromServer, collection, query, where, limit, onSnapshot } from 'firebase/firestore';
 import { 
   Mail, 
   Lock, 
@@ -97,18 +97,17 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const [showPaymentInfoModal, setShowPaymentInfoModal] = useState<boolean>(false);
   const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '3_months' | '6_months'>('1_month');
   const [approvedFeedbacks, setApprovedFeedbacks] = useState<UserFeedback[]>([]);
+  const [showAllFeedbacks, setShowAllFeedbacks] = useState<boolean>(false);
 
   useEffect(() => {
-    let active = true;
-    const loadApprovedFeedbacks = async () => {
-      try {
-        const qFb = query(
-          collection(db, 'user_feedbacks'),
-          where('status', '==', 'approved'),
-          limit(12)
-        );
-        const snap = await getDocs(qFb);
-        if (!active) return;
+    const qFb = query(
+      collection(db, 'user_feedbacks'),
+      where('status', '==', 'approved'),
+      limit(12)
+    );
+    const unsub = onSnapshot(
+      qFb,
+      (snap) => {
         const items: UserFeedback[] = [];
         snap.forEach((docSnap) => {
           const data = docSnap.data() || {};
@@ -119,15 +118,14 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
           const tB = Date.parse(b.reviewedAt || b.createdAt || '') || 0;
           return tB - tA;
         });
-        setApprovedFeedbacks(items.slice(0, 6));
-      } catch {
-        // Silently omit showcase if offline or empty
+        setApprovedFeedbacks(items.slice(0, 8));
+      },
+      (err) => {
+        console.warn('Feedbacks públicos indisponíveis:', err?.message || err);
       }
-    };
-    loadApprovedFeedbacks();
-    return () => {
-      active = false;
-    };
+    );
+
+    return () => unsub();
   }, []);
 
   const handleMercadoPagoCheckout = () => {
@@ -492,40 +490,40 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const salesPitchWhatsappUrl = "https://wa.me/5563992092699?text=Olá!%20Gostaria%20de%20assinar%20o%20FinançasPro%20e%20liberar%20minhas%20credenciais%20de%20acesso.";
 
   return (
-    <div className="min-h-screen w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto">
+    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-20 sm:pb-8 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto overflow-x-hidden overscroll-y-contain">
       
       {/* Upper Navigation Header bar across the access screen */}
-      <div className="w-full max-w-6xl flex flex-wrap items-center justify-between gap-3 py-3 sm:py-4 border-b border-white/5 mb-2 select-none">
-        <div className="flex items-center gap-2.5">
+      <div className="w-full max-w-6xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-4 border-b border-white/5 mb-2 select-none">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <img 
             src="/app_icon.png" 
             alt="FinançasPro Logo" 
-            className="w-9 h-9 rounded-xl object-cover border border-white/10 shrink-0 shadow-lg shadow-emerald-500/5 glow-emerald"
+            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-white/10 shrink-0 shadow-lg shadow-emerald-500/5 glow-emerald"
             referrerPolicy="no-referrer"
           />
-          <div>
-            <span className="font-display font-extrabold text-[16px] sm:text-[17px] tracking-tight text-white leading-none">
+          <div className="min-w-0">
+            <span className="font-display font-extrabold text-[14px] sm:text-[17px] tracking-tight text-white leading-none block truncate">
               FINANÇAS<span className="text-emerald-400 font-black ml-0.5">PRO</span>
             </span>
-            <span className="text-[8.5px] text-slate-500 font-extrabold uppercase tracking-widest block leading-tight mt-0.5">{t('gestaoCaixaSeguro')}</span>
+            <span className="text-[7.5px] sm:text-[8.5px] text-slate-500 font-extrabold uppercase tracking-widest block leading-tight mt-0.5 truncate">{t('gestaoCaixaSeguro')}</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 ml-auto">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {/* Language Selector Dropdown */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-              className="px-2.5 sm:px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10"
+              className="px-2 sm:px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 whitespace-nowrap"
               title={t('selecionarIdioma')}
             >
-              <Globe className="w-4 h-4 text-indigo-400 shrink-0" />
+              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 shrink-0" />
               <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
                 <span>{LANGUAGES.find(l => l.code === lang)?.flag}</span>
                 <span className="hidden sm:inline">{lang.toUpperCase()}</span>
               </span>
-              <ChevronDown className="w-3.5 h-3.5 opacity-60 shrink-0" />
+              <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-60 shrink-0" />
             </button>
 
             <AnimatePresence>
@@ -570,25 +568,28 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
 
           {/* Global Quick Toggle Switch - High Craft */}
           <button
+            type="button"
             onClick={() => {
               setShowPitch(!showPitch);
               setErrorAlert(null);
             }}
-            className={`px-3 sm:px-4 py-2 rounded-xl text-[11px] md:text-xs font-black uppercase tracking-wider transition-all duration-300 flex items-center gap-1.5 sm:gap-2 border cursor-pointer ${
+            className={`px-2.5 sm:px-4 py-2 rounded-xl text-[10.5px] sm:text-xs font-black uppercase tracking-wider transition-all duration-300 flex items-center gap-1.5 sm:gap-2 border cursor-pointer whitespace-nowrap shrink-0 ${
               showPitch 
-                ? 'bg-indigo-600/15 border-indigo-500/30 text-indigo-400 hover:bg-indigo-600/25' 
-                : 'bg-emerald-600/15 border-emerald-500/30 text-emerald-450 hover:bg-emerald-600/25'
+                ? 'bg-indigo-600/15 border-indigo-500/30 text-indigo-300 hover:bg-indigo-600/25' 
+                : 'bg-emerald-600/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-600/25'
             }`}
           >
             {showPitch ? (
               <>
                 <Lock className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('irDiretoAcesso')}</span>
+                <span className="sm:hidden">Acessar</span>
+                <span className="hidden sm:inline">{t('irDiretoAcesso')}</span>
               </>
             ) : (
               <>
                 <Info className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('oQueEComoAdquirir')}</span>
+                <span className="sm:hidden">O que é?</span>
+                <span className="hidden sm:inline">{t('oQueEComoAdquirir')}</span>
               </>
             )}
           </button>
@@ -596,7 +597,9 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
       </div>
 
       {/* Main Responsive Dynamic Content Area */}
-      <div className="w-full max-w-6xl flex flex-col items-center justify-center my-auto py-2 sm:py-4 flex-1">
+      <div className={`w-full max-w-6xl flex flex-col items-center shrink-0 py-2 sm:py-4 ${
+        !showPitch && !isCadastroMode ? 'my-auto justify-center' : 'justify-start lg:my-auto'
+      }`}>
         <AnimatePresence mode="wait">
           {isCadastroMode ? (
             /* ================= VIEW C: PREMIUM REGISTRATION / SIGNUP FORM ================= */
@@ -790,75 +793,75 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.96 }}
               transition={{ duration: 0.35 }}
-              className={`w-full flex flex-col items-center gap-6 ${showPitch ? 'max-w-6xl' : 'max-w-md my-auto'}`}
+              className={`w-full min-w-0 flex flex-col items-center gap-5 sm:gap-6 ${showPitch ? 'max-w-6xl' : 'max-w-md my-auto'}`}
             >
-              <div className={`w-full ${
+              <div className={`w-full min-w-0 ${
                 showPitch 
-                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 lg:gap-8 items-start' 
+                  ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start' 
                   : ''
               }`}>
               {/* Pitch Column: On mobile order-1 (first on top), on desktop lg:order-1 (left column) */}
               {showPitch && (
-                <div className="lg:col-span-7 order-1 space-y-4 sm:space-y-5 p-5 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b]/95 border border-white/5 shadow-2xl backdrop-blur-md flex flex-col justify-between">
+                <div className="lg:col-span-7 order-1 w-full min-w-0 space-y-4 sm:space-y-5 p-4 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b]/95 border border-white/5 shadow-2xl backdrop-blur-md flex flex-col justify-between">
                   {/* Pitch Header */}
-                  <div>
-                    <span className="text-[10px] text-emerald-400 font-extrabold uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full inline-block mb-2.5">
+                  <div className="min-w-0">
+                    <span className="text-[10px] text-emerald-400 font-extrabold uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full inline-block mb-2">
                       {t('plataformaProfissional')}
                     </span>
-                    <h3 className="font-display font-black text-xl sm:text-2xl lg:text-3xl text-white tracking-tight leading-tight">
+                    <h3 className="font-display font-black text-lg sm:text-2xl lg:text-3xl text-white tracking-tight leading-snug text-balance">
                       {t('domineSuasFinancas')}
                     </h3>
-                    <p className="text-xs text-slate-400 mt-1.5 font-normal leading-relaxed">
+                    <p className="text-xs text-slate-300 mt-1.5 font-normal leading-relaxed">
                       {t('pitchDescricao')}
                     </p>
                   </div>
 
-                  {/* Highlights Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/40 border border-white/5 flex gap-3 items-center">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                        <BarChart2 className="w-4.5 h-4.5 text-indigo-400" />
+                  {/* Highlights Grid: compact grouped list on mobile, 2x2 grid on sm+ */}
+                  <div className="rounded-2xl bg-slate-950/45 border border-white/5 divide-y divide-white/5 sm:divide-y-0 sm:bg-transparent sm:border-0 grid grid-cols-1 sm:grid-cols-2 sm:gap-3">
+                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                        <BarChart2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-indigo-400" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('analyticsCompleto')}</h4>
-                        <p className="text-[10px] text-slate-400 leading-normal font-light line-clamp-2">{t('analyticsDesc')}</p>
+                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('analyticsDesc')}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/40 border border-white/5 flex gap-3 items-center">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                        <Coins className="w-4.5 h-4.5 text-emerald-400" />
+                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                        <Coins className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-emerald-400" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('gestaoParcelas')}</h4>
-                        <p className="text-[10px] text-slate-400 leading-normal font-light line-clamp-2">{t('parcelasDesc')}</p>
+                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('parcelasDesc')}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/40 border border-white/5 flex gap-3 items-center">
-                      <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-                        <Target className="w-4.5 h-4.5 text-amber-400" />
+                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
+                        <Target className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-400" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('metasInteligentes')}</h4>
-                        <p className="text-[10px] text-slate-400 leading-normal font-light line-clamp-2">{t('metasDesc')}</p>
+                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('metasDesc')}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-3.5 rounded-2xl bg-slate-950/40 border border-white/5 flex gap-3 items-center">
-                      <div className="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
-                        <ShieldCheck className="w-4.5 h-4.5 text-sky-450" />
+                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
+                        <ShieldCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-sky-400" />
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('segurancaMaxima')}</h4>
-                        <p className="text-[10px] text-slate-400 leading-normal font-light line-clamp-2">{t('segurancaDesc')}</p>
+                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('segurancaDesc')}</p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Call to action card inside pitch */}
-                  <div className="p-4 rounded-2xl bg-emerald-950/20 border border-emerald-500/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="space-y-0.5 max-w-sm">
+                  {/* Call to action card inside pitch (placed right below highlights so it fits visibly on mobile screens) */}
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-emerald-950/25 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="space-y-0.5 sm:max-w-sm min-w-0">
                       <h4 className="text-[10.5px] font-extrabold uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> {t('ofertaPremium')}
                       </h4>
@@ -869,17 +872,123 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     <button
                       type="button"
                       onClick={handleMercadoPagoCheckout}
-                      className="shrink-0 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-2.5 px-4 rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/20 flex items-center justify-center gap-1.5 cursor-pointer border-none"
+                      className="w-full sm:w-auto shrink-0 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 sm:py-2.5 px-4 rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/20 flex items-center justify-center gap-1.5 cursor-pointer border-none"
                     >
                       {t('queroAssinar')}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
+                  {/* Approved Community Feedbacks integrated directly inside "O que é o sistema" */}
+                  {approvedFeedbacks.length > 0 && (() => {
+                    const avgScore =
+                      approvedFeedbacks.reduce((acc, item) => acc + (Number(item.rating) || 5), 0) /
+                      approvedFeedbacks.length;
+                    const visibleItems = showAllFeedbacks
+                      ? approvedFeedbacks
+                      : approvedFeedbacks.slice(0, 2);
+
+                    return (
+                      <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-950/60 border border-amber-500/20 space-y-3 min-w-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="text-[11px] font-black uppercase tracking-wider text-white leading-tight">
+                                Avaliações de Quem Já Usa
+                              </h4>
+                              <span className="text-[10px] text-slate-400 font-medium block">
+                                Experiências reais de usuários
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 text-[10.5px] font-bold bg-slate-900/90 border border-white/10 px-2.5 py-1 rounded-xl shrink-0">
+                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                            <span className="font-mono text-white">{avgScore.toFixed(1)}</span>
+                            <span className="text-slate-500">•</span>
+                            <span className="text-slate-300">
+                              {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação' : 'avaliações'}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          {visibleItems.map((fb) => {
+                            const dateMs = Date.parse(fb.reviewedAt || fb.createdAt || '');
+                            const formattedMonth = !Number.isNaN(dateMs)
+                              ? new Date(dateMs).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
+                              : '';
+                            return (
+                              <div
+                                key={fb.id}
+                                className="p-3 rounded-xl bg-slate-900/75 border border-white/8 hover:border-amber-500/30 transition-all flex flex-col justify-between gap-2 min-w-0"
+                              >
+                                <div className="space-y-1.5 min-w-0">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-0.5">
+                                      {[1, 2, 3, 4, 5].map((n) => (
+                                        <Star
+                                          key={n}
+                                          className={`w-3 h-3 ${
+                                            n <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-700'
+                                          }`}
+                                        />
+                                      ))}
+                                    </div>
+                                    <Quote className="w-3.5 h-3.5 text-indigo-400/50 shrink-0" />
+                                  </div>
+
+                                  <p className="text-[11px] text-slate-200 leading-relaxed font-normal break-words">
+                                    &ldquo;{fb.message}&rdquo;
+                                  </p>
+                                </div>
+
+                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5 text-[10px] min-w-0">
+                                  <div className="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-bold text-white truncate max-w-[130px]">
+                                      {fb.authorName}
+                                    </span>
+                                    {fb.userPlanLabel && (
+                                      <span className="text-emerald-400 font-semibold text-[9.5px] shrink-0">
+                                        • {fb.userPlanLabel}
+                                      </span>
+                                    )}
+                                  </div>
+                                  {formattedMonth && (
+                                    <span className="text-slate-500 font-mono text-[9.5px] shrink-0">
+                                      {formattedMonth}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {approvedFeedbacks.length > 2 && (
+                          <div className="text-center pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => setShowAllFeedbacks((prev) => !prev)}
+                              className="text-[10.5px] font-bold text-amber-400 hover:text-amber-300 cursor-pointer bg-transparent border-none transition-colors"
+                            >
+                              {showAllFeedbacks
+                                ? 'Mostrar menos avaliações'
+                                : `Ver todas as ${approvedFeedbacks.length} avaliações`}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
                   {/* Trust Badge */}
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-white/5 text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                     <span>{t('acessoCorporativoCompleto')}</span>
-                    <span className="flex items-center gap-1.5 text-emerald-450">
+                    <span className="flex items-center gap-1.5 text-emerald-400">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> {t('pagamentoProtegido')}
                     </span>
                   </div>
@@ -887,8 +996,8 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               )}
 
               {/* Login Column: On mobile order-2 (or single view), on desktop lg:order-2 (right column) */}
-              <div className={showPitch ? "lg:col-span-5 order-2 w-full" : "w-full"}>
-                <div className="p-5 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b] border border-white/5 shadow-2xl relative">
+              <div className={showPitch ? "lg:col-span-5 order-2 w-full min-w-0" : "w-full min-w-0"}>
+                <div className="p-4 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b] border border-white/5 shadow-2xl relative">
                   <div className="absolute top-4 right-4 text-emerald-400 animate-pulse">
                     <Sparkles className="w-4 h-4" />
                   </div>
@@ -1059,87 +1168,32 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               </div>
               </div>
 
-              {/* Admin-Approved Real User Feedbacks Showcase (Pre-Login Public Section) */}
-              {approvedFeedbacks.length > 0 && (() => {
+              {/* Compact Teaser when "O que é o sistema" panel is collapsed */}
+              {!showPitch && approvedFeedbacks.length > 0 && (() => {
                 const avgScore =
                   approvedFeedbacks.reduce((acc, item) => acc + (Number(item.rating) || 5), 0) /
                   approvedFeedbacks.length;
                 return (
-                  <div className="w-full rounded-3xl bg-[#090e1b]/95 border border-white/10 p-5 sm:p-6 shadow-2xl space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-3.5">
-                      <div className="space-y-0.5">
-                        <span className="text-[10px] font-extrabold uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
-                          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                          <span>Avaliações Reais de Quem Usa</span>
-                        </span>
-                        <h3 className="font-display font-black text-base sm:text-lg text-white tracking-tight">
-                          Feedbacks Aprovados pela Comunidade FinançasPro
-                        </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowPitch(true)}
+                    className="w-full p-3.5 rounded-2xl bg-[#090e1b]/95 border border-amber-500/25 hover:border-amber-400/50 transition-all flex items-center justify-between gap-3 text-left cursor-pointer shadow-lg"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
+                        <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
                       </div>
-
-                      <div className="flex items-center gap-2 text-xs font-bold text-slate-300 bg-slate-950/70 border border-white/10 px-3 py-1.5 rounded-xl shrink-0 self-start sm:self-auto">
-                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                        <span className="font-mono text-white">{avgScore.toFixed(1)} / 5.0</span>
-                        <span className="text-slate-500">•</span>
-                        <span className="text-[11px] text-slate-400">
-                          {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação' : 'avaliações'}
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold text-white block truncate">
+                          Nota {avgScore.toFixed(1)}/5 • {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação real' : 'avaliações reais'}
+                        </span>
+                        <span className="text-[10.5px] text-amber-300 font-semibold block truncate">
+                          Clique para ver o que é o sistema e os feedbacks
                         </span>
                       </div>
                     </div>
-
-                    <div className={`grid gap-3.5 ${showPitch ? 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3' : 'grid-cols-1'}`}>
-                      {approvedFeedbacks.map((fb) => {
-                        const dateMs = Date.parse(fb.reviewedAt || fb.createdAt || '');
-                        const formattedMonth = !Number.isNaN(dateMs)
-                          ? new Date(dateMs).toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' })
-                          : '';
-                        return (
-                          <div
-                            key={fb.id}
-                            className="p-4 rounded-2xl bg-slate-950/60 border border-white/8 hover:border-amber-500/30 transition-all flex flex-col justify-between gap-3"
-                          >
-                            <div className="space-y-2.5">
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-0.5">
-                                  {[1, 2, 3, 4, 5].map((n) => (
-                                    <Star
-                                      key={n}
-                                      className={`w-3.5 h-3.5 ${
-                                        n <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-700'
-                                      }`}
-                                    />
-                                  ))}
-                                </div>
-                                <Quote className="w-4 h-4 text-indigo-400/50 shrink-0" />
-                              </div>
-
-                              <p className="text-xs text-slate-200 leading-relaxed font-normal">
-                                &ldquo;{fb.message}&rdquo;
-                              </p>
-                            </div>
-
-                            <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-white/5 text-[10.5px]">
-                              <div className="min-w-0">
-                                <span className="font-bold text-white block truncate">
-                                  {fb.authorName}
-                                </span>
-                                {fb.userPlanLabel && (
-                                  <span className="text-emerald-400/90 font-semibold text-[10px]">
-                                    {fb.userPlanLabel}
-                                  </span>
-                                )}
-                              </div>
-                              {formattedMonth && (
-                                <span className="text-slate-500 font-mono text-[10px] shrink-0">
-                                  {formattedMonth}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
+                    <ArrowRight className="w-4 h-4 text-amber-400 shrink-0" />
+                  </button>
                 );
               })()}
             </motion.div>
@@ -1242,7 +1296,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
       )}
 
       {showPaymentInfoModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4">
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -1253,15 +1307,15 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
           <motion.div
             initial={{ scale: 0.95, y: 20 }}
             animate={{ scale: 1, y: 0 }}
-            className="bg-[#0f1524] border border-emerald-500/20 w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-4 text-left max-h-[90vh] overflow-y-auto"
+            className="bg-[#0f1524] border border-emerald-500/20 w-full max-w-md rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-3 sm:space-y-4 text-left max-h-[92dvh] overflow-y-auto overscroll-y-contain"
           >
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                  <Sparkles className="w-5 h-5 text-emerald-400" />
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                  <Sparkles className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-400" />
                 </div>
-                <div>
-                  <h4 className="font-display font-black text-base text-white tracking-tight leading-snug">
+                <div className="min-w-0">
+                  <h4 className="font-display font-black text-sm sm:text-base text-white tracking-tight leading-snug">
                     Planos de Acesso Premium
                   </h4>
                   <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">
@@ -1270,31 +1324,32 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 </div>
               </div>
               <button
+                type="button"
                 onClick={() => setShowPaymentInfoModal(false)}
-                className="p-1 px-2 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-white text-xs cursor-pointer transition-colors"
+                className="p-1.5 px-2.5 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-white text-xs cursor-pointer transition-colors shrink-0"
               >
                 ✕
               </button>
             </div>
 
-            <p className="text-xs text-slate-300 leading-relaxed font-medium">
+            <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed font-medium">
               Selecione o plano desejado para liberar ou renovar seu acesso completo ao FinançasPro sem interrupções:
             </p>
 
             {/* Plan Cards */}
-            <div className="space-y-3">
+            <div className="space-y-2.5 sm:space-y-3 pt-0.5">
               {/* Plano 1 Mês: R$ 11,99 */}
               <button
                 type="button"
                 onClick={() => setSelectedPaymentPlan('1_month')}
-                className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   selectedPaymentPlan === '1_month'
                     ? 'bg-emerald-500/10 border-emerald-500/60 shadow-lg shadow-emerald-500/10'
                     : 'bg-slate-950/60 border-white/10 hover:border-emerald-500/30'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
                       selectedPaymentPlan === '1_month'
                         ? 'border-emerald-500 bg-emerald-500'
@@ -1302,19 +1357,19 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     }`}>
                       {selectedPaymentPlan === '1_month' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white">Plano 1 Mês</span>
-                        <span className="text-[9px] bg-slate-800 text-slate-300 font-bold px-2 py-0.5 rounded-full border border-white/10">30 Dias</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-xs sm:text-sm text-white">Plano 1 Mês</span>
+                        <span className="text-[9px] bg-slate-800 text-slate-300 font-bold px-2 py-0.5 rounded-full border border-white/10 shrink-0">30 Dias</span>
                       </div>
-                      <p className="text-[11px] text-slate-300 mt-0.5">
+                      <p className="text-[10.5px] sm:text-[11px] text-slate-300 mt-0.5">
                         Acesso Premium por 30 dias
                       </p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="text-lg font-black text-emerald-400">R$ 11,99</span>
-                    <span className="text-[10px] text-slate-400 font-semibold block">/ 1 mês</span>
+                    <span className="text-base sm:text-lg font-black text-emerald-400">R$ 11,99</span>
+                    <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-semibold block">/ 1 mês</span>
                   </div>
                 </div>
               </button>
@@ -1323,14 +1378,14 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               <button
                 type="button"
                 onClick={() => setSelectedPaymentPlan('3_months')}
-                className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
                   selectedPaymentPlan === '3_months'
                     ? 'bg-sky-500/10 border-sky-500/70 shadow-lg shadow-sky-500/10'
                     : 'bg-slate-950/60 border-white/10 hover:border-sky-500/30'
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
                       selectedPaymentPlan === '3_months'
                         ? 'border-sky-400 bg-sky-400'
@@ -1338,19 +1393,19 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     }`}>
                       {selectedPaymentPlan === '3_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white">Plano 3 Meses</span>
-                        <span className="text-[9px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30">90 Dias</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-xs sm:text-sm text-white">Plano 3 Meses</span>
+                        <span className="text-[9px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30 shrink-0">90 Dias</span>
                       </div>
-                      <p className="text-[11px] text-slate-300 mt-0.5">
+                      <p className="text-[10.5px] sm:text-[11px] text-slate-300 mt-0.5">
                         Acesso Premium por 90 dias (3 meses)
                       </p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="text-lg font-black text-sky-400">R$ 35,97</span>
-                    <span className="text-[10px] text-slate-400 font-semibold block">/ 3 meses</span>
+                    <span className="text-base sm:text-lg font-black text-sky-400">R$ 35,97</span>
+                    <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-semibold block">/ 3 meses</span>
                   </div>
                 </div>
               </button>
@@ -1359,18 +1414,18 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               <button
                 type="button"
                 onClick={() => setSelectedPaymentPlan('6_months')}
-                className={`w-full p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative mt-1 ${
                   selectedPaymentPlan === '6_months'
                     ? 'bg-amber-500/10 border-amber-500/70 shadow-lg shadow-amber-500/10'
                     : 'bg-slate-950/60 border-white/10 hover:border-amber-500/30'
                 }`}
               >
-                <div className="absolute -top-2.5 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
+                <div className="absolute -top-2.5 right-3 sm:right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
                   🔥 Promocional
                 </div>
 
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5">
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
                     <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
                       selectedPaymentPlan === '6_months'
                         ? 'border-amber-400 bg-amber-400'
@@ -1378,25 +1433,25 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     }`}>
                       {selectedPaymentPlan === '6_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-white">Plano 6 Meses Promocional</span>
-                        <span className="text-[9px] bg-amber-500/20 text-amber-300 font-bold px-2 py-0.5 rounded-full border border-amber-500/30">180 Dias</span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-bold text-xs sm:text-sm text-white">Plano 6 Meses</span>
+                        <span className="text-[9px] bg-amber-500/20 text-amber-300 font-bold px-2 py-0.5 rounded-full border border-amber-500/30 shrink-0">180 Dias</span>
                       </div>
-                      <p className="text-[11px] text-slate-300 mt-0.5">
+                      <p className="text-[10.5px] sm:text-[11px] text-slate-300 mt-0.5">
                         Acesso Premium por 180 dias (6 meses)
                       </p>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <span className="text-lg font-black text-amber-400">R$ 71,94</span>
-                    <span className="text-[10px] text-slate-400 font-semibold block">/ 6 meses</span>
+                    <span className="text-base sm:text-lg font-black text-amber-400">R$ 71,94</span>
+                    <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-semibold block">/ 6 meses</span>
                   </div>
                 </div>
               </button>
             </div>
 
-            <div className="space-y-1.5 pt-1">
+            <div className="space-y-1 pt-0.5">
               <div className="flex items-center gap-2 text-[10.5px] text-slate-200">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 <span>Acesso imediato e completo liberado automaticamente</span>
@@ -1407,11 +1462,11 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               </div>
             </div>
 
-            <div className="flex gap-2.5 text-center text-xs pt-1">
+            <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-2.5 text-center text-xs pt-1">
               <button
                 type="button"
                 onClick={() => setShowPaymentInfoModal(false)}
-                className="flex-1 py-3 rounded-xl bg-slate-900 hover:bg-slate-850 border border-white/10 text-slate-400 font-bold uppercase tracking-wider transition-colors cursor-pointer text-[10px]"
+                className="w-full sm:w-auto sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 font-bold uppercase tracking-wider transition-colors cursor-pointer text-[10.5px]"
               >
                 {t('voltar')}
               </button>
@@ -1419,7 +1474,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 type="button"
                 disabled={checkoutLoading}
                 onClick={() => confirmMercadoPagoCheckout(selectedPaymentPlan)}
-                className={`flex-2 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10px] disabled:opacity-60 disabled:cursor-not-allowed ${
+                className={`w-full sm:flex-1 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10.5px] disabled:opacity-60 disabled:cursor-not-allowed ${
                   selectedPaymentPlan === '6_months'
                     ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
                     : selectedPaymentPlan === '3_months'
@@ -1431,12 +1486,12 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                   {checkoutLoading
                     ? "Carregando..."
                     : selectedPaymentPlan === '6_months'
-                      ? "Ir para o Pagamento • R$ 71,94 (6 Meses)"
+                      ? "Ir para Pagamento • R$ 71,94 (6 Meses)"
                       : selectedPaymentPlan === '3_months'
-                        ? "Ir para o Pagamento • R$ 35,97 (3 Meses)"
-                        : "Ir para o Pagamento • R$ 11,99 (1 Mês)"}
+                        ? "Ir para Pagamento • R$ 35,97 (3 Meses)"
+                        : "Ir para Pagamento • R$ 11,99 (1 Mês)"}
                 </span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
           </motion.div>
@@ -1444,7 +1499,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
       )}
 
       {/* Floating high-converting footer credit note */}
-      <div className="mt-4 text-center select-none text-[10px] text-slate-500 hover:text-slate-400 uppercase tracking-widest font-black transition-all">
+      <div className="mt-4 pb-2 shrink-0 text-center select-none text-[10px] text-slate-500 hover:text-slate-400 uppercase tracking-widest font-black transition-all">
         BJC DESENVOLVIMENTOS • FINANÇASPRO premium
       </div>
     </div>

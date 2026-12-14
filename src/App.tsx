@@ -325,6 +325,54 @@ function MainApp() {
   const [showToast, setShowToast] = useState<boolean>(false);
   const [toastAction, setToastAction] = useState<{ label: string; onClick: () => void } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [launchNotice, setLaunchNotice] = useState<{
+    id: string;
+    txId?: string;
+    kind: 'new' | 'extra' | 'installment';
+    badge: string;
+    title: string;
+    subtitle: string;
+    amount: number;
+  } | null>(null);
+  const [recentlyLaunchedTxId, setRecentlyLaunchedTxId] = useState<string | null>(null);
+  const launchNoticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const recentHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const triggerLaunchNotice = (data: {
+    txId?: string;
+    kind: 'new' | 'extra' | 'installment';
+    badge: string;
+    title: string;
+    subtitle: string;
+    amount: number;
+  }) => {
+    if (launchNoticeTimerRef.current) {
+      clearTimeout(launchNoticeTimerRef.current);
+      launchNoticeTimerRef.current = null;
+    }
+    if (recentHighlightTimerRef.current) {
+      clearTimeout(recentHighlightTimerRef.current);
+      recentHighlightTimerRef.current = null;
+    }
+    setLaunchNotice({ ...data, id: String(Date.now()) });
+    launchNoticeTimerRef.current = setTimeout(() => {
+      setLaunchNotice(null);
+    }, 4200);
+
+    if (data.txId) {
+      setRecentlyLaunchedTxId(data.txId);
+      recentHighlightTimerRef.current = setTimeout(() => {
+        setRecentlyLaunchedTxId(null);
+      }, 8000);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (launchNoticeTimerRef.current) clearTimeout(launchNoticeTimerRef.current);
+      if (recentHighlightTimerRef.current) clearTimeout(recentHighlightTimerRef.current);
+    };
+  }, []);
   const [floatingAlert, setFloatingAlert] = useState<{ id: string; title: string; desc: string; type: string } | null>(null);
   const [expiringBillsList, setExpiringBillsList] = useState<{ item: Transaction; diffInDays: number; isOverdue: boolean }[]>([]);
   const [isExpiringBillsModalOpen, setIsExpiringBillsModalOpen] = useState<boolean>(false);
@@ -2103,7 +2151,25 @@ function MainApp() {
         }
       }
 
-      triggerToast('Gasto registrado com segurança no Firestore!', 'success');
+      if (!isEditingExisting) {
+        const typeDesc = forcePaidState === 'paid'
+          ? 'Lançado e marcado como pago'
+          : data.type === 'fixos'
+            ? 'Conta fixa adicionada com sucesso'
+            : data.type === 'parcelas'
+              ? 'Parcelamento adicionado com sucesso'
+              : 'Gasto variável adicionado com sucesso';
+        triggerLaunchNotice({
+          txId: docId,
+          kind: 'new',
+          badge: 'Lançado Agora',
+          title: data.name,
+          subtitle: typeDesc,
+          amount: data.amount
+        });
+      } else {
+        triggerToast('Gasto atualizado com segurança!', 'success');
+      }
       setEditingTransaction(null);
     } catch (e) {
       handleFirestoreError(e, OperationType.WRITE, path);
@@ -2259,7 +2325,7 @@ function MainApp() {
     const tx = activeMonthTransactions.find(t => t.id === txId);
     if (!tx) return;
     setPayTransactionId(txId);
-    const pendingVal = tx.amount - (tx.paid_amount || 0);
+    const pendingVal = Math.max(0, tx.amount - (tx.paid_amount || 0));
     setConfirmValueStr(formatCurrency(pendingVal));
     setIsPayOpen(true);
   };
@@ -4646,6 +4712,103 @@ function MainApp() {
       {/* Right Content Container */}
       <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden relative">
 
+      {/* Animated Launch Confirmation Card (New expense, Extra expense summed, or Installment launched) */}
+      <AnimatePresence>
+        {launchNotice && (
+          <motion.div
+            key={launchNotice.id}
+            initial={{ opacity: 0, y: -32, scale: 0.9, x: '-50%' }}
+            animate={{ opacity: 1, y: 16, scale: 1, x: '-50%' }}
+            exit={{ opacity: 0, y: -24, scale: 0.94, x: '-50%' }}
+            transition={{ type: 'spring', stiffness: 420, damping: 28, mass: 0.85 }}
+            className={`fixed top-0 left-1/2 z-[125] w-[min(92vw,420px)] rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-xl ${
+              theme === 'light'
+                ? 'bg-white/95 border-emerald-200 text-slate-900 shadow-emerald-900/15'
+                : 'bg-[#0f172a]/95 border-emerald-500/35 text-white shadow-black/60'
+            }`}
+          >
+            <div className="p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="relative shrink-0">
+                <motion.div
+                  initial={{ scale: 0.4, rotate: -25 }}
+                  animate={{ scale: [0.4, 1.18, 1], rotate: 0 }}
+                  transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+                  className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30"
+                >
+                  <CheckCircle2 className="w-6 h-6" />
+                </motion.div>
+                <motion.span
+                  initial={{ scale: 0.8, opacity: 0.8 }}
+                  animate={{ scale: 1.7, opacity: 0 }}
+                  transition={{ duration: 0.85, ease: 'easeOut' }}
+                  className="absolute inset-0 rounded-2xl border-2 border-emerald-400 pointer-events-none"
+                />
+              </div>
+
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 mb-0.5">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/15 text-emerald-500 border border-emerald-500/25">
+                    <Sparkles className="w-2.5 h-2.5" />
+                    {launchNotice.badge}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-display font-extrabold text-sm truncate leading-tight">
+                    {launchNotice.title}
+                  </p>
+                  <span className="font-mono tabular-nums font-black text-sm text-emerald-500 shrink-0">
+                    {displayCurrency(launchNotice.amount)}
+                  </span>
+                </div>
+                <p className={`text-[11px] truncate mt-0.5 ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'}`}>
+                  {launchNotice.subtitle}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-1 shrink-0">
+                {launchNotice.txId && activeMonthTransactions.some(t => t.id === launchNotice.txId) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = activeMonthTransactions.find(t => t.id === launchNotice.txId);
+                      setLaunchNotice(null);
+                      if (target) handleOpenDetail(target);
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider cursor-pointer border transition-colors ${
+                      theme === 'light'
+                        ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+                        : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/25'
+                    }`}
+                  >
+                    Ver
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setLaunchNotice(null)}
+                  aria-label="Fechar aviso de lançamento"
+                  className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                    theme === 'light' ? 'hover:bg-slate-100 text-slate-400' : 'hover:bg-white/10 text-slate-400'
+                  }`}
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className={`h-1 w-full ${theme === 'light' ? 'bg-slate-100' : 'bg-white/5'}`}>
+              <motion.div
+                initial={{ scaleX: 1 }}
+                animate={{ scaleX: 0 }}
+                transition={{ duration: 4.2, ease: 'linear' }}
+                style={{ transformOrigin: 'left' }}
+                className="h-full w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500"
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Dynamic Animated Toast with Optional Undo */}
       <AnimatePresence>
         {showToast && (
@@ -6163,7 +6326,8 @@ function MainApp() {
                           const tx = item.tx;
                           const categoryObj = activeMonthCategoryList.find(c => c.value === tx.cat) || { icon: '📦', label: tx.cat || 'Outros' };
                           const remDue = tx.amount - (tx.paid_amount || 0);
-                          const isPaid = remDue <= 0;
+                          const isPaid = remDue <= 0.009;
+                          const isRecentlyLaunched = recentlyLaunchedTxId === tx.id || recentlyLaunchedTxId === tx.masterId;
 
                           if (tabLayout === 'lista') {
                             return (
@@ -6175,9 +6339,13 @@ function MainApp() {
                                 transition={{ duration: 0.3 }}
                                 onClick={() => handleOpenDetail(tx)}
                                 className={`p-3 rounded-2xl border flex flex-col gap-2 transition-all cursor-pointer group ${
-                                  theme === 'light' 
-                                    ? 'bg-white border-slate-200/80 hover:border-indigo-300 hover:shadow-xs' 
-                                    : 'bg-white/2 border border-white/5 hover:border-indigo-500/30'
+                                  isRecentlyLaunched
+                                    ? theme === 'light'
+                                      ? 'bg-emerald-50/70 border-emerald-400 ring-2 ring-emerald-500/25 shadow-md shadow-emerald-500/10'
+                                      : 'bg-emerald-500/10 border-emerald-500/50 ring-2 ring-emerald-500/25 shadow-md shadow-emerald-500/10'
+                                    : theme === 'light' 
+                                      ? 'bg-white border-slate-200/80 hover:border-indigo-300 hover:shadow-xs' 
+                                      : 'bg-white/2 border border-white/5 hover:border-indigo-500/30'
                                 }`}
                               >
                                 <div className="flex items-center justify-between gap-2.5 w-full animate-fadeIn">
@@ -6194,6 +6362,11 @@ function MainApp() {
                                         }`}>
                                           {tx.name}
                                         </h4>
+                                        {isRecentlyLaunched && (
+                                          <span className="text-[8px] shrink-0 font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500 text-white animate-pulse">
+                                            Recente
+                                          </span>
+                                        )}
                                         {isPaid && <span className="text-emerald-450 font-sans font-black text-xs shrink-0">✓</span>}
                                         {tx.type === 'fixos' && (
                                           <span className="text-[8.5px] shrink-0 font-extrabold uppercase px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/10">Fixo</span>
@@ -6298,9 +6471,13 @@ function MainApp() {
                               viewport={{ once: true, margin: '-10px' }}
                               transition={{ duration: 0.18 }}
                               className={`p-4 rounded-3xl border flex flex-col gap-3.5 transition-all ${
-                                theme === 'light' 
-                                  ? 'bg-white border-slate-200/80 hover:border-indigo-100 hover:shadow-sm' 
-                                  : 'bg-white/2 border border-white/5 hover:border-white/10'
+                                isRecentlyLaunched
+                                  ? theme === 'light'
+                                    ? 'bg-emerald-50/60 border-emerald-400 ring-2 ring-emerald-500/25 shadow-md shadow-emerald-500/10'
+                                    : 'bg-emerald-500/10 border-emerald-500/50 ring-2 ring-emerald-500/25 shadow-md shadow-emerald-500/10'
+                                  : theme === 'light' 
+                                    ? 'bg-white border-slate-200/80 hover:border-indigo-100 hover:shadow-sm' 
+                                    : 'bg-white/2 border border-white/5 hover:border-white/10'
                               }`}
                             >
                               <div className="flex items-center justify-between gap-2.5 sm:gap-4 w-full">
@@ -6317,6 +6494,11 @@ function MainApp() {
                                       }`}>
                                         {tx.name}
                                       </h4>
+                                      {isRecentlyLaunched && (
+                                        <span className="text-[8.5px] shrink-0 font-black uppercase px-2 py-0.5 rounded-full bg-emerald-500 text-white animate-pulse">
+                                          Recente
+                                        </span>
+                                      )}
                                       {isPaid && <span className="text-emerald-450 font-sans text-xs font-black shrink-0">✓</span>}
                                       {tx.type === 'fixos' && (
                                         <span className="text-[9.5px] shrink-0 font-extrabold uppercase px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Fixo</span>
@@ -6458,7 +6640,14 @@ function MainApp() {
                                         setCelebratedTx({ name: tx.name, amount: totalOriginalBase });
                                         setShowCelebrationModal(true);
                                       } else {
-                                        triggerToast(`Pagamento de ${formatCurrency(newVal)} lançado com sucesso!`, 'success');
+                                        triggerLaunchNotice({
+                                          txId: tx.id,
+                                          kind: 'installment',
+                                          badge: 'Parcela Lançada',
+                                          title: tx.name,
+                                          subtitle: idxStr ? `Parcela ${idxStr} lançada como paga` : 'Pagamento da parcela lançado',
+                                          amount: newVal
+                                        });
                                       }
                                     } catch (err) {
                                       handleFirestoreError(err, OperationType.UPDATE, path);
@@ -6632,7 +6821,14 @@ function MainApp() {
                                           updatedAt: new Date().toISOString()
                                         }, { merge: true });
 
-                                        triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado ao saldo devedor e somado à parcela deste mês (${formatCurrency(currentMonthNewAmount)})!`, 'success');
+                                        triggerLaunchNotice({
+                                          txId: targetDocId,
+                                          kind: 'extra',
+                                          badge: 'Gasto Somado',
+                                          title: masterTx.name,
+                                          subtitle: `Somado à parcela deste mês (Nova parcela: ${formatCurrency(currentMonthNewAmount)})`,
+                                          amount: valueToAdd
+                                        });
                                       } 
                                       // 3. Se o usuário escolheu somar na parcela do mês seguinte
                                       else if (mode === 'next') {
@@ -6661,11 +6857,25 @@ function MainApp() {
                                           updatedAt: new Date().toISOString()
                                         }, { merge: true });
 
-                                        triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado ao saldo devedor e somado à parcela do mês seguinte (${formatCurrency(nextMonthNewAmount)})!`, 'success');
+                                        triggerLaunchNotice({
+                                          txId: tx.id,
+                                          kind: 'extra',
+                                          badge: 'Gasto Somado',
+                                          title: masterTx.name,
+                                          subtitle: `Somado à parcela do próximo mês (${formatCurrency(nextMonthNewAmount)})`,
+                                          amount: valueToAdd
+                                        });
                                       } 
                                       // 4. Se escolheu apenas somar no saldo devedor
                                       else {
-                                        triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado apenas ao saldo devedor com sucesso!`, 'success');
+                                        triggerLaunchNotice({
+                                          txId: tx.id,
+                                          kind: 'extra',
+                                          badge: 'Saldo Atualizado',
+                                          title: masterTx.name,
+                                          subtitle: 'Gasto extra somado ao saldo devedor total',
+                                          amount: valueToAdd
+                                        });
                                       }
 
                                       setExtraGastoInputs(prev => ({ ...prev, [masterId]: '' }));
@@ -6855,53 +7065,55 @@ function MainApp() {
                                       </div>
                                     </div>
                                     
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-t border-dashed border-white/5 pt-3">
-                                      <div className="space-y-0.5">
-                                        <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${theme === 'light' ? 'text-indigo-600' : 'text-indigo-400'}`}>
-                                          {t('quantoDesejaPagar', 'Quanto deseja pagar este mês?')}
-                                        </span>
-                                        <span className="text-[9.5px] text-slate-500 leading-tight block">
-                                          {t('digiteValorLancar', 'Digite o valor e clique no botão Lançar ou tecle Enter')}
-                                        </span>
-                                      </div>
-                                      
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <div className={`relative rounded-xl border ${
-                                          theme === 'light' ? 'bg-slate-50 border-slate-205 focus-within:border-indigo-400' : 'bg-slate-950/40 border-white/5 focus-within:border-indigo-500'
-                                        } transition-all px-3.5 py-2 flex items-center shadow-inner`}>
-                                          <input
-                                            type="text"
-                                            inputMode="numeric"
-                                            placeholder="R$ 0,00"
-                                            value={
-                                              installmentInputs[tx.id] !== undefined
-                                                ? installmentInputs[tx.id]
-                                                : "R$ 0,00"
-                                            }
-                                            onChange={(e) => {
-                                              const masked = handleMaskMoney(e.target.value);
-                                              setInstallmentInputs(prev => ({ ...prev, [tx.id]: masked }));
-                                            }}
-                                            onKeyDown={(e) => {
-                                              if (e.key === 'Enter') {
-                                                e.preventDefault();
-                                                handleLancarPagamento();
-                                              }
-                                            }}
-                                            className={`w-32 bg-transparent text-right font-mono font-bold text-xs focus:outline-none p-0 leading-none ${
-                                              theme === 'light' ? 'text-slate-800' : 'text-slate-150'
-                                            }`}
-                                          />
+                                    {!isPaid && (
+                                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 border-t border-dashed border-white/5 pt-3">
+                                        <div className="space-y-0.5">
+                                          <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${theme === 'light' ? 'text-indigo-600' : 'text-indigo-400'}`}>
+                                            {t('quantoDesejaPagar', 'Quanto deseja pagar este mês?')}
+                                          </span>
+                                          <span className="text-[9.5px] text-slate-500 leading-tight block">
+                                            {t('digiteValorLancar', 'Digite o valor e clique no botão Lançar ou tecle Enter')}
+                                          </span>
                                         </div>
-                                        <button
-                                          onClick={handleLancarPagamento}
-                                          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md shadow-indigo-600/15 active:scale-95 flex items-center gap-1.5 shrink-0 border-none"
-                                        >
-                                          <span>🚀</span>
-                                          <span>{t('lancar', 'Lançar')}</span>
-                                        </button>
+                                        
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <div className={`relative rounded-xl border ${
+                                            theme === 'light' ? 'bg-slate-50 border-slate-205 focus-within:border-indigo-400' : 'bg-slate-950/40 border-white/5 focus-within:border-indigo-500'
+                                          } transition-all px-3.5 py-2 flex items-center shadow-inner`}>
+                                            <input
+                                              type="text"
+                                              inputMode="numeric"
+                                              placeholder="R$ 0,00"
+                                              value={
+                                                installmentInputs[tx.id] !== undefined
+                                                  ? installmentInputs[tx.id]
+                                                  : "R$ 0,00"
+                                              }
+                                              onChange={(e) => {
+                                                const masked = handleMaskMoney(e.target.value);
+                                                setInstallmentInputs(prev => ({ ...prev, [tx.id]: masked }));
+                                              }}
+                                              onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                  e.preventDefault();
+                                                  handleLancarPagamento();
+                                                }
+                                              }}
+                                              className={`w-32 bg-transparent text-right font-mono font-bold text-xs focus:outline-none p-0 leading-none ${
+                                                theme === 'light' ? 'text-slate-800' : 'text-slate-150'
+                                              }`}
+                                            />
+                                          </div>
+                                          <button
+                                            onClick={handleLancarPagamento}
+                                            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md shadow-indigo-600/15 active:scale-95 flex items-center gap-1.5 shrink-0 border-none"
+                                          >
+                                            <span>🚀</span>
+                                            <span>{t('lancar', 'Lançar')}</span>
+                                          </button>
+                                        </div>
                                       </div>
-                                    </div>
+                                    )}
                                   </div>
                                 );
                               })()}
@@ -7282,7 +7494,14 @@ function MainApp() {
                     setCelebratedTx({ name: tx.name, amount: totalOriginalBase });
                     setShowCelebrationModal(true);
                   } else {
-                    triggerToast(`Pagamento de ${formatCurrency(newVal)} lançado com sucesso!`, 'success');
+                    triggerLaunchNotice({
+                      txId: tx.id,
+                      kind: 'installment',
+                      badge: 'Parcela Lançada',
+                      title: tx.name,
+                      subtitle: idxStr ? `Parcela ${idxStr} lançada como paga` : 'Pagamento da parcela lançado',
+                      amount: newVal
+                    });
                   }
                 } catch (err) {
                   handleFirestoreError(err, OperationType.UPDATE, path);
@@ -7433,7 +7652,14 @@ function MainApp() {
                       installmentsCount: masterTx.installmentsCount,
                       updatedAt: new Date().toISOString()
                     }, { merge: true });
-                    triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado ao saldo devedor e somado à parcela deste mês (${formatCurrency(currentMonthNewAmount)})!`, 'success');
+                    triggerLaunchNotice({
+                      txId: targetDocId,
+                      kind: 'extra',
+                      badge: 'Gasto Somado',
+                      title: masterTx.name,
+                      subtitle: `Somado à parcela deste mês (Nova parcela: ${formatCurrency(currentMonthNewAmount)})`,
+                      amount: valueToAdd
+                    });
                   } else if (mode === 'next') {
                     const existingNextTx = transactions.find(t =>
                       (t.masterId === masterId || t.id === masterId) &&
@@ -7458,9 +7684,23 @@ function MainApp() {
                       createdAt: new Date().toISOString(),
                       updatedAt: new Date().toISOString()
                     }, { merge: true });
-                    triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado ao saldo devedor e somado à parcela do mês seguinte (${formatCurrency(nextMonthNewAmount)})!`, 'success');
+                    triggerLaunchNotice({
+                      txId: tx.id,
+                      kind: 'extra',
+                      badge: 'Gasto Somado',
+                      title: masterTx.name,
+                      subtitle: `Somado à parcela do próximo mês (${formatCurrency(nextMonthNewAmount)})`,
+                      amount: valueToAdd
+                    });
                   } else {
-                    triggerToast(`Gasto de ${formatCurrency(valueToAdd)} adicionado apenas ao saldo devedor com sucesso!`, 'success');
+                    triggerLaunchNotice({
+                      txId: tx.id,
+                      kind: 'extra',
+                      badge: 'Saldo Atualizado',
+                      title: masterTx.name,
+                      subtitle: 'Gasto extra somado ao saldo devedor total',
+                      amount: valueToAdd
+                    });
                   }
                   setExtraGastoInputs(prev => ({ ...prev, [masterId]: '' }));
                 } catch (err) {
@@ -7625,46 +7865,48 @@ function MainApp() {
                   </div>
                 </div>
 
-                {/* Define Monthly Installment Payment */}
-                <div className={`p-3 rounded-xl border space-y-2 ${
-                  theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
-                }`}>
-                  <div>
-                    <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${theme === 'light' ? 'text-indigo-600' : 'text-indigo-400'}`}>
-                      {t('quantoDesejaPagar', 'Definir valor da parcela este mês')}
-                    </span>
-                    <span className="text-[10px] text-slate-500 block">
-                      Ajusta e liquida o valor da parcela somente deste mês.
-                    </span>
+                {/* Define Monthly Installment Payment (hidden when already paid) */}
+                {!isPaid && (
+                  <div className={`p-3 rounded-xl border space-y-2 ${
+                    theme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-950/50 border-white/10'
+                  }`}>
+                    <div>
+                      <span className={`text-[10px] uppercase tracking-wider font-extrabold block ${theme === 'light' ? 'text-indigo-600' : 'text-indigo-400'}`}>
+                        {t('quantoDesejaPagar', 'Definir valor da parcela este mês')}
+                      </span>
+                      <span className="text-[10px] text-slate-500 block">
+                        Ajusta e liquida o valor da parcela somente deste mês.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        placeholder="R$ 0,00"
+                        value={installmentInputs[tx.id] !== undefined ? installmentInputs[tx.id] : 'R$ 0,00'}
+                        onChange={(e) => setInstallmentInputs(prev => ({ ...prev, [tx.id]: handleMaskMoney(e.target.value) }))}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleLancarPagamento();
+                          }
+                        }}
+                        className={`flex-1 px-3 py-2 rounded-xl border font-mono font-bold text-xs focus:outline-none ${
+                          theme === 'light'
+                            ? 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'
+                            : 'bg-slate-900 border-white/10 text-slate-100 focus:border-indigo-500'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handleLancarPagamento}
+                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shrink-0"
+                      >
+                        🚀 {t('lancar', 'Lançar')}
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      placeholder="R$ 0,00"
-                      value={installmentInputs[tx.id] !== undefined ? installmentInputs[tx.id] : 'R$ 0,00'}
-                      onChange={(e) => setInstallmentInputs(prev => ({ ...prev, [tx.id]: handleMaskMoney(e.target.value) }))}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleLancarPagamento();
-                        }
-                      }}
-                      className={`flex-1 px-3 py-2 rounded-xl border font-mono font-bold text-xs focus:outline-none ${
-                        theme === 'light'
-                          ? 'bg-slate-50 border-slate-200 text-slate-800 focus:border-indigo-400'
-                          : 'bg-slate-900 border-white/10 text-slate-100 focus:border-indigo-500'
-                      }`}
-                    />
-                    <button
-                      type="button"
-                      onClick={handleLancarPagamento}
-                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shrink-0"
-                    >
-                      🚀 {t('lancar', 'Lançar')}
-                    </button>
-                  </div>
-                </div>
+                )}
               </div>
             );
           };
@@ -7824,15 +8066,15 @@ function MainApp() {
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <div>
                         <h4 className="font-display font-extrabold text-xs uppercase tracking-wider">
-                          {isPaid ? 'Situação do Pagamento' : 'Pagar Total ou Pagar um Pouco'}
+                          {isPaid ? 'Pagamento Confirmado' : 'Pagar Total ou Pagar um Pouco'}
                         </h4>
                         <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
                           {isPaid
-                            ? 'Este gasto já está quitado neste mês. Caso precise corrigir, você pode estornar abaixo.'
+                            ? 'Este gasto já foi marcado como pago neste mês. Pagou ou marcou como pago por engano?'
                             : 'Informe o valor que deseja pagar agora (pode ser parcial ou o total restante).'}
                         </p>
                       </div>
-                      {(tx.paid_amount || 0) > 0 && (
+                      {!isPaid && (tx.paid_amount || 0) > 0 && (
                         <button
                           type="button"
                           onClick={handleDetailResetPayment}
@@ -7843,10 +8085,25 @@ function MainApp() {
                           }`}
                         >
                           <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Estornar Pago</span>
+                          <span>Desfazer Pagamento</span>
                         </button>
                       )}
                     </div>
+
+                    {isPaid && (
+                      <button
+                        type="button"
+                        onClick={handleDetailResetPayment}
+                        className={`w-full py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border transition-all active:scale-[0.99] ${
+                          isLight
+                            ? 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200 shadow-xs'
+                            : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/30'
+                        }`}
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>Desfazer Pagamento (Marcar como Pendente)</span>
+                      </button>
+                    )}
 
                     {!isPaid && (
                       <>
@@ -7980,64 +8237,131 @@ function MainApp() {
         recentTransactions={transactions}
       />
 
-      {/* Sub-Modal confirmation download for Payments */}
-      {isPayOpen && (
-        <AnimatePresence>
-          <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsPayOpen(false)}
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md"
-            />
-            
-            <motion.div
-              initial={{ scale: 0.96, y: 24 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.96, y: 24 }}
-              transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-[#0f1524] border border-white/10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4"
-            >
-              <div className="flex justify-center pb-1 sm:hidden">
-                <div className="w-10 h-1 rounded-full bg-white/15" />
-              </div>
+      {/* Sub-Modal confirmation download for Payments / Undo when already paid */}
+      {isPayOpen && (() => {
+        const payTx = activeMonthTransactions.find(t => t.id === payTransactionId);
+        const payTxRem = payTx ? Math.max(0, payTx.amount - (payTx.paid_amount || 0)) : 0;
+        const isPayTxAlreadyPaid = Boolean(payTx && payTxRem <= 0.009);
 
-              <div>
-                <h4 className="font-display font-extrabold text-sm text-white uppercase tracking-wider mb-1">Marcar como Pago</h4>
-                <p className="text-xs text-slate-400">Informe ou parcialize o pagamento de faturas.</p>
-              </div>
+        const handleUndoPayTx = async () => {
+          if (!payTx || !user) return;
+          const previousTxBackup = { ...payTx };
+          const path = `transactions/${payTx.id}`;
+          try {
+            await setDoc(doc(db, 'transactions', payTx.id), {
+              ...payTx,
+              paid_amount: 0,
+              paid_at: '',
+              updatedAt: new Date().toISOString()
+            });
+            setIsPayOpen(false);
+            setPayTransactionId(null);
+            triggerToast('Pagamento desfeito! O gasto voltou para pendente.', 'success', {
+              label: 'Restaurar',
+              onClick: async () => {
+                try {
+                  await setDoc(doc(db, 'transactions', payTx.id), previousTxBackup);
+                } catch (undoErr) {
+                  handleFirestoreError(undoErr, OperationType.UPDATE, path);
+                }
+              }
+            });
+          } catch (err) {
+            handleFirestoreError(err, OperationType.UPDATE, path);
+          }
+        };
 
-              <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Valor do Pagamento (R$)</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={confirmValueStr}
-                  onChange={(e) => setConfirmValueStr(handleMaskMoney(e.target.value))}
-                  className="w-full bg-slate-950/60 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-100 text-sm px-4 py-3 rounded-xl font-mono tabular-nums"
-                />
-              </div>
+        return (
+          <AnimatePresence>
+            <div className="fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-0 sm:p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsPayOpen(false)}
+                className="fixed inset-0 bg-slate-950/80 backdrop-blur-md"
+              />
+              
+              <motion.div
+                initial={{ scale: 0.96, y: 24 }}
+                animate={{ scale: 1, y: 0 }}
+                exit={{ scale: 0.96, y: 24 }}
+                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                className="bg-[#0f1524] border border-white/10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4"
+              >
+                <div className="flex justify-center pb-1 sm:hidden">
+                  <div className="w-10 h-1 rounded-full bg-white/15" />
+                </div>
 
-              <div className="flex gap-3">
-                <button
-                  id="modal-confirm-pay-btn"
-                  onClick={handleApplyPayment}
-                  className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-[11px] uppercase tracking-wider transition-colors cursor-pointer"
-                >
-                  Marcar como Pago
-                </button>
-                <button
-                  onClick={() => setIsPayOpen(false)}
-                  className="px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-slate-400 hover:text-white text-[11px] font-bold cursor-pointer"
-                >
-                  Voltar
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        </AnimatePresence>
-      )}
+                {isPayTxAlreadyPaid && payTx ? (
+                  <>
+                    <div>
+                      <h4 className="font-display font-extrabold text-sm text-emerald-400 uppercase tracking-wider mb-1">
+                        Gasto Já Marcado como Pago
+                      </h4>
+                      <p className="text-xs text-slate-300 leading-relaxed">
+                        <strong>{payTx.name}</strong> ({displayCurrency(payTx.amount)}) já está quitado neste mês. Marcou como pago por engano?
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={handleUndoPayTx}
+                        className="w-full py-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        <span>Desfazer Pagamento</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsPayOpen(false)}
+                        className="w-full py-2.5 rounded-xl bg-slate-900 border border-white/15 text-slate-400 hover:text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Voltar
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <h4 className="font-display font-extrabold text-sm text-white uppercase tracking-wider mb-1">Marcar como Pago</h4>
+                      <p className="text-xs text-slate-400">Informe ou parcialize o pagamento de faturas.</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Valor do Pagamento (R$)</label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={confirmValueStr}
+                        onChange={(e) => setConfirmValueStr(handleMaskMoney(e.target.value))}
+                        className="w-full bg-slate-950/60 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-slate-100 text-sm px-4 py-3 rounded-xl font-mono tabular-nums"
+                      />
+                    </div>
+
+                    <div className="flex gap-3">
+                      <button
+                        id="modal-confirm-pay-btn"
+                        onClick={handleApplyPayment}
+                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-[11px] uppercase tracking-wider transition-colors cursor-pointer"
+                      >
+                        Marcar como Pago
+                      </button>
+                      <button
+                        onClick={() => setIsPayOpen(false)}
+                        className="px-4 py-3 rounded-xl bg-slate-900 border border-white/15 text-slate-400 hover:text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Voltar
+                      </button>
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            </div>
+          </AnimatePresence>
+        );
+      })()}
 
       {/* Central de Ganhos: Renda Mensal e Ganhos Extras */}
       <GanhosModal
@@ -9134,128 +9458,194 @@ function MainApp() {
                   )}
                 </div>
 
-                {quickInstallmentTxId && (
-                  <>
-                    <div>
-                      <label className="block text-[10px] font-bold text-yellow-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
-                        💡 Valor da Parcela deste Mês
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="R$ 0,00"
-                        value={quickInstallmentValueStr}
-                        onChange={(e) => {
-                          let numeric = e.target.value.replace(/\D/g, "");
-                          if (!numeric) {
-                            setQuickInstallmentValueStr("");
-                            return;
-                          }
-                          const valFloat = parseFloat(numeric) / 100;
-                          setQuickInstallmentValueStr(formatCurrency(valFloat));
-                        }}
-                        className={`w-full border text-sm px-4 py-3.5 rounded-xl transition-all font-mono font-bold ${
+                {quickInstallmentTxId && (() => {
+                  const selectedQuickTx = activeMonthTransactions.find(t => t.id === quickInstallmentTxId);
+                  const isQuickPaid = Boolean(selectedQuickTx && (selectedQuickTx.amount - (selectedQuickTx.paid_amount || 0)) <= 0.009);
+
+                  if (isQuickPaid && selectedQuickTx) {
+                    return (
+                      <div className="space-y-3 pt-2">
+                        <div className={`p-3.5 rounded-2xl border ${
                           theme === 'light'
-                            ? 'bg-slate-50 border-yellow-500/30 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 text-yellow-600'
-                            : 'bg-slate-950/50 border-yellow-500/20 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 text-yellow-450'
-                        }`}
-                      />
-                      <p className="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
-                        Defina o valor real que será pago este mês. O sistema atualizará os cálculos de débitos automaticamente.
-                      </p>
-                    </div>
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300'
+                        }`}>
+                          <p className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                            <span>Parcela já quitada neste mês</span>
+                          </p>
+                          <p className="text-[11px] opacity-85 mt-1 leading-relaxed">
+                            Valor pago: <strong>{displayCurrency(selectedQuickTx.paid_amount || selectedQuickTx.amount)}</strong>
+                            {selectedQuickTx.paid_at ? ` em ${selectedQuickTx.paid_at}` : ''}. Marcada como paga por engano?
+                          </p>
+                        </div>
 
-                    <div className="grid grid-cols-2 gap-3 pt-4">
-                      <button
-                        onClick={async () => {
-                          const val = handleParseMoney(quickInstallmentValueStr);
-                          if (val <= 0) {
-                            triggerToast('Por favor, digite um valor maior que zero!', 'error');
-                            return;
-                          }
-                          const targetTx = activeMonthTransactions.find(t => t.id === quickInstallmentTxId);
-                          if (!targetTx) return;
-
-                          const updatedTx = {
-                            ...targetTx,
-                            amount: val,
-                            paid_amount: 0,
-                            paid_at: '',
-                            updatedAt: new Date().toISOString()
-                          };
-
-                          try {
-                            await setDoc(doc(db, 'transactions', targetTx.id), updatedTx);
-                            triggerToast('Valor da parcela atualizado com sucesso (Pagar Depois)!', 'success');
-                            setIsQuickInstallmentOpen(false);
-                          } catch (err) {
-                            handleFirestoreError(err, OperationType.UPDATE, `transactions/${targetTx.id}`);
-                          }
-                        }}
-                        className={`py-3.5 rounded-2xl text-[10.5px] font-black uppercase tracking-wider transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 border ${
-                          theme === 'light'
-                            ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
-                            : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/5'
-                        }`}
-                      >
-                        ⏳ Pagar Depois
-                      </button>
-
-                      <button
-                        onClick={async () => {
-                          const val = handleParseMoney(quickInstallmentValueStr);
-                          if (val <= 0) {
-                            triggerToast('Por favor, digite um valor maior que zero!', 'error');
-                            return;
-                          }
-                          const targetTx = activeMonthTransactions.find(t => t.id === quickInstallmentTxId);
-                          if (!targetTx) return;
-
-                          const updatedTx = {
-                            ...targetTx,
-                            amount: val,
-                            paid_amount: val,
-                            paid_at: new Date().toLocaleDateString('pt-BR') + ' às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
-                            updatedAt: new Date().toISOString()
-                          };
-
-                          try {
-                            await setDoc(doc(db, 'transactions', targetTx.id), updatedTx);
-                            
-                            // Verificar se é a última parcela do parcelamento
-                            const masterId = targetTx.masterId || targetTx.id;
-                            const masterTx = transactions.find(t => t.id === masterId) || targetTx;
-                            const totalOriginalBase = masterTx.total_parcelado || masterTx.amount || 0;
-                            const totalExtraGasto = masterTx.extra_gasto || 0;
-                            const totalOriginal = totalOriginalBase + totalExtraGasto;
-                            
-                            const totalPaidAcrossMonths = transactions
-                              .filter(t => t.type === 'parcelas' && (t.id === masterId || t.masterId === masterId))
-                              .reduce((sum, t) => sum + (t.paid_amount || 0), 0) + (val - (targetTx.paid_amount || 0));
-                              
-                            const totalDevedorRestante = Math.max(0, totalOriginal - totalPaidAcrossMonths);
-                            const idxStr = getInstallmentIndex(targetTx, currentMonthKey) || '';
-                            const isLastIdx = idxStr ? (idxStr.split('/')[0] === idxStr.split('/')[1] || idxStr.split('/')[0] === String(targetTx.installmentsCount)) : false;
-
-                            if (isLastIdx || totalDevedorRestante <= 0.05) {
-                              setCelebratedTx({ name: targetTx.name, amount: totalOriginalBase });
-                              setShowCelebrationModal(true);
-                            } else {
-                              triggerToast('Lançamento da parcela pago com sucesso!', 'success');
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await setDoc(doc(db, 'transactions', selectedQuickTx.id), {
+                                ...selectedQuickTx,
+                                paid_amount: 0,
+                                paid_at: '',
+                                updatedAt: new Date().toISOString()
+                              });
+                              setQuickInstallmentValueStr(formatCurrency(selectedQuickTx.amount));
+                              triggerToast('Pagamento da parcela desfeito! Agora você pode lançar novamente se desejar.', 'success');
+                            } catch (err) {
+                              handleFirestoreError(err, OperationType.UPDATE, `transactions/${selectedQuickTx.id}`);
                             }
-                            
-                            setIsQuickInstallmentOpen(false);
-                          } catch (err) {
-                            handleFirestoreError(err, OperationType.UPDATE, `transactions/${targetTx.id}`);
-                          }
-                        }}
-                        className="py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-450 text-white font-black text-[10.5px] uppercase tracking-wider rounded-2xl transition-all cursor-pointer shadow-lg shadow-emerald-500/15 flex items-center justify-center gap-1.5 border-none"
-                      >
-                        ✅ Marcar como Pago
-                      </button>
-                    </div>
-                  </>
-                )}
+                          }}
+                          className={`w-full py-3.5 rounded-2xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer border transition-all ${
+                            theme === 'light'
+                              ? 'bg-white hover:bg-rose-50 text-rose-600 border-rose-200'
+                              : 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border-rose-500/30'
+                          }`}
+                        >
+                          <RotateCcw className="w-4 h-4" />
+                          <span>Desfazer Pagamento</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <>
+                      <div>
+                        <label className="block text-[10px] font-bold text-yellow-500 uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                          💡 Valor da Parcela deste Mês
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="R$ 0,00"
+                          value={quickInstallmentValueStr}
+                          onChange={(e) => {
+                            let numeric = e.target.value.replace(/\D/g, "");
+                            if (!numeric) {
+                              setQuickInstallmentValueStr("");
+                              return;
+                            }
+                            const valFloat = parseFloat(numeric) / 100;
+                            setQuickInstallmentValueStr(formatCurrency(valFloat));
+                          }}
+                          className={`w-full border text-sm px-4 py-3.5 rounded-xl transition-all font-mono font-bold ${
+                            theme === 'light'
+                              ? 'bg-slate-50 border-yellow-500/30 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 text-yellow-600'
+                              : 'bg-slate-950/50 border-yellow-500/20 focus:border-yellow-500 focus:ring-1 focus:ring-yellow-500 text-yellow-450'
+                          }`}
+                        />
+                        <p className="text-[10px] text-slate-400 mt-1.5 leading-relaxed">
+                          Defina o valor real que será pago este mês. O sistema atualizará os cálculos de débitos automaticamente.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-3 pt-4">
+                        <button
+                          onClick={async () => {
+                            const val = handleParseMoney(quickInstallmentValueStr);
+                            if (val <= 0) {
+                              triggerToast('Por favor, digite um valor maior que zero!', 'error');
+                              return;
+                            }
+                            const targetTx = activeMonthTransactions.find(t => t.id === quickInstallmentTxId);
+                            if (!targetTx) return;
+
+                            const updatedTx = {
+                              ...targetTx,
+                              amount: val,
+                              paid_amount: 0,
+                              paid_at: '',
+                              updatedAt: new Date().toISOString()
+                            };
+
+                            try {
+                              await setDoc(doc(db, 'transactions', targetTx.id), updatedTx);
+                              triggerLaunchNotice({
+                                txId: targetTx.id,
+                                kind: 'installment',
+                                badge: 'Valor Lançado',
+                                title: targetTx.name,
+                                subtitle: 'Parcela do mês atualizada (Aguardando pagamento)',
+                                amount: val
+                              });
+                              setIsQuickInstallmentOpen(false);
+                            } catch (err) {
+                              handleFirestoreError(err, OperationType.UPDATE, `transactions/${targetTx.id}`);
+                            }
+                          }}
+                          className={`py-3.5 rounded-2xl text-[10.5px] font-black uppercase tracking-wider transition-all cursor-pointer text-center flex items-center justify-center gap-1.5 border ${
+                            theme === 'light'
+                              ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                              : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/5'
+                          }`}
+                        >
+                          ⏳ Pagar Depois
+                        </button>
+
+                        <button
+                          onClick={async () => {
+                            const val = handleParseMoney(quickInstallmentValueStr);
+                            if (val <= 0) {
+                              triggerToast('Por favor, digite um valor maior que zero!', 'error');
+                              return;
+                            }
+                            const targetTx = activeMonthTransactions.find(t => t.id === quickInstallmentTxId);
+                            if (!targetTx) return;
+
+                            const updatedTx = {
+                              ...targetTx,
+                              amount: val,
+                              paid_amount: val,
+                              paid_at: new Date().toLocaleDateString('pt-BR') + ' às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+                              updatedAt: new Date().toISOString()
+                            };
+
+                            try {
+                              await setDoc(doc(db, 'transactions', targetTx.id), updatedTx);
+                              
+                              // Verificar se é a última parcela do parcelamento
+                              const masterId = targetTx.masterId || targetTx.id;
+                              const masterTx = transactions.find(t => t.id === masterId) || targetTx;
+                              const totalOriginalBase = masterTx.total_parcelado || masterTx.amount || 0;
+                              const totalExtraGasto = masterTx.extra_gasto || 0;
+                              const totalOriginal = totalOriginalBase + totalExtraGasto;
+                              
+                              const totalPaidAcrossMonths = transactions
+                                .filter(t => t.type === 'parcelas' && (t.id === masterId || t.masterId === masterId))
+                                .reduce((sum, t) => sum + (t.paid_amount || 0), 0) + (val - (targetTx.paid_amount || 0));
+                                
+                              const totalDevedorRestante = Math.max(0, totalOriginal - totalPaidAcrossMonths);
+                              const idxStr = getInstallmentIndex(targetTx, currentMonthKey) || '';
+                              const isLastIdx = idxStr ? (idxStr.split('/')[0] === idxStr.split('/')[1] || idxStr.split('/')[0] === String(targetTx.installmentsCount)) : false;
+
+                              if (isLastIdx || totalDevedorRestante <= 0.05) {
+                                setCelebratedTx({ name: targetTx.name, amount: totalOriginalBase });
+                                setShowCelebrationModal(true);
+                              } else {
+                                triggerLaunchNotice({
+                                  txId: targetTx.id,
+                                  kind: 'installment',
+                                  badge: 'Parcela Lançada',
+                                  title: targetTx.name,
+                                  subtitle: idxStr ? `Parcela ${idxStr} lançada como paga` : 'Pagamento da parcela lançado',
+                                  amount: val
+                                });
+                              }
+                              
+                              setIsQuickInstallmentOpen(false);
+                            } catch (err) {
+                              handleFirestoreError(err, OperationType.UPDATE, `transactions/${targetTx.id}`);
+                            }
+                          }}
+                          className="py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-450 text-white font-black text-[10.5px] uppercase tracking-wider rounded-2xl transition-all cursor-pointer shadow-lg shadow-emerald-500/15 flex items-center justify-center gap-1.5 border-none"
+                        >
+                          ✅ Marcar como Pago
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             </motion.div>
           </div>

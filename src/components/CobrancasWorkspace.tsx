@@ -495,118 +495,72 @@ export default function CobrancasWorkspace({
     >
       {/* Top Full-Screen Bar */}
       <header
-        className={`shrink-0 border-b backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3 ${
+        className={`shrink-0 border-b backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3.5 ${
           isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101d]/95 border-white/10'
         }`}
       >
-        <div className="max-w-7xl mx-auto">
-          {/* Primary Header Row: Back Button + Title on Left | Month Filter (md+) & Nova Cobrança CTA on Right */}
-          <div className="flex items-center justify-between gap-2.5 sm:gap-4">
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Voltar"
-                title="Voltar"
-                className={`h-10 w-10 sm:w-auto sm:px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
-                  isLight
-                    ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
-                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
-                }`}
-              >
-                <ArrowLeft className="w-4 h-4 shrink-0" />
-                <span className="hidden sm:inline whitespace-nowrap">Voltar</span>
-              </button>
+        <div className="max-w-7xl mx-auto space-y-3">
+          {/* Primary Header Row: Back Button + Balanced Readable Title */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Voltar"
+              title="Voltar"
+              className={`h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+                isLight
+                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+              }`}
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline whitespace-nowrap">Voltar</span>
+            </button>
 
-              <div className={`hidden sm:block h-5 w-px shrink-0 ${isLight ? 'bg-slate-200' : 'bg-white/10'}`} />
-
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
-                  <HandCoins className="w-4.5 h-4.5" />
-                </div>
-                <h1 className="font-display font-extrabold text-sm sm:text-lg tracking-tight truncate">
-                  Cobranças &amp; Valores a Receber
+            <div className="flex items-center justify-center gap-2.5 min-w-0 flex-1 px-1">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
+                <HandCoins className="w-5 h-5" />
+              </div>
+              <div className="min-w-0 text-left sm:text-center">
+                <h1 className="font-display font-black text-base sm:text-xl tracking-tight leading-tight text-balance">
+                  Cobranças e Valores a Receber
                 </h1>
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 shrink-0">
-              {/* Desktop Month Switcher */}
-              <div
-                className={`hidden md:flex items-center gap-1 h-10 px-1.5 rounded-xl border ${
-                  isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900/90 border-white/10'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => onChangeMonth(-1)}
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                    isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
-                  }`}
-                  aria-label="Mês anterior"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-2 text-xs font-bold capitalize min-w-[120px] text-center inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
-                  <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>{formatMonthKey(currentMonthKey)}</span>
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onChangeMonth(1)}
-                  className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                    isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
-                  }`}
-                  aria-label="Próximo mês"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={openCreateModal}
-                className="h-10 bg-amber-600 hover:bg-amber-500 text-white font-bold px-3.5 sm:px-4 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-sm transition-all active:scale-[0.98] whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4 shrink-0" />
-                <span>Nova Cobrança</span>
-              </button>
-            </div>
+            {/* Right balance spacer so title stays visually centered on sm+ without squeezing mobile */}
+            <div className="hidden sm:block sm:w-[88px] shrink-0" aria-hidden="true" />
           </div>
 
-          {/* Mobile Month Filter Bar (clean dedicated sub-row on < md so header never wraps awkwardly) */}
+          {/* Centered Month Filter Bar (All viewports) */}
           <div
-            className={`md:hidden mt-2.5 pt-2.5 border-t flex items-center justify-between gap-2 ${
+            className={`pt-2.5 border-t flex items-center justify-center ${
               isLight ? 'border-slate-200/80' : 'border-white/10'
             }`}
           >
-            <span className={`text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-              <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-              <span>Mês de referência</span>
-            </span>
-
             <div
-              className={`flex items-center gap-1 h-9 px-1 rounded-xl border ${
-                isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900 border-white/10'
+              className={`inline-flex items-center gap-1 h-10 px-1.5 rounded-xl border ${
+                isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900/90 border-white/10'
               }`}
             >
               <button
                 type="button"
                 onClick={() => onChangeMonth(-1)}
-                className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
                   isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
                 }`}
                 aria-label="Mês anterior"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2 text-xs font-bold capitalize min-w-[116px] text-center whitespace-nowrap">
-                {formatMonthKey(currentMonthKey)}
+              <span className="px-3 text-xs sm:text-sm font-bold capitalize min-w-[140px] sm:min-w-[160px] text-center inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>{formatMonthKey(currentMonthKey)}</span>
               </span>
               <button
                 type="button"
                 onClick={() => onChangeMonth(1)}
-                className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
                   isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
                 }`}
                 aria-label="Próximo mês"
@@ -619,7 +573,7 @@ export default function CobrancasWorkspace({
       </header>
 
       {/* Main Scrollable Workspace */}
-      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
+      <main className="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-24">
         <div className="max-w-7xl mx-auto space-y-5">
           {/* KPI Summary Strip */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -2062,6 +2016,24 @@ export default function CobrancasWorkspace({
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Floating Nova Cobrança Button (Unobtrusive bottom-right, hidden when modals are active) */}
+      <AnimatePresence>
+        {!isFormOpen && !payingCobranca && !whatsappCobranca && !deletingCobranca && (
+          <motion.button
+            type="button"
+            initial={{ opacity: 0, scale: 0.9, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.9, y: 16 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+            onClick={openCreateModal}
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] h-11 sm:h-12 px-4 sm:px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-[0_12px_28px_rgba(245,158,11,0.35)] border border-amber-300/60 transition-all active:scale-95 whitespace-nowrap shrink-0"
+          >
+            <Plus className="w-4 h-4 stroke-[2.75] shrink-0" />
+            <span>Nova Cobrança</span>
+          </motion.button>
         )}
       </AnimatePresence>
     </div>

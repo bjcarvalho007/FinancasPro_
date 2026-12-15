@@ -4,8 +4,9 @@ import { auth, db } from '../firebase';
 import { 
   ShieldCheck, Crown, Users, UserCheck, UserX, Search, Mail, Copy, Check, 
   Calendar, Sparkles, Clock, TrendingUp, Edit3, Zap, RefreshCw, Send,
-  AlertTriangle, Filter, History, Laptop, Smartphone, Monitor, Globe, Activity, ChevronRight, X,
-  Trash2, BellRing, UserPlus, CheckCheck, UserMinus, Megaphone, MessageSquareHeart, Star
+  AlertTriangle, History, Smartphone, Monitor, Globe, Activity, ChevronRight, X,
+  Trash2, BellRing, CheckCheck, UserMinus, Megaphone, MessageSquareHeart, Star,
+  ArrowLeft, ArrowUpDown
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AppBroadcast, UserFeedback } from '../types';
@@ -56,11 +57,14 @@ export default function AdminPanel({
   const [usersList, setUsersList] = useState<UserProfileData[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'premium' | 'free' | 'expiring' | 'inactive' | 'recent_login'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'premium' | 'free' | 'expiring' | 'inactive'>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'recent_login' | 'expiring_soon' | 'name'>('newest');
   const [copiedEmail, setCopiedEmail] = useState<string | null>(null);
 
-  // Admin Sub-Tabs, Broadcasts & Feedbacks State
-  const [adminSubTab, setAdminSubTab] = useState<'users' | 'broadcasts' | 'feedbacks' | 'emails'>('users');
+  // Admin Sub-Tabs, Notifications Hub, Broadcasts & Feedbacks State
+  const [adminSubTab, setAdminSubTab] = useState<'users' | 'notifications' | 'feedbacks' | 'emails'>('users');
+  const [notifSubView, setNotifSubView] = useState<'alerts' | 'broadcasts'>('alerts');
+  const [alertFilter, setAlertFilter] = useState<'all' | 'unread' | 'new_user' | 'user_feedback'>('all');
   const [broadcasts, setBroadcasts] = useState<AppBroadcast[]>([]);
   const [userFeedbacks, setUserFeedbacks] = useState<UserFeedback[]>([]);
 
@@ -80,7 +84,6 @@ export default function AdminPanel({
     createdAt: string;
     readAt?: string;
   }>>([]);
-  const [showAdminNotifsPanel, setShowAdminNotifsPanel] = useState<boolean>(true);
 
   // Edit Modal State
   const [editingUser, setEditingUser] = useState<UserProfileData | null>(null);
@@ -97,8 +100,8 @@ export default function AdminPanel({
   const [modalEmailCategory, setModalEmailCategory] = useState<'all' | AdminEmailCategory>('all');
   const [modalPromoNote, setModalPromoNote] = useState<string>('');
 
-  // Login History Modal State
-  const [selectedUserForLogs, setSelectedUserForLogs] = useState<UserProfileData | null>(null);
+  // Full-Screen User Details & Login History State
+  const [selectedUserDetail, setSelectedUserDetail] = useState<UserProfileData | null>(null);
   const [selectedUserLogs, setSelectedUserLogs] = useState<Array<{
     id: string;
     timestamp: string;
@@ -110,15 +113,26 @@ export default function AdminPanel({
   }>>([]);
   const [loadingLogs, setLoadingLogs] = useState<boolean>(false);
 
-  // Stream login history when a user is selected
+  // Keep selectedUserDetail synced with live usersList updates
   useEffect(() => {
-    if (!selectedUserForLogs) {
+    if (!selectedUserDetail) return;
+    const updated = usersList.find(
+      (u) => u.email.toLowerCase().trim() === selectedUserDetail.email.toLowerCase().trim()
+    );
+    if (updated && updated !== selectedUserDetail) {
+      setSelectedUserDetail(updated);
+    }
+  }, [usersList, selectedUserDetail]);
+
+  // Stream login history when a user is clicked for full-screen details
+  useEffect(() => {
+    if (!selectedUserDetail) {
       setSelectedUserLogs([]);
       return;
     }
 
     setLoadingLogs(true);
-    const u = selectedUserForLogs;
+    const u = selectedUserDetail;
 
     // Se for um usuário real do Firestore (não sintético vip_)
     if (u.uid && !u.uid.startsWith('vip_')) {
@@ -200,7 +214,7 @@ export default function AdminPanel({
       setSelectedUserLogs(fallbackList);
       setLoadingLogs(false);
     }
-  }, [selectedUserForLogs]);
+  }, [selectedUserDetail?.uid, selectedUserDetail?.lastLoginAt, selectedUserDetail?.createdAt]);
 
   // Helper to parse any date format (Firestore Timestamp, ISO, Brazilian DD/MM/YYYY, or timestamp number)
   const parseDateToMs = (val: any): number | null => {
@@ -782,7 +796,16 @@ export default function AdminPanel({
     [adminNotifications]
   );
 
-  // Filtered users list
+  const filteredAdminNotifications = useMemo(() => {
+    return adminNotifications.filter((n) => {
+      if (alertFilter === 'unread') return !n.read;
+      if (alertFilter === 'new_user') return n.type !== 'user_feedback';
+      if (alertFilter === 'user_feedback') return n.type === 'user_feedback';
+      return true;
+    });
+  }, [adminNotifications, alertFilter]);
+
+  // Filtered and sorted users list
   const filteredUsers = useMemo(() => {
     const list = usersList.filter((u) => {
       const searchLower = searchTerm.toLowerCase().trim();
@@ -805,14 +828,29 @@ export default function AdminPanel({
       return true;
     });
 
-    if (statusFilter === 'recent_login') {
-      return [...list].sort((a, b) => {
-        return getLastLoginTimeMs(b) - getLastLoginTimeMs(a);
+    const sorted = [...list];
+    if (sortBy === 'recent_login') {
+      sorted.sort((a, b) => getLastLoginTimeMs(b) - getLastLoginTimeMs(a));
+    } else if (sortBy === 'expiring_soon') {
+      sorted.sort((a, b) => {
+        const dA = calculateDaysRemaining(a.dataVencimento) ?? 999999;
+        const dB = calculateDaysRemaining(b.dataVencimento) ?? 999999;
+        return dA - dB;
+      });
+    } else if (sortBy === 'name') {
+      sorted.sort((a, b) =>
+        (a.username || a.email).localeCompare(b.username || b.email, 'pt-BR')
+      );
+    } else {
+      sorted.sort((a, b) => {
+        const dateA = a.createdAt ? parseDateToMs(a.createdAt) || 0 : 0;
+        const dateB = b.createdAt ? parseDateToMs(b.createdAt) || 0 : 0;
+        return dateB - dateA;
       });
     }
 
-    return list;
-  }, [usersList, searchTerm, statusFilter]);
+    return sorted;
+  }, [usersList, searchTerm, statusFilter, sortBy]);
 
   // Copy email helper
   const handleCopyEmail = (email: string) => {
@@ -972,6 +1010,9 @@ export default function AdminPanel({
       setUsersList((prev) =>
         prev.filter((item) => item.email.toLowerCase().trim() !== targetEmailLower)
       );
+      if (selectedUserDetail?.email.toLowerCase().trim() === targetEmailLower) {
+        setSelectedUserDetail(null);
+      }
       showToast(`Usuário ${userToDelete.email} e seus dados foram removidos com sucesso!`, 'success');
       setUserToDelete(null);
     } catch (err) {
@@ -1194,16 +1235,19 @@ export default function AdminPanel({
           <div className="shrink-0 flex items-center gap-2 flex-wrap">
             <button
               type="button"
-              onClick={() => setShowAdminNotifsPanel((prev) => !prev)}
+              onClick={() => {
+                setAdminSubTab('notifications');
+                setNotifSubView('alerts');
+              }}
               className={`px-3.5 py-2.5 rounded-2xl border font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-md ${
                 unreadAdminNotifications.length > 0
                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border-emerald-400/40 text-emerald-200'
                   : 'bg-white/10 hover:bg-white/15 border-white/15 text-white'
               }`}
-              title="Mostrar ou ocultar alertas de novos cadastros e feedbacks"
+              title="Abrir central de notificações"
             >
-              <BellRing className={`w-4 h-4 ${unreadAdminNotifications.length > 0 ? 'text-emerald-300 animate-bounce' : 'text-indigo-300'}`} />
-              <span>Alertas</span>
+              <BellRing className={`w-4 h-4 ${unreadAdminNotifications.length > 0 ? 'text-emerald-300' : 'text-indigo-300'}`} />
+              <span>Notificações</span>
               {unreadAdminNotifications.length > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black leading-none">
                   {unreadAdminNotifications.length}
@@ -1212,6 +1256,7 @@ export default function AdminPanel({
             </button>
 
             <button
+              type="button"
               onClick={handleRefresh}
               disabled={loading}
               className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-md disabled:opacity-50"
@@ -1225,32 +1270,32 @@ export default function AdminPanel({
       </div>
 
       {/* Admin Workspace Sub-Navigation Tabs */}
-      <div className={`p-2 rounded-2xl border flex flex-wrap gap-1.5 ${
+      <div className={`p-1.5 rounded-2xl border grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 ${
         currentTheme === 'light' ? 'bg-white border-slate-200 shadow-xs' : 'bg-slate-900/80 border-white/10'
       }`}>
         {[
           {
             id: 'users' as const,
             label: `Usuários (${metrics.total})`,
-            icon: <Users className="w-3.5 h-3.5" />,
+            icon: <Users className="w-3.5 h-3.5 shrink-0" />,
             badge: 0
           },
           {
-            id: 'broadcasts' as const,
-            label: `Notificações aos Usuários (${broadcasts.filter((b) => b.active).length})`,
-            icon: <Megaphone className="w-3.5 h-3.5" />,
-            badge: 0
+            id: 'notifications' as const,
+            label: 'Notificações',
+            icon: <BellRing className="w-3.5 h-3.5 shrink-0" />,
+            badge: unreadAdminNotifications.length
           },
           {
             id: 'feedbacks' as const,
-            label: 'Feedbacks & Tela Inicial',
-            icon: <MessageSquareHeart className="w-3.5 h-3.5" />,
+            label: 'Feedbacks',
+            icon: <MessageSquareHeart className="w-3.5 h-3.5 shrink-0" />,
             badge: userFeedbacks.filter((f) => f.status === 'pending').length
           },
           {
             id: 'emails' as const,
-            label: `E-mails Prontos (${ADMIN_EMAIL_TEMPLATES.length})`,
-            icon: <Mail className="w-3.5 h-3.5" />,
+            label: `E-mails (${ADMIN_EMAIL_TEMPLATES.length})`,
+            icon: <Mail className="w-3.5 h-3.5 shrink-0" />,
             badge: 0
           }
         ].map((tab) => {
@@ -1260,7 +1305,7 @@ export default function AdminPanel({
               key={tab.id}
               type="button"
               onClick={() => setAdminSubTab(tab.id)}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-all cursor-pointer ${
+              className={`px-3.5 py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center sm:justify-start gap-2 transition-all cursor-pointer ${
                 active
                   ? 'bg-indigo-600 text-white shadow-md'
                   : currentTheme === 'light'
@@ -1269,9 +1314,9 @@ export default function AdminPanel({
               }`}
             >
               {tab.icon}
-              <span>{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
               {tab.badge > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black leading-none">
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black leading-none shrink-0">
                   {tab.badge}
                 </span>
               )}
@@ -1280,169 +1325,246 @@ export default function AdminPanel({
         })}
       </div>
 
-      {/* Admin Real-Time Alerts Panel (New Signups + User Feedback Responses) */}
-      <AnimatePresence>
-        {showAdminNotifsPanel && adminNotifications.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            className={`p-5 rounded-3xl border space-y-3.5 shadow-lg ${
+      {adminSubTab === 'notifications' ? (
+        <div className="space-y-5">
+          {/* Unified Notifications Hub Switcher */}
+          <div
+            className={`p-2 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
               currentTheme === 'light'
-                ? 'bg-white border-emerald-200 text-slate-900'
-                : 'bg-slate-900/85 border-emerald-500/25 text-white'
+                ? 'bg-white border-slate-200 text-slate-900'
+                : 'bg-slate-900/80 border-white/10 text-white'
             }`}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
-                  <BellRing className="w-4.5 h-4.5" />
+            <div className="grid grid-cols-2 sm:flex gap-1.5 w-full sm:w-auto">
+              <button
+                type="button"
+                onClick={() => setNotifSubView('alerts')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  notifSubView === 'alerts'
+                    ? 'bg-emerald-600 text-white shadow-md'
+                    : currentTheme === 'light'
+                    ? 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    : 'bg-slate-950/70 text-slate-300 hover:bg-white/5'
+                }`}
+              >
+                <BellRing className="w-3.5 h-3.5 shrink-0" />
+                <span>Alertas Recebidos</span>
+                {unreadAdminNotifications.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-white text-emerald-700 text-[10px] font-black leading-none">
+                    {unreadAdminNotifications.length}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setNotifSubView('broadcasts')}
+                className={`px-4 py-2.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  notifSubView === 'broadcasts'
+                    ? 'bg-indigo-600 text-white shadow-md'
+                    : currentTheme === 'light'
+                    ? 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    : 'bg-slate-950/70 text-slate-300 hover:bg-white/5'
+                }`}
+              >
+                <Megaphone className="w-3.5 h-3.5 shrink-0" />
+                <span>Enviar aos Usuários ({broadcasts.filter((b) => b.active).length})</span>
+              </button>
+            </div>
+          </div>
+
+          {notifSubView === 'alerts' ? (
+            <div
+              className={`p-5 sm:p-6 rounded-3xl border space-y-4 shadow-lg ${
+                currentTheme === 'light'
+                  ? 'bg-white border-slate-200 text-slate-900'
+                  : 'bg-slate-900/85 border-white/10 text-white'
+              }`}
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
+                    <BellRing className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-display font-black text-base flex items-center gap-2 flex-wrap">
+                      <span>Central de Alertas do Admin</span>
+                      {unreadAdminNotifications.length > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
+                          {unreadAdminNotifications.length} não lido{unreadAdminNotifications.length > 1 ? 's' : ''}
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-xs text-slate-400">
+                      Todos os avisos de novos cadastros e respostas de feedback organizados em um só lugar.
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <h3 className="font-display font-black text-sm flex items-center gap-2">
-                    <span>Alertas do Admin (Cadastros & Feedbacks)</span>
-                    {unreadAdminNotifications.length > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-black">
-                        {unreadAdminNotifications.length} não lido{unreadAdminNotifications.length > 1 ? 's' : ''}
-                      </span>
-                    )}
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Notificações automáticas de novas contas criadas e respostas de feedback enviadas pelos usuários.
-                  </p>
-                </div>
+
+                {unreadAdminNotifications.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleMarkAllNotificationsRead}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shrink-0"
+                  >
+                    <CheckCheck className="w-4 h-4" />
+                    <span>Marcar todas como lidas</span>
+                  </button>
+                )}
               </div>
 
-              {unreadAdminNotifications.length > 0 && (
-                <button
-                  type="button"
-                  onClick={handleMarkAllNotificationsRead}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-                >
-                  <CheckCheck className="w-3.5 h-3.5" />
-                  <span>Marcar todas como lidas</span>
-                </button>
-              )}
-            </div>
-
-            <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-              {adminNotifications.slice(0, 15).map((notif) => {
-                const isFeedbackAlert = notif.type === 'user_feedback';
-                return (
-                  <div
-                    key={notif.id}
-                    className={`p-3 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 transition-all ${
-                      notif.read
-                        ? currentTheme === 'light'
-                          ? 'bg-slate-50 border-slate-200 opacity-75'
-                          : 'bg-slate-950/50 border-white/5 opacity-75'
-                        : isFeedbackAlert
-                        ? currentTheme === 'light'
-                          ? 'bg-amber-50/75 border-amber-300 shadow-xs'
-                          : 'bg-amber-950/25 border-amber-500/35 shadow-xs'
+              {/* Alert Type Filters */}
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { id: 'all' as const, label: `Todas (${adminNotifications.length})` },
+                  { id: 'unread' as const, label: `Não lidas (${unreadAdminNotifications.length})` },
+                  { id: 'new_user' as const, label: `Novos Cadastros (${adminNotifications.filter((n) => n.type !== 'user_feedback').length})` },
+                  { id: 'user_feedback' as const, label: `Feedbacks (${adminNotifications.filter((n) => n.type === 'user_feedback').length})` }
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setAlertFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                      alertFilter === f.id
+                        ? 'bg-indigo-600 border-indigo-500 text-white shadow-sm'
                         : currentTheme === 'light'
-                        ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
-                        : 'bg-emerald-950/25 border-emerald-500/30 shadow-xs'
+                        ? 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                        : 'bg-slate-950 border-white/10 text-slate-400 hover:text-white'
                     }`}
                   >
-                    <div className="min-w-0 space-y-0.5 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {!notif.read && (
-                          <span className={`w-2 h-2 rounded-full animate-pulse shrink-0 ${isFeedbackAlert ? 'bg-amber-400' : 'bg-emerald-400'}`} />
-                        )}
-                        <span className="font-bold text-xs truncate">
-                          {notif.username ? `${notif.username} (${notif.userEmail})` : notif.userEmail}
-                        </span>
-                        {isFeedbackAlert ? (
-                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/35 flex items-center gap-1">
-                            <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                            <span>Feedback ({notif.rating || 5}★)</span>
-                          </span>
-                        ) : (
-                          <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
-                            {notif.planType === 'Trial' ? 'Teste Grátis 5d' : notif.planType || 'Cadastro'}
-                          </span>
-                        )}
-                      </div>
-                      {isFeedbackAlert && notif.feedbackPreview && (
-                        <p className="text-xs italic text-slate-300 line-clamp-2">
-                          &ldquo;{notif.feedbackPreview}&rdquo;
-                        </p>
-                      )}
-                      <p className="text-[10.5px] text-slate-400 font-mono">
-                        {isFeedbackAlert ? 'Respondido em' : 'Cadastrado em'} {formatDateTime(notif.createdAt) || notif.createdAt}
-                      </p>
-                    </div>
+                    {f.label}
+                  </button>
+                ))}
+              </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {isFeedbackAlert ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!notif.read) handleMarkNotificationRead(notif.id);
-                            setAdminSubTab('feedbacks');
-                          }}
-                          className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all"
-                          title="Abrir fila de aprovação de feedbacks"
-                        >
-                          <MessageSquareHeart className="w-3.5 h-3.5" />
-                          <span>Avaliar / Aceitar</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            handleSendTemplateEmail(
-                              notif.userEmail,
-                              'new_user_welcome',
-                              notif.username
-                            )
-                          }
-                          className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-[10.5px] font-bold flex items-center gap-1 cursor-pointer transition-all"
-                          title="Abrir modelo de boas-vindas para este novo usuário"
-                        >
-                          <Send className="w-3 h-3" />
-                          <span>Boas-vindas</span>
-                        </button>
-                      )}
-
-                      {!notif.read && (
-                        <button
-                          type="button"
-                          onClick={() => handleMarkNotificationRead(notif.id)}
-                          className="p-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 cursor-pointer transition-all"
-                          title="Marcar como lida"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteAdminNotification(notif.id)}
-                        className="p-1.5 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-400 cursor-pointer transition-all"
-                        title="Remover alerta"
+              {filteredAdminNotifications.length === 0 ? (
+                <div className="p-10 text-center rounded-2xl border border-dashed border-white/10 text-slate-400 text-xs space-y-1.5">
+                  <BellRing className="w-7 h-7 mx-auto text-slate-500" />
+                  <p className="font-bold">Nenhuma notificação neste filtro.</p>
+                  <p className="text-[11px] text-slate-500">
+                    Novos cadastros e feedbacks enviados aparecerão aqui automaticamente.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5 max-h-[540px] overflow-y-auto pr-1">
+                  {filteredAdminNotifications.map((notif) => {
+                    const isFeedbackAlert = notif.type === 'user_feedback';
+                    return (
+                      <div
+                        key={notif.id}
+                        className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all ${
+                          notif.read
+                            ? currentTheme === 'light'
+                              ? 'bg-slate-50 border-slate-200 opacity-75'
+                              : 'bg-slate-950/50 border-white/5 opacity-75'
+                            : isFeedbackAlert
+                            ? currentTheme === 'light'
+                              ? 'bg-amber-50/75 border-amber-300 shadow-xs'
+                              : 'bg-amber-950/25 border-amber-500/35 shadow-xs'
+                            : currentTheme === 'light'
+                            ? 'bg-emerald-50/70 border-emerald-300 shadow-xs'
+                            : 'bg-emerald-950/25 border-emerald-500/30 shadow-xs'
+                        }`}
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+                        <div className="min-w-0 space-y-1 flex-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {!notif.read && (
+                              <span className={`w-2 h-2 rounded-full shrink-0 ${isFeedbackAlert ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                            )}
+                            <span className="font-bold text-xs truncate">
+                              {notif.username ? `${notif.username} (${notif.userEmail})` : notif.userEmail}
+                            </span>
+                            {isFeedbackAlert ? (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/35 flex items-center gap-1">
+                                <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                                <span>Feedback ({notif.rating || 5}★)</span>
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold uppercase bg-indigo-500/15 text-indigo-400 border border-indigo-500/25">
+                                {notif.planType === 'Trial' ? 'Teste Grátis 5d' : notif.planType || 'Cadastro'}
+                              </span>
+                            )}
+                          </div>
+                          {isFeedbackAlert && notif.feedbackPreview && (
+                            <p className="text-xs italic text-slate-300 line-clamp-2">
+                              &ldquo;{notif.feedbackPreview}&rdquo;
+                            </p>
+                          )}
+                          <p className="text-[10.5px] text-slate-400 font-mono">
+                            {isFeedbackAlert ? 'Respondido em' : 'Cadastrado em'} {formatDateTime(notif.createdAt) || notif.createdAt}
+                          </p>
+                        </div>
 
-      {adminSubTab === 'broadcasts' ? (
-        <AdminBroadcastsTab
-          mode="broadcasts"
-          currentTheme={currentTheme}
-          adminEmail={adminEmail}
-          broadcasts={broadcasts}
-          feedbacks={userFeedbacks}
-          showToast={showToast}
-        />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {isFeedbackAlert ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!notif.read) handleMarkNotificationRead(notif.id);
+                                setAdminSubTab('feedbacks');
+                              }}
+                              className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all"
+                              title="Abrir fila de aprovação de feedbacks"
+                            >
+                              <MessageSquareHeart className="w-3.5 h-3.5" />
+                              <span>Avaliar</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleSendTemplateEmail(
+                                  notif.userEmail,
+                                  'new_user_welcome',
+                                  notif.username
+                                )
+                              }
+                              className="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-400 text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition-all"
+                              title="Enviar boas-vindas para este novo usuário"
+                            >
+                              <Send className="w-3 h-3" />
+                              <span>Boas-vindas</span>
+                            </button>
+                          )}
+
+                          {!notif.read && (
+                            <button
+                              type="button"
+                              onClick={() => handleMarkNotificationRead(notif.id)}
+                              className="p-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 text-emerald-400 cursor-pointer transition-all"
+                              title="Marcar como lida"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAdminNotification(notif.id)}
+                            className="p-1.5 rounded-xl bg-slate-800/70 hover:bg-rose-500/20 border border-white/10 text-slate-400 hover:text-rose-400 cursor-pointer transition-all"
+                            title="Remover alerta"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <AdminBroadcastsTab
+              mode="broadcasts"
+              currentTheme={currentTheme}
+              adminEmail={adminEmail}
+              broadcasts={broadcasts}
+              feedbacks={userFeedbacks}
+              showToast={showToast}
+            />
+          )}
+        </div>
       ) : adminSubTab === 'feedbacks' ? (
         <AdminBroadcastsTab
           mode="feedbacks"
@@ -1537,115 +1659,90 @@ export default function AdminPanel({
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className={`p-4 rounded-3xl border flex flex-col md:flex-row items-center justify-between gap-3 ${
+      {/* Search, Sort and Filter Toolbar */}
+      <div className={`p-4 rounded-3xl border space-y-3 ${
         currentTheme === 'light'
-          ? 'bg-white border-slate-200'
+          ? 'bg-white border-slate-200 shadow-xs'
           : 'bg-slate-900/90 border-white/10'
       }`}>
-        {/* Search */}
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-slate-400" />
-          <input
-            type="text"
-            placeholder="Buscar por e-mail, nome ou ID..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className={`w-full text-xs pl-10 pr-4 py-2.5 rounded-2xl border transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          {/* Search */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              placeholder="Buscar por e-mail, nome ou ID..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className={`w-full text-xs pl-10 pr-8 py-2.5 rounded-2xl border transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
+                currentTheme === 'light'
+                  ? 'bg-slate-50 border-slate-200 text-slate-800'
+                  : 'bg-slate-950 border-white/10 text-white'
+              }`}
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          {/* Sort Dropdown */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className={`flex items-center gap-1.5 px-3 py-2 rounded-2xl border text-xs w-full sm:w-auto ${
               currentTheme === 'light'
-                ? 'bg-slate-50 border-slate-200 text-slate-800'
-                : 'bg-slate-950 border-white/10 text-white'
-            }`}
-          />
-          {searchTerm && (
-            <button
-              onClick={() => setSearchTerm('')}
-              className="absolute right-3 top-2.5 text-slate-400 hover:text-white text-xs"
-            >
-              ✕
-            </button>
-          )}
+                ? 'bg-slate-50 border-slate-200 text-slate-700'
+                : 'bg-slate-950 border-white/10 text-slate-200'
+            }`}>
+              <ArrowUpDown className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="bg-transparent text-xs font-bold focus:outline-none cursor-pointer w-full"
+                aria-label="Ordenar usuários"
+              >
+                <option value="newest" className="bg-slate-900 text-white">Mais recentes</option>
+                <option value="recent_login" className="bg-slate-900 text-white">Último login</option>
+                <option value="expiring_soon" className="bg-slate-900 text-white">Vencimento próximo</option>
+                <option value="name" className="bg-slate-900 text-white">Nome (A-Z)</option>
+              </select>
+            </div>
+          </div>
         </div>
 
-        {/* Filter Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 w-full md:w-auto">
-          <button
-            onClick={() => setStatusFilter('all')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              statusFilter === 'all'
-                ? 'bg-indigo-600 text-white shadow-md'
-                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
-            }`}
-          >
-            Todos ({metrics.total})
-          </button>
-
-          <button
-            onClick={() => setStatusFilter('premium')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              statusFilter === 'premium'
-                ? 'bg-emerald-600 text-white shadow-md'
-                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
-            }`}
-          >
-            <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Premium ({metrics.premiumCount})</span>
-          </button>
-
-          <button
-            onClick={() => setStatusFilter('free')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              statusFilter === 'free'
-                ? 'bg-amber-600 text-white shadow-md'
-                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
-            }`}
-          >
-            <UserX className="w-3.5 h-3.5 text-amber-400" />
-            <span>Gratuitos ({metrics.freeCount})</span>
-          </button>
-
-          <button
-            onClick={() => setStatusFilter('expiring')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              statusFilter === 'expiring'
-                ? 'bg-rose-600 text-white shadow-md'
-                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5 text-rose-300" />
-            <span>Vencendo ({metrics.expiringSoonCount})</span>
-          </button>
-
-          <button
-            onClick={() => setStatusFilter('inactive')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              statusFilter === 'inactive'
-                ? 'bg-slate-700 text-white shadow-md'
-                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
-            }`}
-            title="Filtrar usuários gratuitos inativos ou com teste expirado para revisão/limpeza"
-          >
-            <UserMinus className="w-3.5 h-3.5 text-slate-300" />
-            <span>Inativos ({metrics.inactiveCount})</span>
-          </button>
-
-          <button
-            onClick={() => setStatusFilter('recent_login')}
-            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-              statusFilter === 'recent_login'
-                ? 'bg-cyan-600 text-white shadow-md'
-                : 'bg-slate-800/40 hover:bg-slate-800 text-slate-400 border border-white/5'
-            }`}
-            title="Ordenar usuários pelo login mais recente"
-          >
-            <Activity className="w-3.5 h-3.5 text-cyan-400" />
-            <span>Último Login ({metrics.total})</span>
-          </button>
+        {/* Status Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/60 dark:border-white/5">
+          {[
+            { id: 'all' as const, label: `Todos (${metrics.total})`, activeClass: 'bg-indigo-600 text-white shadow-sm' },
+            { id: 'premium' as const, label: `Premium (${metrics.premiumCount})`, activeClass: 'bg-emerald-600 text-white shadow-sm' },
+            { id: 'free' as const, label: `Gratuitos (${metrics.freeCount})`, activeClass: 'bg-amber-600 text-white shadow-sm' },
+            { id: 'expiring' as const, label: `Vencendo (${metrics.expiringSoonCount})`, activeClass: 'bg-rose-600 text-white shadow-sm' },
+            { id: 'inactive' as const, label: `Inativos (${metrics.inactiveCount})`, activeClass: 'bg-slate-700 text-white shadow-sm' }
+          ].map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              onClick={() => setStatusFilter(f.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                statusFilter === f.id
+                  ? `${f.activeClass} border-transparent`
+                  : currentTheme === 'light'
+                  ? 'bg-slate-50 hover:bg-slate-100 text-slate-600 border-slate-200'
+                  : 'bg-slate-950/70 hover:bg-slate-800 text-slate-400 border-white/5'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Users Cards / List */}
-      <div className="space-y-3">
+      {/* Compact Clickable Users List (Click any user to open full-screen details) */}
+      <div className="space-y-2.5">
         {loading ? (
           <div className="p-12 text-center text-slate-400 text-xs font-semibold space-y-2">
             <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-400" />
@@ -1662,23 +1759,39 @@ export default function AdminPanel({
             const isExpiredPro = isUserPaymentExpired(u);
             const isExpiringSoon = isPremiumActive && daysRemaining !== null && daysRemaining <= 5;
 
-            // Effective expiration date for Free / Trial accounts (explicit dataVencimento or createdAt + 5 days)
             const effectiveFreeVencimento = u.dataVencimento || (u.createdAt ? new Date((parseDateToMs(u.createdAt) || Date.now()) + 5 * 24 * 60 * 60 * 1000).toISOString() : null);
             const freeDaysRemaining = calculateDaysRemaining(effectiveFreeVencimento || undefined);
             const isFreeTrialActive = !isPremiumActive && !isExpiredPro && freeDaysRemaining !== null && freeDaysRemaining > 0;
+            const inactiveDays = getInactiveDays(u);
+            const isInactive = inactiveDays !== null && inactiveDays >= 15 && !isPremiumActive;
+
+            const summaryLabel = isPremiumActive
+              ? KNOWN_VIP_EMAILS.includes((u.email || '').toLowerCase().trim())
+                ? 'VIP'
+                : daysRemaining !== null
+                ? `${daysRemaining}d restante${daysRemaining > 1 ? 's' : ''}`
+                : 'Premium'
+              : isExpiredPro
+              ? 'Expirada'
+              : isFreeTrialActive && freeDaysRemaining !== null
+              ? `Teste ${freeDaysRemaining}d`
+              : isInactive && inactiveDays !== null
+              ? `Inativo ${inactiveDays}d`
+              : 'Expirado';
 
             return (
-              <div
+              <button
                 key={u.uid}
-                className={`p-4 sm:p-5 rounded-3xl border transition-all flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                type="button"
+                onClick={() => setSelectedUserDetail(u)}
+                className={`w-full text-left p-3.5 sm:p-4 rounded-2xl border transition-all flex items-center justify-between gap-3 cursor-pointer group ${
                   currentTheme === 'light'
-                    ? 'bg-white border-slate-200 shadow-sm hover:border-indigo-300'
-                    : 'bg-slate-900/70 border-white/10 hover:border-indigo-500/40'
+                    ? 'bg-white border-slate-200 shadow-2xs hover:border-indigo-400 hover:bg-indigo-50/30'
+                    : 'bg-slate-900/70 border-white/10 hover:border-indigo-500/50 hover:bg-slate-900'
                 }`}
               >
-                {/* User Primary Details */}
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-base font-black shrink-0 border ${
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-sm font-black shrink-0 border ${
                     isPremiumActive
                       ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
                       : isExpiredPro
@@ -1690,253 +1803,54 @@ export default function AdminPanel({
                     {isPremiumActive ? '👑' : isExpiredPro ? '⚠️' : isFreeTrialActive ? '⏳' : '👤'}
                   </div>
 
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 flex-1 space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-extrabold text-sm text-white truncate">
+                      <span className={`font-extrabold text-sm truncate ${
+                        currentTheme === 'light' ? 'text-slate-900' : 'text-white'
+                      }`}>
                         {u.username || u.email.split('@')[0]}
                       </span>
-
-                      {/* New User & Inactive Badges */}
                       {isRecentlyRegistered(u) && (
-                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-500/35">
-                          Novo Usuário
+                        <span className="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
+                          Novo
                         </span>
                       )}
-                      {(() => {
-                        const inactiveDays = getInactiveDays(u);
-                        if (inactiveDays !== null && inactiveDays >= 15 && !isPremiumActive) {
-                          return (
-                            <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-slate-700/70 text-slate-300 border border-white/10">
-                              Inativo há {inactiveDays}d
-                            </span>
-                          );
-                        }
-                        return null;
-                      })()}
-
-                      {/* Status Tag */}
-                      {isPremiumActive ? (
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider flex items-center gap-1 border ${
-                          isExpiringSoon
-                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse'
-                            : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
-                        }`}>
-                          <Sparkles className="w-3 h-3" />
-                          {isExpiringSoon ? 'Vencendo em breve' : 'Assinante Premium'}
-                        </span>
-                      ) : isExpiredPro ? (
-                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                          <AlertTriangle className="w-3 h-3" />
-                          Assinatura Paga (Expirada)
-                        </span>
-                      ) : (
-                        <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
-                          isFreeTrialActive
-                            ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30 animate-pulse'
-                            : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
-                        }`}>
-                          {isFreeTrialActive ? `Trial Ativo (${freeDaysRemaining}d restante${freeDaysRemaining > 1 ? 's' : ''})` : 'Gratuito / Trial Expirado'}
-                        </span>
-                      )}
+                      <span className={`text-[10px] font-extrabold uppercase tracking-wider shrink-0 ${
+                        isPremiumActive
+                          ? isExpiringSoon
+                            ? 'text-amber-400'
+                            : 'text-emerald-400'
+                          : isExpiredPro
+                          ? 'text-amber-400'
+                          : isFreeTrialActive
+                          ? 'text-indigo-400'
+                          : 'text-rose-400'
+                      }`}>
+                        • {isPremiumActive ? (isExpiringSoon ? 'Vencendo' : 'Premium') : isExpiredPro ? 'Paga Expirada' : isFreeTrialActive ? 'Teste Ativo' : 'Gratuito'}
+                      </span>
                     </div>
 
-                    {/* Email with copy & mailto */}
-                    <div className="flex items-center gap-2 text-xs text-slate-300 font-mono">
-                      <span className="truncate">{u.email}</span>
-                      <button
-                        onClick={() => handleCopyEmail(u.email)}
-                        className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
-                        title="Copiar e-mail"
-                      >
-                        {copiedEmail === u.email ? (
-                          <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        ) : (
-                          <Copy className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-
-                      <button
-                        onClick={() => setEmailUserModal(u)}
-                        className="p-1 hover:bg-indigo-500/20 rounded-lg text-indigo-400 hover:text-indigo-300 transition-colors cursor-pointer flex items-center gap-1 text-[10px] font-sans font-bold border border-indigo-500/30 px-2 py-0.5 bg-indigo-500/10"
-                        title="Escolher modelo de e-mail para enviar ao usuário"
-                      >
-                        <Send className="w-3.5 h-3.5 text-indigo-400" />
-                        <span>Enviar E-mail</span>
-                      </button>
-                    </div>
-
-                    {/* Expiration and Acquisition / Trial Details */}
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] pt-1">
-                      {/* 1. Acquisition Date for Premium or Trial Start Date for Free */}
-                      {(() => {
-                        const dateInfo = getUserDateInfo(u, isPremiumActive);
-                        return (
-                          <span className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg font-medium ${
-                            dateInfo.type === 'premium'
-                              ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/20'
-                              : 'bg-indigo-500/10 text-indigo-300 border border-indigo-500/20'
-                          }`}>
-                            <Calendar className="w-3 h-3 shrink-0" />
-                            <span>{dateInfo.label}: <strong className="font-bold">{dateInfo.value}</strong></span>
-                          </span>
-                        );
-                      })()}
-
-                      {/* 2. Vencimento Date for Premium */}
-                      {isPremiumActive && u.dataVencimento && (
-                        <span className="flex items-center gap-1 text-slate-300">
-                          <Clock className="w-3 h-3 text-amber-400 shrink-0" />
-                          Vencimento:{' '}
-                          <strong className="text-white">
-                            {formatDateTime(u.dataVencimento) || u.dataVencimento}
-                          </strong>
-                        </span>
-                      )}
-
-                      {/* 3. Days Remaining for Premium */}
-                      {daysRemaining !== null && isPremiumActive && (
-                        <span className={`font-extrabold ${
-                          daysRemaining <= 5 ? 'text-amber-400 animate-pulse' : 'text-emerald-400'
-                        }`}>
-                          ⏳ Restam {daysRemaining} dia{daysRemaining > 1 ? 's' : ''}
-                        </span>
-                      )}
-
-                      {/* Expired Pro notice */}
-                      {isExpiredPro && (
-                        <span className="flex items-center gap-1 text-amber-400 font-bold bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
-                          <AlertTriangle className="w-3 h-3 text-amber-400 shrink-0" />
-                          Venceu em: {u.dataVencimento ? (formatDateTime(u.dataVencimento) || u.dataVencimento) : 'Expirado'}
-                        </span>
-                      )}
-
-                      {/* Free / Trial Accounts */}
-                      {!isPremiumActive && !isExpiredPro && (
-                        <>
-                          {effectiveFreeVencimento ? (
-                            <>
-                              <span className="flex items-center gap-1 text-slate-300">
-                                <Clock className="w-3 h-3 text-amber-400 shrink-0" />
-                                {freeDaysRemaining !== null && freeDaysRemaining > 0 ? 'Vencimento do Teste: ' : 'Venceu o teste em: '}
-                                <strong className={freeDaysRemaining !== null && freeDaysRemaining <= 0 ? 'text-rose-400 font-bold' : 'text-amber-300 font-bold'}>
-                                  {formatDateTime(effectiveFreeVencimento) || effectiveFreeVencimento}
-                                </strong>
-                              </span>
-
-                              {freeDaysRemaining !== null && freeDaysRemaining > 0 ? (
-                                <span className="text-amber-400 font-extrabold">
-                                  ⏳ Restam {freeDaysRemaining} dia{freeDaysRemaining > 1 ? 's' : ''} de teste
-                                </span>
-                              ) : (
-                                <span className="text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded border border-rose-500/20">
-                                  ❌ Expirou em {formatDateTime(effectiveFreeVencimento) || effectiveFreeVencimento}
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="text-slate-400 text-[10px]">Sem data de vencimento</span>
-                          )}
-                        </>
-                      )}
-
-                      {u.paymentSystem && (
-                        <span className="bg-slate-800/80 px-2 py-0.5 rounded text-[9.5px] uppercase font-mono text-slate-300 border border-white/5">
-                          {u.paymentSystem}
-                        </span>
-                      )}
-
-                      {/* 4. Last Login Timestamp */}
-                      {(() => {
-                        const lastLoginFormatted = u.lastLoginAt ? formatDateTime(u.lastLoginAt) : (u.createdAt ? formatDateTime(u.createdAt) : null);
-                        return (
-                          <span className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg font-medium transition-all ${
-                            statusFilter === 'recent_login'
-                              ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-sm'
-                              : 'bg-cyan-500/10 text-cyan-300/90 border border-cyan-500/20'
-                          }`}>
-                            <Activity className="w-3 h-3 text-cyan-400 shrink-0" />
-                            <span>Último Login: <strong className="font-bold">{lastLoginFormatted || 'Sem registro'}</strong></span>
-                          </span>
-                        );
-                      })()}
-                    </div>
+                    <p className="text-xs text-slate-400 font-mono truncate">
+                      {u.email}
+                    </p>
                   </div>
                 </div>
 
-                {/* Admin Quick Action Buttons */}
-                <div className="flex items-center gap-2 flex-wrap shrink-0 border-t lg:border-t-0 pt-3 lg:pt-0 border-white/5">
-                  <button
-                    onClick={() => setSelectedUserForLogs(u)}
-                    className="px-3 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600 border border-cyan-500/40 text-cyan-300 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                    title="Ver histórico de logins e acessos deste usuário"
-                  >
-                    <History className="w-3.5 h-3.5" />
-                    <span>Logins</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleQuickGrant(u, 30)}
-                    className="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-300 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                    title="Conceder +30 dias de acesso"
-                  >
-                    <Zap className="w-3.5 h-3.5" />
-                    <span>+30 Dias</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleQuickGrant(u, 365)}
-                    className="px-3 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-300 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
-                    title="Conceder +1 ano de acesso"
-                  >
-                    <Crown className="w-3.5 h-3.5" />
-                    <span>+1 Ano</span>
-                  </button>
-
-                  <button
-                    onClick={() => {
-                      setEditingUser(u);
-                      setCustomDays(30);
-                      setCustomExpiryDate(
-                        u.dataVencimento ? u.dataVencimento.split('T')[0] : ''
-                      );
-                    }}
-                    className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/10 text-slate-300 font-bold text-xs transition-all cursor-pointer"
-                    title="Ajustar data manualmente"
-                  >
-                    <Edit3 className="w-4 h-4" />
-                  </button>
-
-                  {isPremiumActive && (
-                    <button
-                      onClick={() => handleRevokePremium(u)}
-                      className="px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-600/20 border border-rose-500/30 text-rose-400 font-bold text-xs transition-all cursor-pointer"
-                      title="Revogar Premium"
-                    >
-                      Revogar
-                    </button>
-                  )}
-
-                  {(() => {
-                    const emailLower = (u.email || '').toLowerCase().trim();
-                    const realUids = (u.allUids && u.allUids.length > 0 ? u.allUids : [u.uid]).filter(
-                      (id) => Boolean(id) && !id.startsWith('vip_') && !id.startsWith('user_irakelly')
-                    );
-                    const canDelete = !ALLOWED_ADMIN_EMAILS.includes(emailLower) && realUids.length > 0;
-                    if (!canDelete) return null;
-                    return (
-                      <button
-                        type="button"
-                        onClick={() => setUserToDelete(u)}
-                        className="px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-600 border border-rose-500/30 text-rose-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer active:scale-95"
-                        title="Excluir permanentemente usuário e dados inativos"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        <span>Excluir</span>
-                      </button>
-                    );
-                  })()}
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className={`text-[11px] font-mono font-bold px-2.5 py-1 rounded-xl border ${
+                    isPremiumActive
+                      ? isExpiringSoon
+                        ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                        : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'
+                      : isFreeTrialActive
+                      ? 'bg-indigo-500/10 border-indigo-500/25 text-indigo-300'
+                      : 'bg-slate-800/70 border-white/10 text-slate-400'
+                  }`}>
+                    {summaryLabel}
+                  </span>
+                  <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0" />
                 </div>
-              </div>
+              </button>
             );
           })
         )}
@@ -1947,20 +1861,20 @@ export default function AdminPanel({
       {/* Edit Expiration Modal */}
       <AnimatePresence>
         {editingUser && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setEditingUser(null)}
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-45"
+              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-0"
             />
 
             <motion.div
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-50 space-y-4 text-white"
+              className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 space-y-4 text-white"
             >
               <div className="flex items-start justify-between border-b border-white/10 pb-3">
                 <div>
@@ -2045,180 +1959,370 @@ export default function AdminPanel({
             </motion.div>
           </div>
         )}
+      </AnimatePresence>
 
-        {/* User Login History Modal */}
-        {selectedUserForLogs && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setSelectedUserForLogs(null)}
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-45"
-            />
+      {/* Full-Screen User Details & Login History Overlay */}
+      <AnimatePresence>
+        {selectedUserDetail && (() => {
+          const u = selectedUserDetail;
+          const daysRemaining = calculateDaysRemaining(u.dataVencimento);
+          const isPremiumActive = isUserPro(u);
+          const isExpiredPro = isUserPaymentExpired(u);
+          const isExpiringSoon = isPremiumActive && daysRemaining !== null && daysRemaining <= 5;
+          const effectiveFreeVencimento = u.dataVencimento || (u.createdAt ? new Date((parseDateToMs(u.createdAt) || Date.now()) + 5 * 24 * 60 * 60 * 1000).toISOString() : null);
+          const freeDaysRemaining = calculateDaysRemaining(effectiveFreeVencimento || undefined);
+          const isFreeTrialActive = !isPremiumActive && !isExpiredPro && freeDaysRemaining !== null && freeDaysRemaining > 0;
+          const dateInfo = getUserDateInfo(u, isPremiumActive);
+          const inactiveDays = getInactiveDays(u);
+          const emailLower = (u.email || '').toLowerCase().trim();
+          const realUids = (u.allUids && u.allUids.length > 0 ? u.allUids : [u.uid]).filter(
+            (id) => Boolean(id) && !id.startsWith('vip_') && !id.startsWith('user_irakelly')
+          );
+          const canDelete = !ALLOWED_ADMIN_EMAILS.includes(emailLower) && realUids.length > 0;
 
+          return (
             <motion.div
-              initial={{ scale: 0.95, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-cyan-500/30 w-full max-w-xl rounded-3xl p-6 shadow-2xl relative z-50 space-y-5 text-white max-h-[90vh] flex flex-col"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 16 }}
+              transition={{ duration: 0.2 }}
+              className={`fixed inset-0 z-[75] flex flex-col overflow-hidden ${
+                currentTheme === 'light'
+                  ? 'bg-slate-50 text-slate-900'
+                  : 'bg-[#070b14] text-white'
+              }`}
             >
-              {/* Modal Header */}
-              <div className="flex items-start justify-between border-b border-white/10 pb-4 shrink-0">
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
-                    <History className="w-6 h-6" />
-                  </div>
-                  <div>
-                    <h3 className="font-display font-black text-base text-white flex items-center gap-2">
-                      Histórico de Logins e Acessos
-                    </h3>
-                    <p className="text-xs text-slate-400 font-mono mt-0.5 truncate max-w-xs">
-                      {selectedUserForLogs.email}
-                    </p>
+              {/* Full-Screen Sticky Header */}
+              <div className={`shrink-0 border-b px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 ${
+                currentTheme === 'light'
+                  ? 'bg-white border-slate-200'
+                  : 'bg-[#0b101d] border-white/10'
+              }`}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedUserDetail(null)}
+                    className={`px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-all shrink-0 ${
+                      currentTheme === 'light'
+                        ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                        : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                    }`}
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                    <span>Voltar</span>
+                  </button>
+
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-display font-black text-base sm:text-lg truncate">
+                        {u.username || u.email.split('@')[0]}
+                      </h3>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border shrink-0 ${
+                        isPremiumActive
+                          ? isExpiringSoon
+                            ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                            : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                          : isExpiredPro
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                          : isFreeTrialActive
+                          ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                          : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                      }`}>
+                        {isPremiumActive ? (isExpiringSoon ? 'Vencendo em breve' : 'Assinante Premium') : isExpiredPro ? 'Paga Expirada' : isFreeTrialActive ? `Trial Ativo (${freeDaysRemaining}d)` : 'Gratuito / Expirado'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 text-xs text-slate-400 font-mono">
+                      <span className="truncate">{u.email}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyEmail(u.email)}
+                        className="p-1 hover:bg-white/10 rounded-lg text-slate-400 hover:text-indigo-400 transition-colors cursor-pointer shrink-0"
+                        title="Copiar e-mail"
+                      >
+                        {copiedEmail === u.email ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
                   </div>
                 </div>
 
                 <button
-                  onClick={() => setSelectedUserForLogs(null)}
-                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                  type="button"
+                  onClick={() => setSelectedUserDetail(null)}
+                  className={`p-2 rounded-xl border transition-colors cursor-pointer shrink-0 ${
+                    currentTheme === 'light'
+                      ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-600'
+                      : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-slate-300 hover:text-white'
+                  }`}
+                  aria-label="Fechar detalhes"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
 
-              {/* User Overview Quick Bar */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 p-3 rounded-2xl bg-slate-900/80 border border-white/5 text-xs shrink-0">
-                <div>
-                  <span className="text-[10px] text-slate-400 block font-bold uppercase">Status da Conta:</span>
-                  <span className={`font-black ${selectedUserForLogs.assinante ? 'text-emerald-400' : 'text-amber-400'}`}>
-                    {selectedUserForLogs.assinante ? '👑 Assinante Premium' : '👤 Gratuito'}
-                  </span>
-                </div>
-
-                <div>
-                  <span className="text-[10px] text-slate-400 block font-bold uppercase">Acessos Gravados:</span>
-                  <span className="font-mono font-bold text-cyan-300">
-                    {selectedUserLogs.length} registro{selectedUserLogs.length !== 1 ? 's' : ''}
-                  </span>
-                </div>
-
-                <div className="col-span-2 sm:col-span-1">
-                  <span className="text-[10px] text-slate-400 block font-bold uppercase">Último Acesso:</span>
-                  <span className="font-mono font-medium text-slate-200 text-[11px]">
-                    {selectedUserForLogs.lastLoginAt ? formatDateTime(selectedUserForLogs.lastLoginAt) : 'Sem registro'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Login Log Entries List */}
-              <div className="overflow-y-auto space-y-2.5 pr-1 flex-1 min-h-[220px]">
-                {loadingLogs ? (
-                  <div className="p-12 text-center text-slate-400 text-xs font-semibold space-y-2">
-                    <RefreshCw className="w-6 h-6 animate-spin mx-auto text-cyan-400" />
-                    <p>Buscando histórico de acessos no banco de dados...</p>
-                  </div>
-                ) : selectedUserLogs.length === 0 ? (
-                  <div className="p-8 text-center border border-dashed border-white/10 rounded-2xl text-slate-400 text-xs font-medium space-y-2">
-                    <Activity className="w-8 h-8 text-slate-500 mx-auto" />
-                    <p>Nenhum registro de acesso detalhado encontrado para este usuário.</p>
-                    <p className="text-[10px] text-slate-500">Novos logins efetuados serão gravados automaticamente aqui em tempo real.</p>
-                  </div>
-                ) : (
-                  selectedUserLogs.map((log, index) => {
-                    const isMobile = log.device?.toLowerCase().includes('iphone') || log.device?.toLowerCase().includes('android') || log.device?.toLowerCase().includes('ipad');
-                    const isDesktop = log.device?.toLowerCase().includes('windows') || log.device?.toLowerCase().includes('mac') || log.device?.toLowerCase().includes('pc') || log.device?.toLowerCase().includes('linux');
-
-                    return (
-                      <div
-                        key={log.id || index}
-                        className="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-cyan-500/30 transition-all flex items-start justify-between gap-3 text-xs"
+              {/* Full-Screen Scrollable Content */}
+              <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-16">
+                <div className="max-w-5xl mx-auto space-y-5">
+                  {/* Section 1: Quick Management Actions */}
+                  <div className={`p-4 sm:p-5 rounded-3xl border space-y-3 ${
+                    currentTheme === 'light'
+                      ? 'bg-white border-slate-200 shadow-xs'
+                      : 'bg-slate-900/80 border-white/10'
+                  }`}>
+                    <h4 className="text-[11px] font-black uppercase tracking-wider text-slate-400">
+                      Ações Rápidas da Conta
+                    </h4>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleQuickGrant(u, 30)}
+                        className="px-3.5 py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600 border border-emerald-500/40 text-emerald-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
                       >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
-                            isMobile 
-                              ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' 
-                              : isDesktop 
-                              ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
-                              : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'
-                          }`}>
-                            {isMobile ? <Smartphone className="w-4 h-4" /> : isDesktop ? <Monitor className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
-                          </div>
+                        <Zap className="w-3.5 h-3.5" />
+                        <span>+30 Dias</span>
+                      </button>
 
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="font-extrabold text-slate-200">
-                                {log.device || 'Navegador Web'}
-                              </span>
+                      <button
+                        type="button"
+                        onClick={() => handleQuickGrant(u, 365)}
+                        className="px-3.5 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600 border border-indigo-500/40 text-indigo-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <Crown className="w-3.5 h-3.5" />
+                        <span>+1 Ano</span>
+                      </button>
 
-                              {index === 0 && (
-                                <span className="px-2 py-0.2 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
-                                  Mais Recente
-                                </span>
-                              )}
-                            </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingUser(u);
+                          setCustomDays(30);
+                          setCustomExpiryDate(
+                            u.dataVencimento ? u.dataVencimento.split('T')[0] : ''
+                          );
+                        }}
+                        className={`px-3.5 py-2.5 rounded-xl border font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ${
+                          currentTheme === 'light'
+                            ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
+                            : 'bg-slate-800 hover:bg-slate-700 border-white/10 text-slate-200'
+                        }`}
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                        <span>Ajustar Data</span>
+                      </button>
 
-                            <p className="text-[11px] font-mono text-cyan-300">
-                              📅 {formatDateTime(log.timestamp) || log.timestamp}
-                            </p>
+                      <button
+                        type="button"
+                        onClick={() => setEmailUserModal(u)}
+                        className="px-3.5 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-600 border border-cyan-500/35 text-cyan-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Enviar E-mail Pronto</span>
+                      </button>
 
-                            {log.screen && (
-                              <p className="text-[10px] text-slate-400 font-mono">
-                                Resolução da tela: {log.screen}
-                              </p>
-                            )}
+                      {isPremiumActive && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokePremium(u)}
+                          className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-600/20 border border-amber-500/35 text-amber-400 font-bold text-xs transition-all cursor-pointer"
+                        >
+                          Revogar Premium
+                        </button>
+                      )}
 
-                            {log.userAgent && (
-                              <p className="text-[9.5px] text-slate-500 truncate max-w-sm font-mono" title={log.userAgent}>
-                                {log.userAgent}
-                              </p>
-                            )}
-                          </div>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setUserToDelete(u)}
+                          className="px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-600 border border-rose-500/35 text-rose-400 hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer ml-auto"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Excluir Usuário</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Section 2: Full Account & Subscription Metadata Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    <div className={`p-4 rounded-2xl border space-y-1 ${
+                      currentTheme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-900/75 border-white/10'
+                    }`}>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-indigo-400" />
+                        <span>{dateInfo.label}</span>
+                      </span>
+                      <p className="text-sm font-bold font-mono">{dateInfo.value}</p>
+                    </div>
+
+                    <div className={`p-4 rounded-2xl border space-y-1 ${
+                      currentTheme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-900/75 border-white/10'
+                    }`}>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{isPremiumActive ? 'Vencimento do Plano' : 'Vencimento do Teste'}</span>
+                      </span>
+                      <p className="text-sm font-bold font-mono">
+                        {isPremiumActive
+                          ? (u.dataVencimento ? formatDateTime(u.dataVencimento) || u.dataVencimento : 'Ilimitado / VIP')
+                          : (effectiveFreeVencimento ? formatDateTime(effectiveFreeVencimento) || effectiveFreeVencimento : 'Sem registro')}
+                      </p>
+                      <p className="text-[11px] font-semibold text-emerald-400">
+                        {isPremiumActive && daysRemaining !== null
+                          ? `Restam ${daysRemaining} dia(s)`
+                          : isFreeTrialActive && freeDaysRemaining !== null
+                          ? `Restam ${freeDaysRemaining} dia(s) de teste`
+                          : inactiveDays !== null && inactiveDays >= 15
+                          ? `Inativo há ${inactiveDays} dias`
+                          : 'Período expirado'}
+                      </p>
+                    </div>
+
+                    <div className={`p-4 rounded-2xl border space-y-1 ${
+                      currentTheme === 'light' ? 'bg-white border-slate-200' : 'bg-slate-900/75 border-white/10'
+                    }`}>
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>Último Login & Pagamento</span>
+                      </span>
+                      <p className="text-sm font-bold font-mono">
+                        {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : (u.createdAt ? formatDateTime(u.createdAt) : 'Sem registro')}
+                      </p>
+                      <p className="text-[11px] text-slate-400 font-mono truncate">
+                        {u.paymentSystem ? `Via ${u.paymentSystem}` : 'Sem pagamento registrado'}
+                        {u.paymentId ? ` • ID: ${u.paymentId}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Section 3: Complete Login History & Devices */}
+                  <div className={`p-4 sm:p-5 rounded-3xl border space-y-4 ${
+                    currentTheme === 'light'
+                      ? 'bg-white border-slate-200 shadow-xs'
+                      : 'bg-slate-900/80 border-white/10'
+                  }`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/60 dark:border-white/10 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
+                          <History className="w-5 h-5" />
                         </div>
-
-                        <div className="text-right shrink-0">
-                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-800 text-slate-300 border border-white/5 inline-block">
-                            {log.type || 'Sessão Ativa'}
-                          </span>
+                        <div>
+                          <h4 className="font-display font-black text-sm">
+                            Histórico Completo de Logins e Acessos
+                          </h4>
+                          <p className="text-[11px] text-slate-400 font-mono">
+                            UID: {u.uid} • {selectedUserLogs.length} registro{selectedUserLogs.length !== 1 ? 's' : ''}
+                          </p>
                         </div>
                       </div>
-                    );
-                  })
-                )}
-              </div>
+                    </div>
 
-              {/* Modal Footer */}
-              <div className="pt-3 border-t border-white/10 text-right shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedUserForLogs(null)}
-                  className="px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition-all cursor-pointer"
-                >
-                  Fechar
-                </button>
+                    {loadingLogs ? (
+                      <div className="p-10 text-center text-slate-400 text-xs font-semibold space-y-2">
+                        <RefreshCw className="w-6 h-6 animate-spin mx-auto text-cyan-400" />
+                        <p>Buscando histórico de acessos no banco de dados...</p>
+                      </div>
+                    ) : selectedUserLogs.length === 0 ? (
+                      <div className="p-8 text-center border border-dashed border-white/10 rounded-2xl text-slate-400 text-xs font-medium space-y-2">
+                        <Activity className="w-8 h-8 text-slate-500 mx-auto" />
+                        <p>Nenhum registro de acesso detalhado encontrado para este usuário.</p>
+                        <p className="text-[10px] text-slate-500">Novos logins efetuados serão gravados automaticamente aqui em tempo real.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2.5">
+                        {selectedUserLogs.map((log, index) => {
+                          const isMobile = log.device?.toLowerCase().includes('iphone') || log.device?.toLowerCase().includes('android') || log.device?.toLowerCase().includes('ipad');
+                          const isDesktop = log.device?.toLowerCase().includes('windows') || log.device?.toLowerCase().includes('mac') || log.device?.toLowerCase().includes('pc') || log.device?.toLowerCase().includes('linux');
+
+                          return (
+                            <div
+                              key={log.id || index}
+                              className={`p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+                                currentTheme === 'light'
+                                  ? 'bg-slate-50 border-slate-200'
+                                  : 'bg-slate-950/70 border-white/5 hover:border-cyan-500/30'
+                              }`}
+                            >
+                              <div className="flex items-start gap-3 min-w-0">
+                                <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                                  isMobile 
+                                    ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' 
+                                    : isDesktop 
+                                    ? 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
+                                    : 'bg-cyan-500/10 border-cyan-500/20 text-cyan-400'
+                                }`}>
+                                  {isMobile ? <Smartphone className="w-4 h-4" /> : isDesktop ? <Monitor className="w-4 h-4" /> : <Globe className="w-4 h-4" />}
+                                </div>
+
+                                <div className="space-y-0.5 min-w-0">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-extrabold">
+                                      {log.device || 'Navegador Web'}
+                                    </span>
+
+                                    {index === 0 && (
+                                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                                        Mais Recente
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  <p className="text-[11px] font-mono text-cyan-400">
+                                    📅 {formatDateTime(log.timestamp) || log.timestamp}
+                                  </p>
+
+                                  {log.screen && (
+                                    <p className="text-[10px] text-slate-400 font-mono">
+                                      Resolução da tela: {log.screen}
+                                    </p>
+                                  )}
+
+                                  {log.userAgent && (
+                                    <p className="text-[9.5px] text-slate-500 break-all font-mono">
+                                      {log.userAgent}
+                                    </p>
+                                  )}
+                                </div>
+                              </div>
+
+                              <div className="sm:text-right shrink-0">
+                                <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border inline-block ${
+                                  currentTheme === 'light'
+                                    ? 'bg-white border-slate-200 text-slate-700'
+                                    : 'bg-slate-800 text-slate-300 border-white/5'
+                                }`}>
+                                  {log.type || 'Sessão Ativa'}
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             </motion.div>
-          </div>
-        )}
+          );
+        })()}
       </AnimatePresence>
 
       {/* Email Template Options Modal */}
       <AnimatePresence>
         {emailUserModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setEmailUserModal(null)}
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-45"
+              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-0"
             />
 
             <motion.div
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-50 space-y-5 text-white max-h-[90vh] flex flex-col"
+              className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-10 space-y-5 text-white max-h-[90vh] flex flex-col"
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between border-b border-white/10 pb-3.5 shrink-0">
@@ -2361,20 +2465,20 @@ export default function AdminPanel({
       {/* Delete Inactive User Confirmation Modal */}
       <AnimatePresence>
         {userToDelete && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => !isDeletingUser && setUserToDelete(null)}
-              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-45"
+              className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-0"
             />
 
             <motion.div
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-rose-500/35 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-50 space-y-4 text-white"
+              className="bg-[#0d1322] border border-rose-500/35 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 space-y-4 text-white"
             >
               <div className="flex items-start justify-between border-b border-white/10 pb-3">
                 <div className="flex items-center gap-3">

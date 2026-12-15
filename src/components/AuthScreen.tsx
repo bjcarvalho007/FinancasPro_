@@ -30,11 +30,14 @@ import {
   ChevronDown,
   ExternalLink,
   Star,
-  Quote
+  Quote,
+  Download
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LANGUAGES, useLanguage } from '../utils/i18n';
 import { UserFeedback } from '../types';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import PWAInstallModal from './PWAInstallModal';
 
 interface AuthScreenProps {
   onSuccess: () => void;
@@ -98,6 +101,26 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const [selectedPaymentPlan, setSelectedPaymentPlan] = useState<'1_month' | '3_months' | '6_months'>('1_month');
   const [approvedFeedbacks, setApprovedFeedbacks] = useState<UserFeedback[]>([]);
   const [showAllFeedbacks, setShowAllFeedbacks] = useState<boolean>(false);
+  const [isPWAInstallGuideOpen, setIsPWAInstallGuideOpen] = useState<boolean>(false);
+  const [isInstallFabDismissed, setIsInstallFabDismissed] = useState<boolean>(false);
+  const {
+    isInstallable: isPWAInstallable,
+    isInstalled: isPWAInstalled,
+    isIOS: isIOSDevice,
+    isInIframe: isAppInIframe,
+    install: promptPWAInstall
+  } = usePWAInstall();
+
+  const handleInstallAppClick = async () => {
+    if (isPWAInstallable) {
+      const result = await promptPWAInstall();
+      if (result === 'accepted') {
+        showToast('FinançasPro instalado com sucesso no seu aparelho!', 'success');
+      }
+      return;
+    }
+    setIsPWAInstallGuideOpen(true);
+  };
 
   useEffect(() => {
     const qFb = query(
@@ -490,7 +513,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const salesPitchWhatsappUrl = "https://wa.me/5563992092699?text=Olá!%20Gostaria%20de%20assinar%20o%20FinançasPro%20e%20liberar%20minhas%20credenciais%20de%20acesso.";
 
   return (
-    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-20 sm:pb-8 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto overflow-x-hidden overscroll-y-contain">
+    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-24 sm:pb-20 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto overflow-x-hidden overscroll-y-contain">
       
       {/* Upper Navigation Header bar across the access screen */}
       <div className="w-full max-w-6xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-4 border-b border-white/5 mb-2 select-none">
@@ -1502,6 +1525,59 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
       <div className="mt-4 pb-2 shrink-0 text-center select-none text-[10px] text-slate-500 hover:text-slate-400 uppercase tracking-widest font-black transition-all">
         BJC DESENVOLVIMENTOS • FINANÇASPRO premium
       </div>
+
+      {/* Sleek Unobtrusive Floating PWA Install Button (Login & O que é o sistema) */}
+      <AnimatePresence>
+        {!isPWAInstalled &&
+          !isInstallFabDismissed &&
+          !showPaymentInfoModal &&
+          !isGmailPromptOpen &&
+          !isPWAInstallGuideOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.92 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.92 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.2 }}
+              className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center rounded-2xl bg-[#0c1324]/92 backdrop-blur-xl border border-emerald-500/35 hover:border-emerald-400/65 shadow-[0_12px_32px_rgba(0,0,0,0.55),0_0_20px_rgba(16,185,129,0.12)] transition-colors"
+            >
+              <button
+                type="button"
+                onClick={handleInstallAppClick}
+                className="flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 text-left cursor-pointer bg-transparent border-none group"
+                title="Instalar FinançasPro como aplicativo"
+              >
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 text-slate-950 flex items-center justify-center shadow-md shadow-emerald-500/25 shrink-0 group-hover:scale-105 transition-transform">
+                  <Download className="w-4 h-4 stroke-[2.5]" />
+                </div>
+                <div className="leading-tight">
+                  <span className="block text-[11.5px] font-display font-black text-white tracking-tight">
+                    Instalar App
+                  </span>
+                  <span className="block text-[9.5px] font-bold text-emerald-400/95">
+                    {isPWAInstallable ? 'Instalação rápida' : 'Adicionar atalho'}
+                  </span>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsInstallFabDismissed(true)}
+                aria-label="Ocultar botão de instalação"
+                className="pr-2 pl-1.5 py-2 text-slate-500 hover:text-slate-200 border-l border-white/10 transition-colors cursor-pointer bg-transparent"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </motion.div>
+          )}
+      </AnimatePresence>
+
+      <PWAInstallModal
+        isOpen={isPWAInstallGuideOpen}
+        onClose={() => setIsPWAInstallGuideOpen(false)}
+        isIOS={isIOSDevice}
+        isInIframe={isAppInIframe}
+        theme="dark"
+      />
     </div>
   );
 }

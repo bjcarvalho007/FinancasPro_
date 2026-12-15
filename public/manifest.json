@@ -1,4 +1,5 @@
 {
+  "id": "/",
   "short_name": "FinançasPro",
   "name": "FinançasPro - Seu Sistema de Controle Financeiro Completo",
   "description": "Seu sistema de controle financeiro completo! Analise rendas fixas, despesas variáveis e parcelamentos. Domine suas finanças, saiba exatamente quanto lhe sobra a cada mês e planeje o seu futuro. ⚡ Venha testar 5 dias grátis!",
@@ -13,10 +14,11 @@
       "src": "/app_icon.png",
       "type": "image/png",
       "sizes": "512x512",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ],
   "start_url": "/",
+  "scope": "/",
   "background_color": "#070a13",
   "theme_color": "#070a13",
   "display": "standalone",

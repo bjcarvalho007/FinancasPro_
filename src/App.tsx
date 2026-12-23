@@ -37,6 +37,8 @@ import CobrancasWorkspace from './components/CobrancasWorkspace';
 import AnimatedCurrency from './components/AnimatedCurrency';
 import QuickSearchModal from './components/QuickSearchModal';
 import { UserBroadcastBanner, FeedbackResponseModal } from './components/BroadcastFeedbackModals';
+import { getActiveSeasonalConfig } from './utils/seasonalTheme';
+import { SeasonalLightsGarland, SeasonalLogoAccent } from './components/SeasonalDecorations';
 import { 
   TrendingUp, 
   Plus, 
@@ -658,6 +660,7 @@ function MainApp() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [isPWAInstallGuideOpen, setIsPWAInstallGuideOpen] = useState<boolean>(false);
   const { isInstallable: isPWAInstallable, isInstalled: isPWAInstalled, isIOS: isIOSDevice, isInIframe: isAppInIframe, install: promptPWAInstall } = usePWAInstall();
+  const seasonalConfig = useMemo(() => getActiveSeasonalConfig(), []);
   const [isLogoutOpen, setIsLogoutOpen] = useState<boolean>(false);
   const [tempIncomeStr, setTempIncomeStr] = useState<string>('');
   const [tempBalanceStr, setTempBalanceStr] = useState<string>('');
@@ -4746,6 +4749,10 @@ function MainApp() {
         theme === 'light' ? 'theme-light bg-[#f4f7fa] text-slate-900 font-sans' : 'theme-dark bg-[#070a13] text-slate-100 font-sans'
       }`}
     >
+      {/* Automatic subtle holiday lights along the top edge (disappears after Christmas/New Year) */}
+      {seasonalConfig && (
+        <SeasonalLightsGarland season={seasonalConfig.kind} className="z-50 opacity-75" />
+      )}
 
       {/* PROFESSIONAL DESKTOP SIDEBAR PANEL (SITE VIEW) */}
       <aside className={`hidden lg:flex w-60 h-full flex-col justify-between border-r shrink-0 transition-colors duration-300 ${
@@ -4757,12 +4764,17 @@ function MainApp() {
         {/* Top: Branding */}
         <div className="space-y-4">
           <div className="flex items-center gap-2.5 px-1 pt-0.5">
-            <img 
-              src="/app_icon.png" 
-              alt="FinançasPro Logo" 
-              className="w-8.5 h-8.5 rounded-xl object-cover border border-white/5 shrink-0 shadow-md"
-              referrerPolicy="no-referrer"
-            />
+            <div className="relative shrink-0">
+              {seasonalConfig && (
+                <SeasonalLogoAccent season={seasonalConfig.kind} size="sm" />
+              )}
+              <img 
+                src="/app_icon.png" 
+                alt="FinançasPro Logo" 
+                className="w-8.5 h-8.5 rounded-xl object-cover border border-white/5 shrink-0 shadow-md"
+                referrerPolicy="no-referrer"
+              />
+            </div>
             <div className="min-w-0">
               <h1 className="font-display font-black text-sm tracking-tight leading-none">
                 FINANÇAS<span className="text-emerald-400 font-extrabold ml-0.5">PRO</span>

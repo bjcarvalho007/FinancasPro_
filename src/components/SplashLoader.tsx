@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
 import { TrendingUp, Sun, Sunset, Moon, Sparkles, ShieldCheck } from 'lucide-react';
+import { getActiveSeasonalConfig } from '../utils/seasonalTheme';
+import {
+  SeasonalBackdrop,
+  SeasonalLightsGarland,
+  SeasonalLogoAccent,
+  SeasonalBanner
+} from './SeasonalDecorations';
 
 interface SplashLoaderProps {
   isLoggedIn?: boolean;
@@ -11,6 +18,9 @@ export default function SplashLoader({ isLoggedIn = false, userName }: SplashLoa
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
   const [statusText, setStatusText] = useState('Iniciando ambiente seguro...');
+  const seasonalConfig = useMemo(() => getActiveSeasonalConfig(), []);
+  const isChristmas = seasonalConfig?.kind === 'christmas';
+  const isNewYear = seasonalConfig?.kind === 'new_year';
 
   useEffect(() => {
     const t1 = setTimeout(() => {
@@ -70,8 +80,32 @@ export default function SplashLoader({ isLoggedIn = false, userName }: SplashLoa
     <div className="fixed inset-0 z-50 min-h-screen bg-[#030712] flex flex-col items-center justify-center relative overflow-hidden select-none font-sans">
       
       {/* Background radial gradients for fintech atmosphere */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[480px] h-[340px] sm:h-[480px] bg-emerald-500/12 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] sm:w-[620px] h-[480px] sm:h-[620px] bg-cyan-500/8 rounded-full blur-[130px] pointer-events-none" />
+      <div
+        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] sm:w-[480px] h-[340px] sm:h-[480px] rounded-full blur-[100px] pointer-events-none ${
+          isChristmas
+            ? 'bg-red-500/14'
+            : isNewYear
+            ? 'bg-amber-400/16'
+            : 'bg-emerald-500/12'
+        }`}
+      />
+      <div
+        className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] sm:w-[620px] h-[480px] sm:h-[620px] rounded-full blur-[130px] pointer-events-none ${
+          isChristmas
+            ? 'bg-emerald-500/12'
+            : isNewYear
+            ? 'bg-yellow-300/10'
+            : 'bg-cyan-500/8'
+        }`}
+      />
+
+      {/* Automatic Festive Decorations (auto-hidden outside Christmas & New Year) */}
+      {seasonalConfig && (
+        <>
+          <SeasonalLightsGarland season={seasonalConfig.kind} className="z-50" />
+          <SeasonalBackdrop season={seasonalConfig.kind} intensity="festive" />
+        </>
+      )}
 
       {/* Floating ambient particles */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden">
@@ -138,55 +172,66 @@ export default function SplashLoader({ isLoggedIn = false, userName }: SplashLoa
             className="absolute inset-0 bg-gradient-to-tr from-emerald-500/30 via-teal-400/25 to-cyan-400/20 rounded-3xl blur-2xl filter -m-3"
           />
 
-          {/* Main Logo Shield / Card */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.65, y: 18 }}
-            animate={{ 
-              opacity: 1, 
-              scale: 1, 
-              y: [0, -4, 0] 
-            }}
-            transition={{ 
-              opacity: { duration: 0.5, ease: [0.16, 1, 0.3, 1] },
-              scale: { duration: 0.6, ease: [0.34, 1.56, 0.64, 1] },
-              y: { duration: 3.5, repeat: Infinity, ease: "easeInOut" }
-            }}
-            className="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] sm:rounded-[32px] bg-gradient-to-b from-[#0e211e] via-[#091715] to-[#040c0b] border-2 border-emerald-400/40 flex items-center justify-center shadow-[0_0_50px_rgba(16,185,129,0.35),inset_0_1px_20px_rgba(255,255,255,0.12)] relative overflow-hidden"
-          >
-            {/* Metallic Sheen Ray Sweep */}
-            <motion.div 
-              initial={{ x: "-120%" }}
-              animate={{ x: "240%" }}
-              transition={{ 
-                duration: 1.6, 
-                repeat: Infinity, 
-                repeatDelay: 2.2, 
-                ease: "easeInOut" 
-              }}
-              className="absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-transparent -skew-x-20 filter blur-[2px] pointer-events-none"
-            />
-
-            {/* Inner Glow Border */}
-            <div className="absolute inset-0.5 rounded-[26px] sm:rounded-[30px] border border-emerald-400/20 pointer-events-none" />
-
-            {/* Emblem Image with fallback */}
-            {!imageError ? (
-              <img 
-                src="/app_icon.png" 
-                alt="FinançasPro Emblema" 
-                onLoad={() => setImageLoaded(true)}
-                onError={() => setImageError(true)}
-                className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover drop-shadow-[0_4px_16px_rgba(16,185,129,0.6)] transition-all duration-300 ${
-                  imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-90'
-                }`}
-              />
-            ) : null}
-
-            {/* Fallback Icon if image fails or before load */}
-            {(!imageLoaded || imageError) && (
-              <TrendingUp className="w-12 h-12 text-emerald-400 drop-shadow-[0_0_18px_rgba(16,185,129,0.8)]" />
+          {/* Main Logo Shield / Card with optional seasonal accent */}
+          <div className="relative">
+            {seasonalConfig && (
+              <SeasonalLogoAccent season={seasonalConfig.kind} size="lg" />
             )}
-          </motion.div>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.65, y: 18 }}
+              animate={{ 
+                opacity: 1, 
+                scale: 1, 
+                y: [0, -4, 0] 
+              }}
+              transition={{ 
+                opacity: { duration: 0.5, ease: [0.16, 1, 0.3, 1] },
+                scale: { duration: 0.6, ease: [0.34, 1.56, 0.64, 1] },
+                y: { duration: 3.5, repeat: Infinity, ease: "easeInOut" }
+              }}
+              className={`w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] sm:rounded-[32px] bg-gradient-to-b from-[#0e211e] via-[#091715] to-[#040c0b] border-2 flex items-center justify-center relative overflow-hidden ${
+                isChristmas
+                  ? 'border-amber-400/50 shadow-[0_0_50px_rgba(220,38,38,0.28),0_0_30px_rgba(251,191,36,0.2),inset_0_1px_20px_rgba(255,255,255,0.12)]'
+                  : isNewYear
+                  ? 'border-amber-300/60 shadow-[0_0_55px_rgba(251,191,36,0.35),inset_0_1px_20px_rgba(255,255,255,0.14)]'
+                  : 'border-emerald-400/40 shadow-[0_0_50px_rgba(16,185,129,0.35),inset_0_1px_20px_rgba(255,255,255,0.12)]'
+              }`}
+            >
+              {/* Metallic Sheen Ray Sweep */}
+              <motion.div 
+                initial={{ x: "-120%" }}
+                animate={{ x: "240%" }}
+                transition={{ 
+                  duration: 1.6, 
+                  repeat: Infinity, 
+                  repeatDelay: 2.2, 
+                  ease: "easeInOut" 
+                }}
+                className="absolute inset-y-0 w-16 bg-gradient-to-r from-transparent via-white/30 to-transparent -skew-x-20 filter blur-[2px] pointer-events-none"
+              />
+
+              {/* Inner Glow Border */}
+              <div className="absolute inset-0.5 rounded-[26px] sm:rounded-[30px] border border-emerald-400/20 pointer-events-none" />
+
+              {/* Emblem Image with fallback */}
+              {!imageError ? (
+                <img 
+                  src="/app_icon.png" 
+                  alt="FinançasPro Emblema" 
+                  onLoad={() => setImageLoaded(true)}
+                  onError={() => setImageError(true)}
+                  className={`w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover drop-shadow-[0_4px_16px_rgba(16,185,129,0.6)] transition-all duration-300 ${
+                    imageLoaded ? 'opacity-100 scale-100' : 'opacity-0 scale-90'
+                  }`}
+                />
+              ) : null}
+
+              {/* Fallback Icon if image fails or before load */}
+              {(!imageLoaded || imageError) && (
+                <TrendingUp className="w-12 h-12 text-emerald-400 drop-shadow-[0_0_18px_rgba(16,185,129,0.8)]" />
+              )}
+            </motion.div>
+          </div>
         </div>
 
         {/* ==================================================== */}
@@ -243,16 +288,28 @@ export default function SplashLoader({ isLoggedIn = false, userName }: SplashLoa
             </>
           )}
 
+          {/* Seasonal Greeting Badge (automatically shown only during Christmas & New Year) */}
+          {seasonalConfig && (
+            <div className="mb-3">
+              <SeasonalBanner config={seasonalConfig} compact />
+            </div>
+          )}
+
           {/* Brand Signature */}
-          <div className="mt-3 flex items-center justify-center gap-1.5">
+          <div className="mt-2.5 flex items-center justify-center gap-1.5">
             <span className="font-display font-extrabold text-xs tracking-widest text-slate-400">
               FINANÇAS<span className="text-emerald-400 font-black">PRO</span>
             </span>
             <span className="text-[10px] text-slate-500 font-semibold">·</span>
             <span className="text-[10px] text-emerald-400/90 font-semibold tracking-wider uppercase">
-              Inteligência de Caixa
+              {seasonalConfig ? seasonalConfig.splashTag : 'Inteligência de Caixa'}
             </span>
           </div>
+          {seasonalConfig && (
+            <p className="text-[11px] text-slate-300/90 font-normal mt-1.5 max-w-[270px] leading-relaxed text-balance">
+              {seasonalConfig.subtitle}
+            </p>
+          )}
         </motion.div>
 
         {/* ==================================================== */}
@@ -273,7 +330,13 @@ export default function SplashLoader({ isLoggedIn = false, userName }: SplashLoa
                 duration: 2.2, 
                 ease: [0.16, 1, 0.3, 1] 
               }}
-              className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 rounded-full shadow-[0_0_12px_rgba(16,185,129,0.7)] relative"
+              className={`h-full rounded-full relative ${
+                isChristmas
+                  ? 'bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 shadow-[0_0_14px_rgba(251,191,36,0.65)]'
+                  : isNewYear
+                  ? 'bg-gradient-to-r from-amber-500 via-yellow-300 to-emerald-300 shadow-[0_0_14px_rgba(251,191,36,0.75)]'
+                  : 'bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 shadow-[0_0_12px_rgba(16,185,129,0.7)]'
+              }`}
             >
               {/* Tip Glow */}
               <div className="absolute right-0 top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#ffffff]" />

@@ -38,6 +38,13 @@ import { LANGUAGES, useLanguage } from '../utils/i18n';
 import { UserFeedback } from '../types';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import PWAInstallModal from './PWAInstallModal';
+import { getActiveSeasonalConfig } from '../utils/seasonalTheme';
+import {
+  SeasonalBackdrop,
+  SeasonalLightsGarland,
+  SeasonalLogoAccent,
+  SeasonalBanner
+} from './SeasonalDecorations';
 
 interface AuthScreenProps {
   onSuccess: () => void;
@@ -103,6 +110,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const [showAllFeedbacks, setShowAllFeedbacks] = useState<boolean>(false);
   const [isPWAInstallGuideOpen, setIsPWAInstallGuideOpen] = useState<boolean>(false);
   const [isInstallFabDismissed, setIsInstallFabDismissed] = useState<boolean>(false);
+  const seasonalConfig = React.useMemo(() => getActiveSeasonalConfig(), []);
   const {
     isInstallable: isPWAInstallable,
     isInstalled: isPWAInstalled,
@@ -513,17 +521,30 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const salesPitchWhatsappUrl = "https://wa.me/5563992092699?text=Olá!%20Gostaria%20de%20assinar%20o%20FinançasPro%20e%20liberar%20minhas%20credenciais%20de%20acesso.";
 
   return (
-    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-24 sm:pb-20 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto overflow-x-hidden overscroll-y-contain">
+    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-24 sm:pb-20 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto overflow-x-hidden overscroll-y-contain relative">
       
+      {/* Automatic Seasonal Atmosphere (Christmas & New Year only; disappears automatically afterwards) */}
+      {seasonalConfig && (
+        <>
+          <SeasonalLightsGarland season={seasonalConfig.kind} />
+          <SeasonalBackdrop season={seasonalConfig.kind} intensity="subtle" />
+        </>
+      )}
+
       {/* Upper Navigation Header bar across the access screen */}
-      <div className="w-full max-w-6xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-4 border-b border-white/5 mb-2 select-none">
+      <div className="w-full max-w-6xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-4 border-b border-white/5 mb-2 select-none relative z-20">
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-          <img 
-            src="/app_icon.png" 
-            alt="FinançasPro Logo" 
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-white/10 shrink-0 shadow-lg shadow-emerald-500/5 glow-emerald"
-            referrerPolicy="no-referrer"
-          />
+          <div className="relative shrink-0">
+            {seasonalConfig && (
+              <SeasonalLogoAccent season={seasonalConfig.kind} size="sm" />
+            )}
+            <img 
+              src="/app_icon.png" 
+              alt="FinançasPro Logo" 
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-white/10 shrink-0 shadow-lg shadow-emerald-500/5 glow-emerald"
+              referrerPolicy="no-referrer"
+            />
+          </div>
           <div className="min-w-0">
             <span className="font-display font-extrabold text-[14px] sm:text-[17px] tracking-tight text-white leading-none block truncate">
               FINANÇAS<span className="text-emerald-400 font-black ml-0.5">PRO</span>
@@ -619,8 +640,13 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
         </div>
       </div>
 
+      {/* Seasonal Holiday Greeting Banner (Login & "O que é o sistema") */}
+      {seasonalConfig && !isCadastroMode && (
+        <SeasonalBanner config={seasonalConfig} />
+      )}
+
       {/* Main Responsive Dynamic Content Area */}
-      <div className={`w-full max-w-6xl flex flex-col items-center shrink-0 py-2 sm:py-4 ${
+      <div className={`w-full max-w-6xl flex flex-col items-center shrink-0 py-2 sm:py-4 relative z-20 ${
         !showPitch && !isCadastroMode ? 'my-auto justify-center' : 'justify-start lg:my-auto'
       }`}>
         <AnimatePresence mode="wait">

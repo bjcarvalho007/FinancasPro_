@@ -4086,26 +4086,30 @@ function MainApp() {
               : 'bg-gradient-to-br from-emerald-950/70 to-teal-950/15 border-emerald-500/30 text-white shadow-xl shadow-black/20 hover:border-emerald-400/60 hover:shadow-2xl hover:shadow-emerald-950/40'
           } border glow-emerald relative overflow-hidden flex flex-col justify-between cursor-pointer group select-none transition-all duration-200 ring-1 ring-emerald-500/10 hover:ring-emerald-500/30`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-400/70 group-hover:text-emerald-400 transition-all">
-            <span className="text-[10px] font-bold hidden sm:inline-block opacity-0 group-hover:opacity-100 transition-opacity">Ver Entradas</span>
-            <div className="w-8 h-8 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:scale-105 transition-all shadow-sm">
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-500">
+            <div className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all shadow-xs ${
+              theme === 'light'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
+                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+            }`}>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
-          <div>
+          <div className="pr-10">
             <div className="flex items-center gap-2 mb-1.5">
               <span className={`text-[10px] font-bold ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest`}>
-                {t('sobraEstimadaCaixa', 'Sobra Estimada de Caixa')}
+                {t('sobraEstimadaCaixa', 'Saldo disponível')}
               </span>
             </div>
             <h3 className={`font-mono tabular-nums text-3xl font-extrabold ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none mb-2`}>
               <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
             </h3>
           </div>
-          <div className={`text-[11px] ${theme === 'light' ? 'text-emerald-600' : 'text-emerald-400/80'} font-bold tracking-wide mt-4 flex items-center justify-between`}>
-            <span className="tabular-nums">Total de entrada: {displayCurrency(totalInflowsSum)}</span>
-            <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-0.5 group-hover:text-emerald-300">
-              Editar Renda ➔
+          <div className={`text-[11px] ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-400/90'} font-bold tracking-wide mt-4 pt-3 border-t ${theme === 'light' ? 'border-emerald-200/70' : 'border-emerald-500/15'} flex items-center justify-between gap-2`}>
+            <span className="tabular-nums truncate">Total de entrada: {displayCurrency(totalInflowsSum)}</span>
+            <span className="text-[11px] text-emerald-500 font-extrabold inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
+              Ver entradas
+              <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
         </motion.div>
@@ -4127,13 +4131,16 @@ function MainApp() {
               : 'bg-slate-950/40 border-white/5 text-white shadow-xl hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/40'
           } border flex flex-col justify-between cursor-pointer group select-none transition-all duration-200 relative overflow-hidden ring-1 ring-rose-500/10 hover:ring-rose-500/30`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-400/70 group-hover:text-rose-400 transition-all">
-            <span className="text-[10px] font-bold hidden sm:inline-block opacity-0 group-hover:opacity-100 transition-opacity">Ver Contas</span>
-            <div className="w-8 h-8 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 group-hover:scale-105 transition-all shadow-sm">
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-500">
+            <div className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all shadow-xs ${
+              theme === 'light'
+                ? 'bg-rose-50 border-rose-200 text-rose-600'
+                : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+            }`}>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
-          <div>
+          <div className="pr-10">
             <div className="flex items-center gap-2 mb-1.5">
               <span className={`text-[10px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
                 {t('totalPagarPendente', 'Total a Pagar Pendente')}
@@ -4143,10 +4150,11 @@ function MainApp() {
               <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
             </h3>
           </div>
-          <div className={`text-[11px] font-bold tracking-wide mt-4 ${theme === 'light' ? 'text-slate-500' : 'text-slate-500'} flex items-center justify-between`}>
-            <span className="tabular-nums">{t('comprometidoDoMes', 'Comprometido do mês:')} {displayCurrency(totalSpentInMonth)}</span>
-            <span className="text-[10px] text-rose-400/90 font-bold flex items-center gap-0.5 group-hover:text-rose-300">
-              Ver Contas ➔
+          <div className={`text-[11px] font-bold tracking-wide mt-4 pt-3 border-t ${theme === 'light' ? 'border-slate-200/80 text-slate-600' : 'border-white/10 text-slate-400'} flex items-center justify-between gap-2`}>
+            <span className="tabular-nums truncate">{t('comprometidoDoMes', 'Comprometido do mês:')} {displayCurrency(totalSpentInMonth)}</span>
+            <span className="text-[11px] text-rose-400 font-extrabold inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
+              Ver contas
+              <ChevronRight className="w-3.5 h-3.5" />
             </span>
           </div>
         </motion.div>
@@ -4180,7 +4188,7 @@ function MainApp() {
           <div>
             <div className="flex items-center gap-1.5 mb-1">
               <span className={`text-[9px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
-                {t('sobraEstimadaCaixa', 'Sobra Estimada de Caixa')}
+                {t('sobraEstimadaCaixa', 'Saldo disponível')}
               </span>
             </div>
             <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none`}>
@@ -5987,35 +5995,52 @@ function MainApp() {
                 whileHover={{ scale: 1.015, y: -1 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleOpenIncome}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleOpenIncome();
+                  }
+                }}
                 role="button"
                 tabIndex={0}
                 aria-label="Abrir entradas e configuração de renda"
-                className={`p-5 rounded-3xl ${
+                className={`p-4 sm:p-5 rounded-3xl ${
                   theme === 'light' 
-                    ? 'bg-gradient-to-br from-[#f0fdf4] to-white border-slate-205 text-slate-900 shadow-md shadow-emerald-100/10 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-100/30' 
-                    : 'bg-gradient-to-br from-[#0c2617]/50 to-slate-950/20 border border-emerald-500/15 text-white shadow-xl hover:border-emerald-500/50 hover:shadow-2xl hover:shadow-emerald-950/40'
-                } border flex items-center justify-between cursor-pointer transition-all group select-none relative overflow-hidden ring-1 ring-emerald-500/10 hover:ring-emerald-500/30`}
+                    ? 'bg-gradient-to-br from-[#f0fdf4] to-white border-emerald-200/90 text-slate-900 shadow-sm shadow-emerald-100/20 hover:border-emerald-400 active:bg-emerald-50/70' 
+                    : 'bg-gradient-to-br from-[#0c2617]/55 to-slate-950/25 border-emerald-500/25 text-white shadow-xl hover:border-emerald-500/55 active:bg-emerald-950/40'
+                } border flex flex-col gap-3 cursor-pointer transition-all group select-none relative overflow-hidden`}
               >
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest block mb-1`}>
                       💎 {t('sobraEstimada')}
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                      Ver entradas ➔
-                    </span>
+                    <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-450'} tracking-tight leading-none`}>
+                      <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
+                    </h3>
                   </div>
-                  <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-450'} tracking-tight leading-none`}>
-                    <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
-                  </h3>
-                  <span className={`text-[10px] tabular-nums ${theme === 'light' ? 'text-emerald-600 font-bold' : 'text-emerald-400/80'} block font-bold tracking-wide mt-1.5`}>
+
+                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-all duration-200 group-hover:scale-105 ${
+                    theme === 'light'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-600 group-hover:bg-emerald-100'
+                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 group-hover:bg-emerald-500/25'
+                  }`}>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                </div>
+
+                <div className={`pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-bold ${
+                  theme === 'light'
+                    ? 'border-emerald-200/70 text-emerald-700'
+                    : 'border-emerald-500/15 text-emerald-400/90'
+                }`}>
+                  <span className="tabular-nums truncate">
                     Total de entrada: {displayCurrency(totalInflowsSum)}
                   </span>
-                </div>
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition-all duration-200 ${
-                  theme === 'light' ? 'bg-emerald-50 border-emerald-200 text-emerald-600 group-hover:bg-emerald-100' : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400 group-hover:bg-emerald-500/20'
-                }`}>
-                  <Sparkles className="w-5 h-5" />
+                  <span className="inline-flex items-center gap-0.5 font-extrabold whitespace-nowrap shrink-0 text-emerald-500">
+                    Ver entradas
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
               </motion.div>
 
@@ -6027,35 +6052,52 @@ function MainApp() {
                 whileHover={{ scale: 1.015, y: -1 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => setIsPendingDebtListOpen(true)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setIsPendingDebtListOpen(true);
+                  }
+                }}
                 role="button"
                 tabIndex={0}
                 aria-label="Abrir lista de contas pendentes a pagar"
-                className={`p-5 rounded-3xl ${
+                className={`p-4 sm:p-5 rounded-3xl ${
                   theme === 'light' 
-                    ? 'bg-white border-slate-205 shadow-md shadow-slate-100/10 text-slate-900 hover:border-rose-400 hover:shadow-lg hover:shadow-rose-100/30' 
-                    : 'bg-slate-950/40 border border-white/5 text-white shadow-xl hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/40'
-                } border flex items-center justify-between cursor-pointer transition-all group select-none relative overflow-hidden ring-1 ring-rose-500/10 hover:ring-rose-500/30`}
+                    ? 'bg-white border-rose-200/80 shadow-sm shadow-slate-100/20 text-slate-900 hover:border-rose-400 active:bg-rose-50/50' 
+                    : 'bg-slate-950/45 border-rose-500/20 text-white shadow-xl hover:border-rose-500/50 active:bg-rose-950/30'
+                } border flex flex-col gap-3 cursor-pointer transition-all group select-none relative overflow-hidden`}
               >
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest block mb-1`}>
                       💸 {t('totalPendente')}
                     </span>
-                    <span className="text-[10px] font-bold text-rose-400 opacity-0 group-hover:opacity-100 transition-opacity">
-                      Ver contas ➔
-                    </span>
+                    <h3 className="font-mono tabular-nums text-2xl font-black text-rose-450 tracking-tight leading-none">
+                      <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
+                    </h3>
                   </div>
-                  <h3 className="font-mono tabular-nums text-2xl font-black text-rose-450 tracking-tight leading-none">
-                    <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
-                  </h3>
-                  <span className={`text-[10px] tabular-nums ${theme === 'light' ? 'text-slate-450 font-bold' : 'text-slate-500'} block font-bold tracking-wide mt-1.5`}>
+
+                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-all duration-200 group-hover:scale-105 ${
+                    theme === 'light'
+                      ? 'bg-rose-50 border-rose-200 text-rose-600 group-hover:bg-rose-100'
+                      : 'bg-rose-500/15 border-rose-500/30 text-rose-400 group-hover:bg-rose-500/25'
+                  }`}>
+                    <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                </div>
+
+                <div className={`pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-bold ${
+                  theme === 'light'
+                    ? 'border-slate-200/80 text-slate-600'
+                    : 'border-white/10 text-slate-400'
+                }`}>
+                  <span className="tabular-nums truncate">
                     {t('comprometidoMes')}: {displayCurrency(totalSpentInMonth)}
                   </span>
-                </div>
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border group-hover:scale-105 transition-all duration-200 ${
-                  theme === 'light' ? 'bg-rose-50 border-rose-200 text-rose-600 group-hover:bg-rose-100' : 'bg-rose-500/10 border-rose-500/25 text-rose-400 group-hover:bg-rose-500/20'
-                }`}>
-                  <DollarSign className="w-5 h-5" />
+                  <span className="inline-flex items-center gap-0.5 font-extrabold whitespace-nowrap shrink-0 text-rose-400">
+                    Ver contas
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </span>
                 </div>
               </motion.div>
               </div>

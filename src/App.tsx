@@ -4939,16 +4939,19 @@ function MainApp() {
         {launchNotice && (
           <motion.div
             key={launchNotice.id}
-            initial={{ opacity: 0, y: -32, scale: 0.9, x: '-50%' }}
-            animate={{ opacity: 1, y: 16, scale: 1, x: '-50%' }}
-            exit={{ opacity: 0, y: -24, scale: 0.94, x: '-50%' }}
+            initial={{ opacity: 0, y: -28, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.95 }}
             transition={{ type: 'spring', stiffness: 420, damping: 28, mass: 0.85 }}
-            className={`fixed top-0 left-1/2 z-[125] w-[min(92vw,420px)] rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-xl ${
-              theme === 'light'
-                ? 'bg-white/95 border-emerald-200 text-slate-900 shadow-emerald-900/15'
-                : 'bg-[#0f172a]/95 border-emerald-500/35 text-white shadow-black/60'
-            }`}
+            className="fixed top-3 inset-x-0 z-[125] px-3 flex justify-center pointer-events-none"
           >
+            <div
+              className={`pointer-events-auto w-full max-w-[420px] rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-xl ${
+                theme === 'light'
+                  ? 'bg-white/95 border-emerald-200 text-slate-900 shadow-emerald-900/15'
+                  : 'bg-[#0f172a]/95 border-emerald-500/35 text-white shadow-black/60'
+              }`}
+            >
             <div className="p-3.5 sm:p-4 flex items-center gap-3">
               <div className="relative shrink-0">
                 <motion.div
@@ -5027,43 +5030,49 @@ function MainApp() {
                 className="h-full w-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-500"
               />
             </div>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Dynamic Animated Toast with Optional Undo */}
+      {/* Dynamic Animated Toast with Optional Undo (Perfectly centered on mobile & desktop) */}
       <AnimatePresence>
         {showToast && (
           <motion.div
-            initial={{ opacity: 0, y: -24, x: '-50%' }}
-            animate={{ opacity: 1, y: 16, x: '-50%' }}
-            exit={{ opacity: 0, y: -24, x: '-50%' }}
+            key="app-toast"
+            initial={{ opacity: 0, y: -20, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -16, scale: 0.96 }}
             transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-            className={`fixed left-1/2 -translate-x-1/2 z-[120] text-xs font-bold px-4 py-2.5 rounded-2xl flex items-center gap-2.5 shadow-2xl leading-snug max-w-[92vw] ${
-              toastType === 'error' 
-                ? 'bg-rose-600 text-white border border-rose-400/20' 
-                : toastType === 'warning' 
-                ? 'bg-amber-500 text-slate-950 border border-amber-300/30' 
-                : 'bg-emerald-600 text-white shadow-emerald-600/20 border border-emerald-400/25'
-            }`}
+            className="fixed top-3 inset-x-0 z-[120] px-3 flex justify-center pointer-events-none"
           >
-            {toastType === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
-            <span className="truncate">{toastMessage}</span>
-            {toastAction && (
-              <button
-                type="button"
-                onClick={() => {
-                  const act = toastAction.onClick;
-                  setShowToast(false);
-                  setToastAction(null);
-                  act();
-                }}
-                className="ml-1 px-2.5 py-1 rounded-xl bg-black/25 hover:bg-black/40 text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors shrink-0 border border-white/20"
-              >
-                <RotateCcw className="w-3 h-3" />
-                {toastAction.label}
-              </button>
-            )}
+            <div
+              className={`pointer-events-auto max-w-[420px] w-auto text-xs font-bold px-3.5 py-2.5 rounded-2xl flex items-center gap-2.5 shadow-2xl leading-snug ${
+                toastType === 'error' 
+                  ? 'bg-rose-600 text-white border border-rose-400/20' 
+                  : toastType === 'warning' 
+                  ? 'bg-amber-500 text-slate-950 border border-amber-300/30' 
+                  : 'bg-emerald-600 text-white shadow-emerald-600/20 border border-emerald-400/25'
+              }`}
+            >
+              {toastType === 'error' ? <AlertCircle className="w-4 h-4 shrink-0" /> : <CheckCircle className="w-4 h-4 shrink-0" />}
+              <span className="min-w-0 break-words">{toastMessage}</span>
+              {toastAction && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const act = toastAction.onClick;
+                    setShowToast(false);
+                    setToastAction(null);
+                    act();
+                  }}
+                  className="ml-1 px-2.5 py-1 rounded-xl bg-black/25 hover:bg-black/40 text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors shrink-0 border border-white/20"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  {toastAction.label}
+                </button>
+              )}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
@@ -5557,6 +5566,24 @@ function MainApp() {
               <Sparkles className="w-4 h-4 text-amber-300" /> {t('ativarPremium')}
             </button>
           )}
+
+          {/* Button: Novo Ganho / Renda (Compact square matching eye button) */}
+          <button
+            type="button"
+            onClick={handleOpenIncome}
+            className={`relative w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+              theme === 'light'
+                ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 text-emerald-700 shadow-2xs'
+                : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-400'
+            }`}
+            title="Adicionar Ganho / Renda"
+            aria-label="Adicionar Ganho ou Renda"
+          >
+            <Wallet className="w-4 h-4 shrink-0" />
+            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-sm ring-1 ring-slate-950/30">
+              <Plus className="w-2.5 h-2.5 stroke-[3.2]" />
+            </span>
+          </button>
 
           {/* Button: Modo Privacidade (Olhinho - Ocultar Valores) */}
           <button

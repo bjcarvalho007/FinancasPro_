@@ -902,7 +902,7 @@ export default function GanhosModal({
           }`}>
             <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span>Sincronizado em tempo real com o Firestore</span>
+              <span>Salvo automaticamente</span>
             </div>
 
             <button

@@ -1116,7 +1116,7 @@ export default function SettingsPanel({
             href="https://wa.me/5563992092699?text=Olá!%20Preciso%20de%20ajuda%20ou%20suporte%20no%20FinançasPro."
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider transition-all shadow-md active:translate-y-0.5 cursor-pointer no-underline"
+            className="flex-1 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 text-xs font-medium transition-colors cursor-pointer no-underline"
           >
             <MessageCircle className="w-4 h-4" />
             {t('falarSuporteWhatsApp', 'Falar com Suporte no WhatsApp')}

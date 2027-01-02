@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.theme-dark, .theme-dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   --font-sans: 'Inter', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -19,10 +20,14 @@ body, html {
 }
 
 :root {
+  color-scheme: dark;
   --bg-canvas: #09090b;
+  --bg-chrome: #0d0d10;
   --bg-surface: #111114;
+  --bg-well: #0c0c0f;
   --bg-elevated: #18181b;
   --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
   --text-primary: #f4f4f5;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
@@ -30,6 +35,8 @@ body, html {
 
 /* ==========================================================================
    LIGHT THEME DESIGN SYSTEM: ARCHITECTURAL OFF-WHITE & HIGH CONTRAST
+   Strict neutral hierarchy — zero washed-out grays, zero accidental white text
+   on tinted light buttons.
    ========================================================================== */
 
 .theme-light,
@@ -38,9 +45,12 @@ body, html {
 html.theme-light {
   color-scheme: light;
   --bg-canvas: #f7f7f8;
+  --bg-chrome: #ffffff;
   --bg-surface: #ffffff;
+  --bg-well: #f4f4f5;
   --bg-elevated: #f4f4f5;
   --border-hairline: #e4e4e7;
+  --border-strong: #d4d4d8;
   --text-primary: #09090b;
   --text-secondary: #52525b;
   --text-muted: #71717a;
@@ -58,7 +68,7 @@ html.theme-light {
   color: #09090b;
 }
 
-/* Base text on surfaces */
+/* Remap light-on-dark neutral text tokens when rendered inside light mode */
 .theme-light .text-slate-100,
 .theme-light .text-slate-200,
 .theme-light .text-slate-300,
@@ -71,7 +81,6 @@ html.theme-light {
   color: #18181b !important;
 }
 
-/* Secondary descriptions, subtitles and labels */
 .theme-light .text-slate-400,
 .theme-light .text-slate-450,
 .theme-light .text-gray-400,
@@ -79,7 +88,6 @@ html.theme-light {
   color: #52525b !important;
 }
 
-/* Subtle captions and helpers */
 .theme-light .text-slate-500,
 .theme-light .text-slate-505,
 .theme-light .text-gray-500,
@@ -87,100 +95,145 @@ html.theme-light {
   color: #71717a !important;
 }
 
-/* Default headings / strong elements that had text-white */
-.theme-light div:not([class*="bg-indigo-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-slate-9"]):not([class*="bg-slate-8"]):not([class*="bg-zinc-9"]):not([class*="bg-zinc-8"]):not([class*="bg-black"]):not([class*="bg-gradient-"]) > .text-white,
-.theme-light span:not([class*="bg-indigo-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-slate-9"]):not([class*="bg-slate-8"]):not([class*="bg-zinc-9"]):not([class*="bg-zinc-8"]):not([class*="bg-black"]):not([class*="bg-gradient-"]).text-white,
-.theme-light p.text-white,
+/* Remap dark-only hairline borders & subtle white fills in light mode */
+.theme-light .border-white\/5,
+.theme-light .border-white\/10,
+.theme-light .border-white\/15,
+.theme-light .border-white\/\[0\.05\],
+.theme-light .border-white\/\[0\.06\],
+.theme-light .border-white\/\[0\.07\],
+.theme-light .border-white\/\[0\.08\],
+.theme-light .border-white\/\[0\.09\],
+.theme-light .border-white\/\[0\.1\],
+.theme-light .border-white\/\[0\.12\],
+.theme-light .divide-white\/5 > :not(:last-child),
+.theme-light .divide-white\/10 > :not(:last-child),
+.theme-light .divide-white\/\[0\.06\] > :not(:last-child),
+.theme-light .divide-white\/\[0\.08\] > :not(:last-child) {
+  border-color: #e4e4e7 !important;
+}
+
+/* Headings/plain text accidentally carrying text-white in light mode (skip solid buttons & dark/colored pills) */
 .theme-light h1.text-white,
 .theme-light h2.text-white,
 .theme-light h3.text-white,
 .theme-light h4.text-white,
 .theme-light h5.text-white,
-.theme-light h6.text-white {
+.theme-light h6.text-white,
+.theme-light p.text-white {
   color: #09090b !important;
 }
 
-/* CRITICAL: Elementos com fundos sólidos ou gradientes escuros mantêm texto branco puro */
-.theme-light button[class*="bg-indigo"],
-.theme-light button[class*="bg-emerald"],
-.theme-light button[class*="bg-rose"],
-.theme-light button[class*="bg-pink"],
-.theme-light button[class*="bg-amber"],
-.theme-light button[class*="bg-teal"],
-.theme-light button[class*="bg-slate-900"],
-.theme-light button[class*="bg-slate-850"],
-.theme-light button[class*="bg-slate-800"],
-.theme-light button[class*="bg-zinc-900"],
-.theme-light button[class*="bg-zinc-950"],
-.theme-light button[class*="bg-zinc-800"],
-.theme-light [class*="bg-gradient-to-r"],
-.theme-light .bg-indigo-600,
-.theme-light .bg-indigo-500,
-.theme-light .bg-emerald-600,
-.theme-light .bg-emerald-500,
-.theme-light .bg-rose-600,
-.theme-light .bg-rose-500,
-.theme-light .bg-amber-600,
-.theme-light .bg-amber-500,
+/* Force crisp white text ONLY on truly SOLID dark or solid-saturated backgrounds.
+   IMPORTANT: Never use [class*="bg-emerald"] because that breaks hover:bg-emerald-500/10
+   and translucent bg-emerald-500/10 badges/buttons by turning their text invisible white! */
 .theme-light .bg-zinc-900,
 .theme-light .bg-zinc-950,
+.theme-light .bg-zinc-800,
+.theme-light .bg-slate-900,
+.theme-light .bg-slate-950,
+.theme-light .bg-slate-800,
+.theme-light .bg-emerald-600,
+.theme-light .bg-emerald-700,
+.theme-light .bg-emerald-500,
+.theme-light .bg-rose-600,
+.theme-light .bg-rose-700,
+.theme-light .bg-rose-500,
+.theme-light .bg-amber-600,
+.theme-light .bg-amber-700,
+.theme-light .bg-indigo-600,
+.theme-light .bg-indigo-700,
+.theme-light .bg-teal-600,
+.theme-light .bg-black,
 .theme-light .badge-solid-white {
   color: #ffffff !important;
 }
 
-.theme-light button[class*="bg-indigo"] *,
-.theme-light button[class*="bg-emerald"] *,
-.theme-light button[class*="bg-rose"] *,
-.theme-light button[class*="bg-pink"] *,
-.theme-light button[class*="bg-amber"] *,
-.theme-light button[class*="bg-teal"] *,
-.theme-light button[class*="bg-slate-900"] *,
-.theme-light button[class*="bg-slate-850"] *,
-.theme-light button[class*="bg-slate-800"] *,
-.theme-light button[class*="bg-zinc-900"] *,
-.theme-light button[class*="bg-zinc-950"] *,
-.theme-light button[class*="bg-zinc-800"] *,
-.theme-light [class*="bg-gradient-to-r"] * {
+.theme-light .bg-zinc-900 > :not(.btn-mono-light),
+.theme-light .bg-zinc-950 > :not(.btn-mono-light),
+.theme-light .bg-zinc-800 > :not(.btn-mono-light),
+.theme-light .bg-emerald-600 *,
+.theme-light .bg-emerald-700 *,
+.theme-light .bg-rose-600 *,
+.theme-light .bg-rose-700 *,
+.theme-light .bg-amber-600 *,
+.theme-light .bg-indigo-600 *,
+.theme-light .badge-solid-white * {
   color: #ffffff !important;
 }
 
-/* Preserve dark text on solid light buttons (e.g. bg-zinc-100 / bg-white) inside light mode */
+/* Note: solid bg-amber-500 / bg-amber-400 / bg-emerald-400 use dark ink when explicitly styled */
+.theme-light .bg-amber-500.text-zinc-950,
+.theme-light .bg-amber-500.text-slate-950,
+.theme-light .bg-amber-400.text-zinc-950,
+.theme-light .bg-amber-400.text-slate-950,
+.theme-light .bg-emerald-500.text-zinc-950,
+.theme-light .bg-emerald-500.text-slate-950,
+.theme-light .bg-emerald-400.text-zinc-950,
+.theme-light .bg-emerald-400.text-slate-950 {
+  color: #09090b !important;
+}
+.theme-light .bg-amber-500.text-zinc-950 *,
+.theme-light .bg-amber-500.text-slate-950 *,
+.theme-light .bg-emerald-500.text-zinc-950 *,
+.theme-light .bg-emerald-500.text-slate-950 * {
+  color: #09090b !important;
+}
+
+/* Preserve dark ink on solid light buttons (e.g. bg-zinc-100 / bg-white) in both themes */
 .theme-light .btn-mono-light,
 .theme-light .btn-mono-light * {
   color: #09090b !important;
 }
 
-/* Restrained semantic accent legibility in light mode */
+/* Restrained high-contrast semantic text in light mode (WCAG AA >= 4.5:1 on white) */
+.theme-light .text-emerald-300,
 .theme-light .text-emerald-400,
 .theme-light .text-emerald-450,
 .theme-light .text-emerald-500 {
   color: #047857 !important;
 }
 
+.theme-light .text-rose-300,
 .theme-light .text-rose-400,
 .theme-light .text-rose-450,
 .theme-light .text-rose-500 {
   color: #be123c !important;
 }
 
-.theme-light .text-indigo-400,
-.theme-light .text-indigo-300 {
-  color: #3730a3 !important;
-}
-
+.theme-light .text-amber-300,
 .theme-light .text-amber-400,
 .theme-light .text-amber-500 {
   color: #b45309 !important;
 }
 
-.theme-light .text-sky-400,
-.theme-light .text-cyan-400 {
-  color: #0369a1 !important;
+.theme-light .text-indigo-300,
+.theme-light .text-indigo-400,
+.theme-light .text-indigo-500 {
+  color: #3f3f46 !important;
 }
 
+.theme-light .text-sky-300,
+.theme-light .text-sky-400,
+.theme-light .text-cyan-300,
+.theme-light .text-cyan-400,
+.theme-light .text-teal-400 {
+  color: #3f3f46 !important;
+}
+
+.theme-light .text-violet-300,
 .theme-light .text-violet-400,
-.theme-light .text-purple-400 {
-  color: #6d28d9 !important;
+.theme-light .text-purple-300,
+.theme-light .text-purple-400,
+.theme-light .text-pink-400,
+.theme-light .text-fuchsia-400 {
+  color: #3f3f46 !important;
+}
+
+/* Keep solid semantic button text pure white even when nested inside .theme-light */
+.theme-light .bg-zinc-900 .text-emerald-400,
+.theme-light .bg-zinc-950 .text-emerald-400 {
+  color: #34d399 !important;
 }
 
 /* Glass Panels in light mode become crisp architectural matte white cards */
@@ -197,6 +250,14 @@ html.theme-light {
   background: #ffffff !important;
   border: 1px solid #e4e4e7 !important;
   box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.03) !important;
+}
+
+/* Architectural grid adapts cleanly to light mode */
+.theme-light .bg-architectural-grid {
+  background-image:
+    linear-gradient(to right, rgba(9, 9, 11, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(9, 9, 11, 0.045) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 /* Inputs and Forms in Light Mode */
@@ -258,7 +319,7 @@ body {
 
 /* Matte hairline surfaces (replaces heavy blurred neon glass) */
 .glass-panel {
-  background: rgba(17, 17, 20, 0.92);
+  background: rgba(17, 17, 20, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -266,7 +327,7 @@ body {
 }
 
 .glass-panel-light {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid #e4e4e7;

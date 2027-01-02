@@ -1205,13 +1205,11 @@ export default function AdminPanel({
   return (
     <div className="space-y-6 pb-20 select-none">
       {/* Admin Header Banner */}
-      <div className={`p-6 sm:p-8 rounded-3xl border relative overflow-hidden transition-all shadow-xl ${
+      <div className={`p-6 sm:p-8 rounded-2xl border relative overflow-hidden transition-colors ${
         currentTheme === 'light'
-          ? 'bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white border-indigo-900/40 shadow-slate-200'
-          : 'bg-gradient-to-r from-slate-950 via-[#0d1326] to-slate-950 text-white border-indigo-500/30 shadow-black/80'
+          ? 'bg-white text-zinc-900 border-zinc-200'
+          : 'bg-[#111114] text-zinc-100 border-white/[0.08]'
       }`}>
-        <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute -bottom-10 -left-10 w-60 h-60 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-2">
@@ -1874,7 +1872,7 @@ export default function AdminPanel({
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 space-y-4 text-white"
+              className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.1] w-full max-w-md rounded-2xl p-6 shadow-2xl relative z-10 space-y-4 text-zinc-900 dark:text-zinc-100"
             >
               <div className="flex items-start justify-between border-b border-white/10 pb-3">
                 <div>
@@ -1988,8 +1986,8 @@ export default function AdminPanel({
               transition={{ duration: 0.2 }}
               className={`fixed inset-0 z-[75] flex flex-col overflow-hidden ${
                 currentTheme === 'light'
-                  ? 'bg-slate-50 text-slate-900'
-                  : 'bg-[#070b14] text-white'
+                  ? 'bg-[#f7f7f8] text-zinc-900'
+                  : 'bg-[#09090b] text-zinc-100'
               }`}
             >
               {/* Full-Screen Sticky Header */}
@@ -2322,7 +2320,7 @@ export default function AdminPanel({
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-indigo-500/30 w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-10 space-y-5 text-white max-h-[90vh] flex flex-col"
+              className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.1] w-full max-w-lg rounded-2xl p-6 shadow-2xl relative z-10 space-y-5 text-zinc-900 dark:text-zinc-100 max-h-[90vh] flex flex-col"
             >
               {/* Modal Header */}
               <div className="flex items-start justify-between border-b border-white/10 pb-3.5 shrink-0">
@@ -2478,7 +2476,7 @@ export default function AdminPanel({
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-[#0d1322] border border-rose-500/35 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 space-y-4 text-white"
+              className="bg-white dark:bg-[#111114] border border-rose-200 dark:border-rose-500/30 w-full max-w-md rounded-2xl p-6 shadow-2xl relative z-10 space-y-4 text-zinc-900 dark:text-zinc-100"
             >
               <div className="flex items-start justify-between border-b border-white/10 pb-3">
                 <div className="flex items-center gap-3">

@@ -755,7 +755,7 @@ export default function TransactionFormModal({
           transition={{ duration: 0.2 }}
           onClick={(e) => e.stopPropagation()}
           className={`fixed inset-0 z-[120] flex flex-col p-4 sm:p-6 overflow-hidden select-none ${
-            isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#0b0f19] text-white'
+            isLight ? 'bg-[#f7f7f8] text-zinc-900' : 'bg-[#09090b] text-zinc-100'
           }`}
         >
           {/* Header with prominent Voltar button */}
@@ -945,7 +945,7 @@ export default function TransactionFormModal({
           transition={{ duration: 0.2 }}
           onClick={(e) => e.stopPropagation()}
           className={`fixed inset-0 z-[130] flex flex-col p-4 sm:p-6 overflow-hidden select-none ${
-            isLight ? 'bg-slate-50 text-slate-900' : 'bg-[#0b0f19] text-white'
+            isLight ? 'bg-[#f7f7f8] text-zinc-900' : 'bg-[#09090b] text-zinc-100'
           }`}
         >
           {/* Header */}
@@ -1002,20 +1002,20 @@ export default function TransactionFormModal({
           {/* Main Content Area */}
           <div className="flex-1 min-h-0 flex flex-col max-w-3xl w-full mx-auto space-y-5 overflow-y-auto pr-1 pb-6">
             {/* Live Preview Card */}
-            <div className={`p-5 rounded-3xl border flex items-center justify-between shadow-md ${
+            <div className={`p-5 rounded-2xl border flex items-center justify-between ${
               isLight 
-                ? 'bg-white border-indigo-200 text-slate-900' 
-                : 'bg-gradient-to-r from-indigo-950/60 via-slate-900 to-slate-950 border-indigo-500/30 text-white'
+                ? 'bg-white border-zinc-200 text-zinc-900' 
+                : 'bg-[#111114] border-white/[0.08] text-zinc-100'
             }`}>
               <div className="flex items-center gap-4">
-                <div className={`w-14 h-14 rounded-2xl border-2 flex items-center justify-center text-3xl shadow-xs ${
-                  isLight ? 'bg-indigo-50 border-indigo-200' : 'bg-indigo-600/20 border-indigo-400/50'
+                <div className={`w-12 h-12 rounded-xl border flex items-center justify-center text-2xl ${
+                  isLight ? 'bg-zinc-100 border-zinc-200' : 'bg-white/[0.05] border-white/[0.08]'
                 }`}>
                   {customCatIcon || '📦'}
                 </div>
                 <div>
-                  <span className={`text-[10px] uppercase tracking-widest font-extrabold block mb-0.5 ${
-                    isLight ? 'text-indigo-600' : 'text-indigo-400'
+                  <span className={`text-[11px] font-medium block mb-0.5 ${
+                    isLight ? 'text-zinc-500' : 'text-zinc-400'
                   }`}>
                     Pré-visualização da Categoria
                   </span>

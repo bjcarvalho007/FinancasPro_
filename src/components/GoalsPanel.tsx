@@ -240,14 +240,11 @@ export default function GoalsPanel({
             initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.98 }}
-            className="p-6 rounded-2xl bg-[#0b0f19]/80 border border-indigo-500/10 shadow-xl space-y-4 overflow-hidden relative"
+            className="p-6 rounded-2xl bg-white dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.08] space-y-4 overflow-hidden relative"
           >
-            {/* Ambient Background Glow inside form */}
-            <div className="absolute top-0 right-0 w-36 h-36 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
-
-            <h5 className="text-xs font-extrabold text-white uppercase tracking-widest flex items-center gap-2">
-              <Zap className="w-4 h-4 text-indigo-400" />
-              Configurar Novo Planejamento Financeiro Técnico
+            <h5 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
+              <Zap className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
+              Configurar novo planejamento financeiro
             </h5>
             
             <form onSubmit={handleSubmit} className="space-y-4 relative z-10">
@@ -475,19 +472,17 @@ export default function GoalsPanel({
                     </span>
                   </div>
                   
-                  <div className="h-3 w-full rounded-full bg-slate-900 overflow-hidden p-0.5 border border-white/5">
+                  <div className="h-2.5 w-full rounded-full bg-zinc-200 dark:bg-white/[0.08] overflow-hidden">
                     <motion.div
                       initial={{ width: 0 }}
                       animate={{ width: `${pct}%` }}
                       transition={{ duration: 0.8, ease: "easeOut" }}
                       className={`h-full rounded-full relative group ${
                         isFinished 
-                          ? 'bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-400' 
-                          : 'bg-gradient-to-r from-indigo-500 via-indigo-400 to-purple-500'
+                          ? 'bg-emerald-500' 
+                          : 'bg-zinc-900 dark:bg-zinc-100'
                       }`}
-                    >
-                      <div className="absolute top-0 left-0 right-0 h-1/2 bg-white/20 rounded-full" />
-                    </motion.div>
+                    />
                   </div>
 
                   {/* Start, current, target labels row */}
@@ -528,36 +523,36 @@ export default function GoalsPanel({
                       >
                         {/* 4-Column Intelligence Data Panel */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                          <div className="p-3 rounded-2xl bg-slate-900/50 border border-white/5">
-                            <span className="block text-[8px] text-slate-500 font-bold uppercase tracking-widest mb-1 select-none">Investimento Necessário</span>
-                            <span className="font-mono text-xs font-bold text-white block">
+                          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.07]">
+                            <span className="block text-[10px] text-zinc-500 font-medium mb-1 select-none">Investimento Necessário</span>
+                            <span className="font-mono tabular-nums text-xs font-semibold text-zinc-900 dark:text-zinc-100 block">
                               {formatMoney(intel.optimalMonthlyContribution)}
                             </span>
-                            <span className="text-[7.5px] text-slate-450 block font-semibold leading-tight mt-1">Aporte ideal p/ atingir no prazo exato</span>
+                            <span className="text-[10px] text-zinc-500 block leading-tight mt-1">Aporte ideal p/ atingir no prazo exato</span>
                           </div>
 
-                          <div className="p-3 rounded-2xl bg-slate-900/50 border border-white/5">
-                            <span className="block text-[8px] text-slate-500 font-bold uppercase tracking-widest mb-1 select-none">Tempo Estimado Real</span>
-                            <span className="font-mono text-xs font-bold text-white block">
+                          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.07]">
+                            <span className="block text-[10px] text-zinc-500 font-medium mb-1 select-none">Tempo Estimado Real</span>
+                            <span className="font-mono tabular-nums text-xs font-semibold text-zinc-900 dark:text-zinc-100 block">
                               {intel.plannedMonthsToReach > 0 ? `${intel.plannedMonthsToReach} meses` : 'N/A'}
                             </span>
-                            <span className="text-[7.5px] text-slate-450 block font-semibold leading-tight mt-1">Tempo com ritmo de aporte planejado</span>
+                            <span className="text-[10px] text-zinc-500 block leading-tight mt-1">Tempo com ritmo de aporte planejado</span>
                           </div>
 
-                          <div className="p-3 rounded-2xl bg-[#081220]/75 border border-indigo-900/15">
-                            <span className="block text-[8px] text-indigo-400 font-bold uppercase tracking-widest mb-1 select-none">Auxílio de Juros CDI</span>
-                            <span className="font-mono text-xs font-bold text-emerald-400 block flex items-center gap-1">
-                              + {formatMoney(intel.earnedInterest)} <ArrowUpRight className="w-3.5 h-3.5 text-emerald-400 inline" />
+                          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.07]">
+                            <span className="block text-[10px] text-zinc-500 font-medium mb-1 select-none">Auxílio de Juros CDI</span>
+                            <span className="font-mono tabular-nums text-xs font-semibold text-emerald-500 block flex items-center gap-1">
+                              + {formatMoney(intel.earnedInterest)} <ArrowUpRight className="w-3.5 h-3.5 text-emerald-500 inline" />
                             </span>
-                            <span className="text-[7.5px] text-slate-450 block font-semibold leading-tight mt-1">Estimado rindindo 100% CDI livre</span>
+                            <span className="text-[10px] text-zinc-500 block leading-tight mt-1">Estimado rendendo 100% CDI livre</span>
                           </div>
 
-                          <div className="p-3 rounded-2xl bg-slate-900/50 border border-white/5">
-                            <span className="block text-[8px] text-slate-550 font-bold uppercase tracking-widest mb-1 select-none">Eficiência de Viabilidade</span>
-                            <span className={`text-xs font-black block uppercase ${intel.statusColor}`}>
+                          <div className="p-3 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.07]">
+                            <span className="block text-[10px] text-zinc-500 font-medium mb-1 select-none">Eficiência de Viabilidade</span>
+                            <span className={`text-xs font-semibold block ${intel.statusColor}`}>
                               {intel.feasibilityScore}
                             </span>
-                            <span className="text-[7.5px] text-slate-450 block font-semibold leading-tight mt-1">Comparando planos de investimento</span>
+                            <span className="text-[10px] text-zinc-500 block leading-tight mt-1">Comparando planos de investimento</span>
                           </div>
                         </div>
 

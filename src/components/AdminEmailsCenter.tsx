@@ -426,7 +426,7 @@ export default function AdminEmailsCenter({
               <button
                 type="button"
                 onClick={handleOpenMailClient}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white font-black text-xs uppercase tracking-wider shadow-lg flex items-center gap-2 cursor-pointer transition-all"
+                className="px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium text-xs flex items-center gap-2 cursor-pointer transition-colors"
               >
                 <Send className="w-4 h-4" />
                 <span>

@@ -1017,23 +1017,23 @@ export default function DashboardAnalytics({
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`p-8 rounded-3xl border ${
+          className={`p-8 rounded-2xl border ${
             isLight 
-              ? 'bg-gradient-to-br from-[#f5f3ff] via-white to-white border-violet-100 shadow-md shadow-violet-100/10 text-slate-900' 
-              : 'bg-[#090d1c]/60 border border-indigo-500/15 text-white shadow-xl'
+              ? 'bg-white border-zinc-200 text-zinc-900' 
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100'
           }`}
         >
           <div className="flex flex-col md:flex-row gap-6 items-start">
-            <div className={`p-4 rounded-2xl shrink-0 border ${
-              isLight ? 'bg-violet-50 border-violet-100 text-violet-600' : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-400'
+            <div className={`p-3.5 rounded-xl shrink-0 border ${
+              isLight ? 'bg-zinc-100 border-zinc-200 text-zinc-700' : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'
             }`}>
-              <Sparkles className="w-8 h-8 animate-pulse text-indigo-400" />
+              <Activity className="w-6 h-6" />
             </div>
 
             <div className="space-y-4">
               <div>
-                <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest block mb-1">
-                  {t('sejaMuitoBemVindo', 'Seja muito bem-vindo ao FinançasPro Premium')}
+                <span className={`text-[11px] font-medium block mb-1 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  {t('sejaMuitoBemVindo', 'Seja muito bem-vindo ao FinançasPro')}
                 </span>
                 <h2 className="font-display font-semibold text-xl tracking-tight leading-snug mb-2">
                   {t('prontoEstruturarVida', 'Pronto para estruturar sua vida financeira?')}
@@ -1044,38 +1044,38 @@ export default function DashboardAnalytics({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-                <div className={`p-4 rounded-2xl border ${
-                  isLight ? 'bg-slate-50 border-slate-150' : 'bg-slate-900/40 border-white/5'
+                <div className={`p-4 rounded-xl border ${
+                  isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.07]'
                 }`}>
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="w-5 h-5 rounded-full bg-indigo-500/10 text-indigo-400 text-xs font-black flex items-center justify-center">1</span>
-                    <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-205'}`}>{t('definirGanhos', 'Definir Ganhos')}</span>
+                    <span className={`w-5 h-5 rounded-full text-xs font-semibold flex items-center justify-center ${isLight ? 'bg-zinc-200 text-zinc-900' : 'bg-white/[0.08] text-zinc-200'}`}>1</span>
+                    <span className={`text-xs font-semibold ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>{t('definirGanhos', 'Definir Ganhos')}</span>
                   </div>
-                  <p className={`text-[11px] ${isLight ? 'text-slate-505' : 'text-slate-450'} leading-relaxed font-light`}>
+                  <p className={`text-[11px] ${isLight ? 'text-zinc-600' : 'text-zinc-400'} leading-relaxed`}>
                     {t('primeiroPassoGanhosText', 'Toque no botão Ganhos no topo para cadastrar seu salário ou saldo em mãos do mês.')}
                   </p>
                 </div>
 
-                <div className={`p-4 rounded-2xl border ${
-                  isLight ? 'bg-slate-50 border-slate-150' : 'bg-slate-900/40 border-white/5'
+                <div className={`p-4 rounded-xl border ${
+                  isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.07]'
                 }`}>
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="w-5 h-5 rounded-full bg-indigo-500/10 text-indigo-400 text-xs font-black flex items-center justify-center">2</span>
-                    <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-205'}`}>{t('primeiroLancamento', 'Primeiro Lançamento')}</span>
+                    <span className={`w-5 h-5 rounded-full text-xs font-semibold flex items-center justify-center ${isLight ? 'bg-zinc-200 text-zinc-900' : 'bg-white/[0.08] text-zinc-200'}`}>2</span>
+                    <span className={`text-xs font-semibold ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>{t('primeiroLancamento', 'Primeiro Lançamento')}</span>
                   </div>
-                  <p className={`text-[11px] ${isLight ? 'text-slate-505' : 'text-slate-450'} leading-relaxed font-light`}>
+                  <p className={`text-[11px] ${isLight ? 'text-zinc-600' : 'text-zinc-400'} leading-relaxed`}>
                     {t('primeiroPassoDespesasText', 'Clique em Novo Lançamento para registrar suas primeiras faturas ou despesas recorrentes.')}
                   </p>
                 </div>
 
-                <div className={`p-4 rounded-2xl border ${
-                  isLight ? 'bg-slate-50 border-slate-150' : 'bg-slate-900/40 border-white/5'
+                <div className={`p-4 rounded-xl border ${
+                  isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.07]'
                 }`}>
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="w-5 h-5 rounded-full bg-indigo-500/10 text-indigo-400 text-xs font-black flex items-center justify-center">3</span>
-                    <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-205'}`}>{t('acompanharInsights', 'Acompanhar Insights')}</span>
+                    <span className={`w-5 h-5 rounded-full text-xs font-semibold flex items-center justify-center ${isLight ? 'bg-zinc-200 text-zinc-900' : 'bg-white/[0.08] text-zinc-200'}`}>3</span>
+                    <span className={`text-xs font-semibold ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>{t('acompanharInsights', 'Acompanhar Insights')}</span>
                   </div>
-                  <p className={`text-[11px] ${isLight ? 'text-slate-505' : 'text-slate-450'} leading-relaxed font-light`}>
+                  <p className={`text-[11px] ${isLight ? 'text-zinc-600' : 'text-zinc-400'} leading-relaxed`}>
                     {t('prontoAguardandoInsightsText', 'Pronto! Nosso sistema calculará automaticamente o seu Score de Saúde e apresentará insights!')}
                   </p>
                 </div>
@@ -1085,15 +1085,15 @@ export default function DashboardAnalytics({
         </motion.div>
 
         {/* Informative summary card inside empty dashboard */}
-        <div className={`p-6 rounded-3xl border ${
-          isLight ? 'bg-white/70 border-slate-200' : 'bg-[#090d1c]/40 border-white/5'
+        <div className={`p-6 rounded-2xl border ${
+          isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
         } text-center space-y-4 max-w-lg mx-auto py-10`}>
-          <div className="w-12 h-12 rounded-full bg-slate-500/5 border border-white/5 mx-auto flex items-center justify-center">
-            <Activity className="w-5 h-5 text-indigo-400 animate-pulse" />
+          <div className={`w-11 h-11 rounded-full border mx-auto flex items-center justify-center ${isLight ? 'bg-zinc-100 border-zinc-200 text-zinc-600' : 'bg-white/[0.04] border-white/[0.08] text-zinc-400'}`}>
+            <Activity className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <h3 className={`font-display font-medium text-xs sm:text-sm uppercase tracking-widest ${isLight ? 'text-slate-700' : 'text-slate-250'}`}>{t('aguardandoSeusDados', 'Aguardando Seus Dados')}</h3>
-            <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'} leading-relaxed font-light`}>
+            <h3 className={`font-display font-semibold text-sm ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>{t('aguardandoSeusDados', 'Aguardando Seus Dados')}</h3>
+            <p className={`text-xs ${isLight ? 'text-zinc-600' : 'text-zinc-400'} leading-relaxed`}>
               {t('descGraficosGeradosRealTime', 'Assim que você registrar sua primeira despesa fixa, variável ou parcelada, este gráfico e os cartões de inteligência financeira serão gerados em tempo real de forma totalmente automatizada.')}
             </p>
           </div>
@@ -1114,20 +1114,20 @@ export default function DashboardAnalytics({
     <div className="space-y-6">
       
       {/* COMPARATIVO DE COMPROMISSOS DE GASTOS POR ABAS */}
-      <div className={`p-5 rounded-3xl border transition-all ${
+      <div className={`p-5 rounded-2xl border transition-colors ${
         isLight 
-          ? 'bg-white border-slate-200/90 shadow-sm shadow-slate-100/50' 
-          : 'bg-[#090d1c]/80 border-white/5 shadow-2xl shadow-black/30'
+          ? 'bg-white border-zinc-200' 
+          : 'bg-[#111114] border-white/[0.08]'
       }`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3.5 border-b border-dashed border-slate-200 dark:border-white/5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4 pb-3.5 border-b border-zinc-200 dark:border-white/[0.07]">
           <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-indigo-500 block mb-0.5">
-              ⚖️ {t('rateioDespesasMes', 'Rateio de Despesas do Mês')}
+            <span className={`text-[11px] font-medium block mb-0.5 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+              {t('rateioDespesasMes', 'Rateio de Despesas do Mês')}
             </span>
-            <h4 className={`font-display font-black text-sm md:text-base tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>
+            <h4 className={`font-display font-semibold text-sm md:text-base tracking-tight ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
               {t('distribuicaoFinanceiraAba', 'Distribuição Financeira por Aba')} ({formatMonthKey(currentMonthKey)})
             </h4>
-            <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-400'} font-medium`}>
+            <p className={`text-[11px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
               {t('identifiqueTempoReal', 'Identifique em tempo real qual tipo de compromisso está consumindo a maior parte do seu orçamento.')}
             </p>
           </div>
@@ -1344,26 +1344,28 @@ export default function DashboardAnalytics({
             setActiveDashboardMode('current');
             setShowAssistantTip(true);
           }}
-          className={`w-full text-left p-6 rounded-3xl transition-all duration-300 relative overflow-hidden border flex flex-col sm:flex-row items-center gap-6 cursor-pointer ${
+          className={`w-full text-left p-6 rounded-2xl transition-all duration-200 relative overflow-hidden border flex flex-col sm:flex-row items-center gap-6 cursor-pointer ${
             activeDashboardMode === 'current'
               ? isLight 
-                ? 'bg-white border-indigo-500 shadow-xl shadow-indigo-500/10 hover:border-indigo-600 scale-[1.01]' 
-                : 'bg-[#090d1c]/90 border-indigo-500/60 shadow-2xl shadow-indigo-500/10 scale-[1.01]'
+                ? 'bg-white border-zinc-900 shadow-xs' 
+                : 'bg-[#111114] border-white/30'
               : isLight
-                ? 'bg-white hover:bg-slate-50/70 border-slate-200/80 hover:border-slate-300 opacity-80'
-                : 'bg-[#090d1c]/40 hover:bg-[#090d1c]/60 border-white/5 hover:border-white/10 opacity-70'
+                ? 'bg-white hover:bg-zinc-50 border-zinc-200 opacity-85'
+                : 'bg-[#111114]/60 hover:bg-[#111114] border-white/[0.07] opacity-80'
           }`}
         >
           {activeDashboardMode === 'current' && (
-            <div className="absolute top-3 right-3 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-2 py-0.5 rounded-md text-[8.5px] font-black uppercase tracking-widest leading-none">
-              {t('visualizacaoAtiva', 'Visualização Ativa')}
+            <div className={`absolute top-3 right-3 px-2 py-0.5 rounded-md text-[10px] font-medium border ${
+              isLight ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white/[0.08] text-zinc-200 border-white/[0.12]'
+            }`}>
+              {t('visualizacaoAtiva', 'Ativo')}
             </div>
           )}
 
           {/* Radial circular progress chart */}
           <div className="relative w-24 h-24 flex-shrink-0">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-              <circle cx="40" cy="40" r="34" className="fill-none stroke-white/5" strokeWidth="6" />
+              <circle cx="40" cy="40" r="34" className={`fill-none ${isLight ? 'stroke-zinc-200' : 'stroke-white/[0.07]'}`} strokeWidth="6" />
               <motion.circle
                 cx="40" cy="40" r="34" className="fill-none stroke-linecap-round"
                 stroke={activeStrokeColor} strokeWidth="6" strokeDasharray={circumference}
@@ -1373,38 +1375,38 @@ export default function DashboardAnalytics({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-              <span className="font-mono text-2xl font-extrabold text-white leading-none">
+              <span className={`font-mono text-2xl font-semibold tabular-nums leading-none ${isLight ? 'text-zinc-950' : 'text-zinc-50'}`}>
                 {activeMonthHealthScore}
               </span>
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{t('pontos', 'Pontos')}</span>
+              <span className={`text-[10px] font-medium mt-0.5 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>{t('pontos', 'Pontos')}</span>
             </div>
           </div>
 
           {/* Descriptive Context */}
           <div className="space-y-1.5 flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/5 border border-white/5 ${activeMonthColor}`}>
-                ● {activeMonthLabel}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`text-[11px] font-medium ${activeMonthColor}`}>
+                {activeMonthLabel}
               </span>
-              <span className="text-[9.5px] text-slate-500 font-extrabold uppercase tracking-widest flex items-center gap-0.5">
-                <Calendar className="w-2.5 h-2.5 text-indigo-400" /> {t('mes', 'Mês')}: {formatMonthKey(currentMonthKey)}
+              <span className={`text-[11px] flex items-center gap-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
+                · {formatMonthKey(currentMonthKey)}
               </span>
             </div>
-            <h3 className="font-display font-black text-sm text-slate-100 tracking-tight leading-tight">
+            <h3 className={`font-display font-semibold text-sm tracking-tight leading-tight ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
               {t('comoVoceFoiNoMes', 'Como você foi no mês')}
             </h3>
-            <p className="text-[11.5px] text-slate-400 leading-normal font-light">
+            <p className={`text-xs leading-normal ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
               {t('medeQuantoSobrou', 'Mede quanto sobrou do seu dinheiro e se as suas contas do mês já foram pagas.')}
             </p>
 
             {/* Sub-metrics progress tracks */}
-            <div className="space-y-1 pt-1 opacity-90">
-              <div className="flex justify-between text-[9px] font-bold text-slate-400">
+            <div className="space-y-1 pt-1">
+              <div className={`flex justify-between text-[10px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                 <span>{t('dinheiroQueSobrou', 'Dinheiro que sobrou')}</span>
-                <span>{liquidezScoreMonth}%</span>
+                <span className="tabular-nums">{liquidezScoreMonth}%</span>
               </div>
-              <div className="h-1 w-full bg-slate-950/45 rounded-full overflow-hidden">
-                <div style={{ width: `${liquidezScoreMonth}%` }} className="bg-indigo-500 h-full rounded-full" />
+              <div className={`h-1.5 w-full rounded-full overflow-hidden ${isLight ? 'bg-zinc-200' : 'bg-white/[0.08]'}`}>
+                <div style={{ width: `${liquidezScoreMonth}%` }} className={`h-full rounded-full ${isLight ? 'bg-zinc-900' : 'bg-zinc-200'}`} />
               </div>
             </div>
           </div>
@@ -1416,26 +1418,28 @@ export default function DashboardAnalytics({
             setActiveDashboardMode('history');
             setShowAssistantTip(true);
           }}
-          className={`w-full text-left p-6 rounded-3xl transition-all duration-300 relative overflow-hidden border flex flex-col sm:flex-row items-center gap-6 cursor-pointer ${
+          className={`w-full text-left p-6 rounded-2xl transition-all duration-200 relative overflow-hidden border flex flex-col sm:flex-row items-center gap-6 cursor-pointer ${
             activeDashboardMode === 'history'
               ? isLight 
-                ? 'bg-white border-indigo-500 shadow-xl shadow-indigo-500/10 hover:border-indigo-600 scale-[1.01]' 
-                : 'bg-[#090d1c]/90 border-indigo-500/60 shadow-2xl shadow-indigo-500/10 scale-[1.01]'
+                ? 'bg-white border-zinc-900 shadow-xs' 
+                : 'bg-[#111114] border-white/30'
               : isLight
-                ? 'bg-white hover:bg-slate-50/70 border-slate-200/80 hover:border-slate-300 opacity-80'
-                : 'bg-[#090d1c]/40 hover:bg-[#090d1c]/60 border-white/5 hover:border-white/10 opacity-70'
+                ? 'bg-white hover:bg-zinc-50 border-zinc-200 opacity-85'
+                : 'bg-[#111114]/60 hover:bg-[#111114] border-white/[0.07] opacity-80'
           }`}
         >
           {activeDashboardMode === 'history' && (
-            <div className="absolute top-3 right-3 bg-zinc-400/10 text-slate-200 border border-slate-400/20 px-2 py-0.5 rounded-md text-[8.5px] font-black uppercase tracking-widest leading-none">
-              {t('visualizacaoAtiva', 'Visualização Ativa')}
+            <div className={`absolute top-3 right-3 px-2 py-0.5 rounded-md text-[10px] font-medium border ${
+              isLight ? 'bg-zinc-900 text-white border-zinc-900' : 'bg-white/[0.08] text-zinc-200 border-white/[0.12]'
+            }`}>
+              {t('visualizacaoAtiva', 'Ativo')}
             </div>
           )}
 
           {/* Radial circular progress chart */}
           <div className="relative w-24 h-24 flex-shrink-0">
             <svg className="w-full h-full transform -rotate-90" viewBox="0 0 80 80">
-              <circle cx="40" cy="40" r="34" className="fill-none stroke-white/5" strokeWidth="6" />
+              <circle cx="40" cy="40" r="34" className={`fill-none ${isLight ? 'stroke-zinc-200' : 'stroke-white/[0.07]'}`} strokeWidth="6" />
               <motion.circle
                 cx="40" cy="40" r="34" className="fill-none stroke-linecap-round"
                 stroke={globalStrokeColor} strokeWidth="6" strokeDasharray={circumference}
@@ -1445,37 +1449,37 @@ export default function DashboardAnalytics({
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center select-none">
-              <span className="font-mono text-2xl font-extrabold text-white leading-none">
+              <span className={`font-mono text-2xl font-semibold tabular-nums leading-none ${isLight ? 'text-zinc-950' : 'text-zinc-50'}`}>
                 {globalHealthScore}
               </span>
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">{t('nivel', 'Nível')}</span>
+              <span className={`text-[10px] font-medium mt-0.5 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>{t('nivel', 'Nível')}</span>
             </div>
           </div>
 
           {/* Descriptive Context */}
           <div className="space-y-1.5 flex-1 min-w-0">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/5 border border-white/5 ${globalColor}`}>
-                ● {globalLabel}
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={`text-[11px] font-medium ${globalColor}`}>
+                {globalLabel}
               </span>
-              <span className="text-[9.5px] text-slate-500 font-extrabold uppercase tracking-widest flex items-center gap-0.5">
-                <History className="w-2.5 h-2.5 text-indigo-400" /> {t('historicoGeralTudo', 'Histórico Geral (Tudo)')}
+              <span className={`text-[11px] ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
+                · {t('historicoGeralTudo', 'Histórico Geral')}
               </span>
             </div>
-            <h3 className="font-display font-black text-sm text-slate-100 tracking-tight leading-tight">
+            <h3 className={`font-display font-semibold text-sm tracking-tight leading-tight ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
               {t('resumoTodasContas', 'Resumo de todas as contas')}
             </h3>
-            <p className="text-[11.5px] text-slate-400 leading-normal font-light">
+            <p className={`text-xs leading-normal ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
               {t('medeControleContas', 'Mede o controle das suas contas ao longo do tempo, se tem parcelas futuras acumuladas e se os meses passados terminaram pagos.')}
             </p>
 
             {/* Sub-metrics progress tracks */}
-            <div className="space-y-1 pt-1 opacity-90">
-              <div className="flex justify-between text-[9px] font-bold text-slate-400">
+            <div className="space-y-1 pt-1">
+              <div className={`flex justify-between text-[10px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                 <span>{t('totalContasPagas', 'Total de contas pagas')}</span>
-                <span>{quitacaoScoreAll}%</span>
+                <span className="tabular-nums">{quitacaoScoreAll}%</span>
               </div>
-              <div className="h-1 w-full bg-slate-950/45 rounded-full overflow-hidden">
+              <div className={`h-1.5 w-full rounded-full overflow-hidden ${isLight ? 'bg-zinc-200' : 'bg-white/[0.08]'}`}>
                 <div style={{ width: `${quitacaoScoreAll}%` }} className="bg-emerald-500 h-full rounded-full" />
               </div>
             </div>
@@ -1503,26 +1507,23 @@ export default function DashboardAnalytics({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: 15 }}
               transition={{ type: "spring", damping: 24, stiffness: 280 }}
-              className={`relative w-full max-w-lg overflow-hidden rounded-3xl border p-6 shadow-2xl select-none z-10 ${
+              className={`relative w-full max-w-lg overflow-hidden rounded-2xl border p-6 shadow-2xl select-none z-10 ${
                 isLight 
-                  ? 'bg-white border-slate-200 text-slate-800' 
-                  : 'bg-[#0a0f24] border-indigo-500/20 text-slate-100'
+                  ? 'bg-white border-zinc-200 text-zinc-900' 
+                  : 'bg-[#111114] border-white/[0.1] text-zinc-100'
               }`}
             >
-              {/* Top border decorative accent */}
-              <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-indigo-500 via-purple-500 to-indigo-500" />
-
               {/* Header */}
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 sm:p-2.5 rounded-2xl bg-indigo-500/10 text-indigo-400">
-                    <Lightbulb className="w-5 h-5 animate-pulse text-indigo-400" />
+                  <div className={`p-2 rounded-xl border ${isLight ? 'bg-zinc-100 border-zinc-200 text-zinc-700' : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'}`}>
+                    <Lightbulb className="w-4 h-4" />
                   </div>
                   <div>
-                    <span className="text-[9px] font-black text-indigo-400 uppercase tracking-widest block leading-tight">
-                      🤖 {t('financasProAssistente', 'FinançasPro Assistente')}
+                    <span className={`text-[11px] font-medium block leading-tight ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                      {t('financasProAssistente', 'Diagnóstico FinançasPro')}
                     </span>
-                    <h3 className={`font-display font-black text-sm sm:text-base tracking-tight leading-none mt-1 ${
+                    <h3 className={`font-display font-semibold text-base tracking-tight leading-none mt-1 ${
                       isLight ? 'text-slate-900' : 'text-white'
                     }`}>
                       {t('dicaLabel', 'Dica:')} {activeDashboardMode === 'current' ? t('comoVoceFoiNoMes', 'Como você foi no Mês') : t('resumoTodasAsContas', 'Resumo de todas as contas')}
@@ -1658,17 +1659,17 @@ export default function DashboardAnalytics({
               initial={{ scale: 0.95, y: 30 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 30 }}
-              className={`w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-10 flex flex-col space-y-5 ${
-                isLight ? 'bg-white border border-slate-200 text-slate-800' : 'bg-[#0a0f1d] border border-white/10 text-slate-100'
+              className={`w-full max-w-lg rounded-2xl p-6 shadow-2xl relative z-10 flex flex-col space-y-5 border ${
+                isLight ? 'bg-white border-zinc-200 text-zinc-900' : 'bg-[#111114] border-white/[0.1] text-zinc-100'
               }`}
             >
               {/* Header */}
-              <div className="flex items-start justify-between pb-3 border-b border-white/5">
+              <div className={`flex items-start justify-between pb-3 border-b ${isLight ? 'border-zinc-200' : 'border-white/[0.08]'}`}>
                 <div>
-                  <div className="flex items-center gap-1.5 text-indigo-400 font-extrabold text-[9.5px] uppercase tracking-wider">
-                    <Sparkles className="w-3.5 h-3.5" /> {t('iaDiagnostico', 'IA de Diagnóstico FinançasPro')}
+                  <div className={`text-[11px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                    {t('iaDiagnostico', 'Diagnóstico FinançasPro')}
                   </div>
-                  <h4 className={`font-display font-black text-lg tracking-tight mt-1 ${isLight ? 'text-slate-955' : 'text-white'}`}>
+                  <h4 className={`font-display font-semibold text-base tracking-tight mt-0.5 ${isLight ? 'text-zinc-950' : 'text-zinc-50'}`}>
                     {t('avisosAlertasImportantes', 'Avisos & Alertas Importantes')}
                   </h4>
                 </div>
@@ -1789,9 +1790,11 @@ export default function DashboardAnalytics({
               <div className="flex justify-end pt-2 border-t border-white/5">
                 <button
                   onClick={() => setShowIntelligentAlertsModal(false)}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-lg shadow-indigo-600/15 hover:shadow-indigo-500/20 active:scale-95 border-none"
+                  className={`px-4 py-2 text-xs font-medium rounded-xl transition-colors cursor-pointer border-none ${
+                    isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950'
+                  }`}
                 >
-                  Entendi, Obrigado!
+                  Entendi
                 </button>
               </div>
             </motion.div>
@@ -1800,22 +1803,22 @@ export default function DashboardAnalytics({
       </AnimatePresence>
 
       {/* SECTION 3: KEY METRICS FILTER CONTROLS */}
-      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-3xl border transition-all duration-300 ${
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border transition-colors ${
         isLight 
-          ? 'bg-white border-slate-200 shadow-md shadow-slate-100/40 text-slate-800' 
-          : 'bg-gradient-to-r from-[#0a0f1d] to-[#070b16] border-white/5 text-slate-100'
+          ? 'bg-white border-zinc-200 text-zinc-900' 
+          : 'bg-[#111114] border-white/[0.08] text-zinc-100'
       }`}>
         <div className="flex items-center gap-3">
           <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
             isLight 
-              ? 'bg-indigo-50 border-indigo-150 text-indigo-600' 
-              : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400'
+              ? 'bg-zinc-100 border-zinc-200 text-zinc-700' 
+              : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'
           }`}>
-            <Activity className="w-4 h-4 animate-pulse" />
+            <Activity className="w-4 h-4" />
           </div>
           <div>
-            <span className={`text-[9px] font-black uppercase tracking-widest block leading-none ${
-              isLight ? 'text-indigo-600' : 'text-indigo-400'
+            <span className={`text-[11px] font-medium block leading-none ${
+              isLight ? 'text-zinc-500' : 'text-zinc-400'
             }`}>
               {t('analiseAvancada', 'Análise Avançada')}
             </span>
@@ -2605,13 +2608,13 @@ export default function DashboardAnalytics({
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className={`p-6 rounded-3xl border transition-colors duration-300 ${
-            isLight ? 'bg-white border-slate-200' : 'bg-[#090d1c]/45 border-white/5'
+          className={`p-6 rounded-2xl border transition-colors ${
+            isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
           }`}
         >
           <div className="flex items-center gap-2 mb-4">
-            <Activity className="w-4.5 h-4.5 text-indigo-400" />
-            <h4 className="font-display font-black text-sm text-slate-100 uppercase tracking-wider">
+            <Activity className={`w-4 h-4 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
+            <h4 className={`font-display font-semibold text-sm ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
               {t('evolucaoMargemLiquida', 'Evolução e Margem Líquida (Últimos Ciclos Ativos)')}
             </h4>
           </div>
@@ -2680,10 +2683,10 @@ export default function DashboardAnalytics({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.94, y: 24 }}
               transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-              className={`w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] flex flex-col rounded-3xl shadow-2xl border relative z-10 overflow-hidden ${
+              className={`w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border relative z-10 overflow-hidden ${
                 isLight 
-                  ? 'bg-slate-50 border-slate-200 text-slate-800' 
-                  : 'bg-[#0a0f1d] border-white/10 text-slate-100 shadow-emerald-950/30'
+                  ? 'bg-[#f7f7f8] border-zinc-200 text-zinc-900' 
+                  : 'bg-[#0d0d10] border-white/[0.1] text-zinc-100'
               }`}
             >
               {/* Header */}

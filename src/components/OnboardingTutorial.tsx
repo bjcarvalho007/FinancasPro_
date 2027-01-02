@@ -351,7 +351,7 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
                             href="https://wa.me/5563992092699?text=Olá!%20Preciso%20de%20ajuda%20ou%20suporte%20no%20FinançasPro."
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                            className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 text-xs font-medium transition-colors cursor-pointer"
                           >
                             <MessageCircle className="w-4.5 h-4.5" />
                             Falar com Suporte no WhatsApp
@@ -379,7 +379,7 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
 
                     <button
                       onClick={nextStep}
-                      className="h-9 px-4 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-500/10 flex items-center gap-1 cursor-pointer transition-all"
+                      className="h-9 px-4 rounded-xl text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 flex items-center gap-1 cursor-pointer transition-colors"
                     >
                       {currentStep === steps.length - 1 ? (
                         <>
@@ -489,7 +489,7 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
                       href="https://wa.me/5563992092699?text=Olá!%20Preciso%20de%20ajuda%20ou%20suporte%20no%20FinançasPro."
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full h-10 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 text-xs font-medium transition-colors cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
                       Falar com Suporte no WhatsApp
@@ -504,8 +504,8 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
                   {/* Highlight Banner */}
                   <div className={`p-4 rounded-2xl border relative overflow-hidden ${
                     theme === 'light'
-                      ? 'bg-gradient-to-br from-amber-50 to-orange-50/50 border-amber-200 text-amber-950'
-                      : 'bg-gradient-to-br from-amber-500/10 to-orange-500/5 border-amber-500/20 text-amber-300'
+                      ? 'bg-amber-50 border-amber-200 text-amber-900'
+                      : 'bg-amber-500/10 border-amber-500/20 text-amber-300'
                   }`}>
                     <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-400">
                       <Sparkles className="w-4 h-4" />
@@ -770,7 +770,7 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
                       href="https://wa.me/5563992092699?text=Olá!%20Preciso%20de%20ajuda%20ou%20suporte%20no%20FinançasPro."
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="w-full h-10 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white flex items-center justify-center gap-2 text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                      className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white flex items-center justify-center gap-2 text-xs font-medium transition-colors cursor-pointer"
                     >
                       <MessageCircle className="w-4 h-4" />
                       Falar com Suporte no WhatsApp

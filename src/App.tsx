@@ -4258,10 +4258,10 @@ function MainApp() {
               initial={{ opacity: 0, scale: 0.9, y: 15 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.9, y: 15 }}
-              className={`w-72 rounded-3xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.35)] border backdrop-blur-xl mb-1 text-left ${
+              className={`w-72 rounded-2xl p-4 shadow-xl border backdrop-blur-xl mb-1 text-left ${
                 theme === 'light'
-                  ? 'bg-white/95 border-slate-200/80 text-slate-900 shadow-slate-200/40'
-                  : 'bg-[#0b101f]/95 border-white/10 text-slate-100 shadow-emerald-500/5'
+                  ? 'bg-white/95 border-zinc-200 text-zinc-900'
+                  : 'bg-[#111114]/95 border-white/[0.1] text-zinc-100'
               }`}
             >
               {/* Header */}
@@ -4338,7 +4338,7 @@ function MainApp() {
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.95 }}
           onClick={() => setIsSupportOpen(!isSupportOpen)}
-          className="w-12 h-12 rounded-full flex items-center justify-center bg-gradient-to-r from-emerald-600 to-emerald-500 text-white shadow-xl cursor-pointer border-none z-[60] focus:outline-none select-none"
+          className="w-12 h-12 rounded-full flex items-center justify-center bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg cursor-pointer border border-emerald-500/30 z-[60] focus:outline-none select-none transition-colors"
           style={{
             boxShadow: "0 10px 25px -5px rgba(16, 185, 129, 0.45)"
           }}
@@ -4414,14 +4414,14 @@ function MainApp() {
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="p-6 md:p-8 rounded-3xl bg-[#090e1b] border border-white/5 shadow-2xl relative overflow-hidden"
+            className={`p-6 md:p-8 rounded-2xl border shadow-xl relative overflow-hidden ${
+              theme === 'light'
+                ? 'bg-white border-zinc-200 text-zinc-900'
+                : 'bg-[#111114] border-white/[0.08] text-zinc-100'
+            }`}
           >
-            {/* Background absolute glowing effect */}
-            <div className="absolute -top-12 -left-12 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-            <div className="absolute -bottom-12 -right-12 w-32 h-32 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
-
             <div className="text-center mb-6">
-              <span className="text-[10px] text-amber-450 font-extrabold uppercase tracking-widest bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full inline-flex items-center gap-1.5 mb-4 animate-pulse">
+              <span className="text-[11px] text-amber-500 font-medium bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full inline-flex items-center gap-1.5 mb-4">
                 <AlertCircle className="w-4 h-4 text-amber-450" /> Período de Teste Encerrado
               </span>
               
@@ -4475,7 +4475,7 @@ function MainApp() {
             <div className="space-y-3">
               <button
                 onClick={() => setShowPaymentInfoModal(true)}
-                className="w-full bg-gradient-to-r from-emerald-600 to-emerald-750 hover:from-emerald-500 hover:to-emerald-650 text-white font-extrabold py-4 px-4 rounded-xl text-xs uppercase tracking-widest shadow-lg shadow-emerald-500/15 transform hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-3.5 px-4 rounded-xl text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer border-none"
               >
                 Ativar Meu Acesso Premium
                 <ArrowRight className="w-4 h-4" />
@@ -4665,8 +4665,8 @@ function MainApp() {
                       : 'bg-slate-950/60 border-white/10 hover:border-amber-500/30'
                   }`}
                 >
-                  <div className="absolute -top-2.5 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
-                    🔥 Promocional
+                  <div className="absolute -top-2.5 right-4 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 text-[10px] font-medium px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-white/10">
+                    Promocional
                   </div>
 
                   <div className="flex items-start justify-between gap-3">
@@ -4719,13 +4719,7 @@ function MainApp() {
                   type="button"
                   disabled={checkoutLoading}
                   onClick={() => handleDynamicMercadoPagoCheckout(selectedPaymentPlan)}
-                  className={`flex-2 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10px] disabled:opacity-60 disabled:cursor-not-allowed ${
-                    selectedPaymentPlan === '6_months'
-                      ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
-                      : selectedPaymentPlan === '3_months'
-                        ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-sky-500/25 text-slate-950'
-                        : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
-                  }`}
+                  className="flex-2 font-medium py-3 px-3 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer border-none text-xs disabled:opacity-60 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-500 text-white"
                 >
                   <span>
                     {checkoutLoading
@@ -4948,8 +4942,8 @@ function MainApp() {
             <div
               className={`pointer-events-auto w-full max-w-[420px] rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-xl ${
                 theme === 'light'
-                  ? 'bg-white/95 border-emerald-200 text-slate-900 shadow-emerald-900/15'
-                  : 'bg-[#0f172a]/95 border-emerald-500/35 text-white shadow-black/60'
+                  ? 'bg-white/98 border-zinc-200 text-zinc-900 shadow-black/10'
+                  : 'bg-[#111114]/98 border-white/[0.1] text-zinc-100 shadow-black/60'
               }`}
             >
             <div className="p-3.5 sm:p-4 flex items-center gap-3">
@@ -4958,9 +4952,9 @@ function MainApp() {
                   initial={{ scale: 0.4, rotate: -25 }}
                   animate={{ scale: [0.4, 1.18, 1], rotate: 0 }}
                   transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-                  className="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/30"
+                  className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-500 flex items-center justify-center"
                 >
-                  <CheckCircle2 className="w-6 h-6" />
+                  <CheckCircle2 className="w-5 h-5" />
                 </motion.div>
                 <motion.span
                   initial={{ scale: 0.8, opacity: 0.8 }}
@@ -5094,35 +5088,35 @@ function MainApp() {
             }`}
           >
             {/* Mobile bottom-sheet grab handle */}
-            <div className="bg-rose-600 flex justify-center pt-2 pb-0.5 sm:hidden shrink-0">
-              <div className="w-10 h-1 rounded-full bg-white/35" />
+            <div className="bg-zinc-900 dark:bg-[#111114] flex justify-center pt-2.5 pb-0.5 sm:hidden shrink-0">
+              <div className="w-10 h-1 rounded-full bg-white/25" />
             </div>
 
             {/* Modal Header Banner */}
-            <div className="bg-gradient-to-r from-rose-600 via-rose-500 to-amber-500 p-4 sm:p-5 text-white shadow-lg relative shrink-0">
+            <div className="bg-zinc-900 dark:bg-[#111114] border-b border-white/[0.08] p-4 sm:p-5 text-white relative shrink-0">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white border border-white/30 shadow-inner shrink-0">
-                    <Bell className="w-6 h-6" />
+                  <div className="w-10 h-10 rounded-xl bg-rose-500/15 flex items-center justify-center text-rose-400 border border-rose-500/25 shrink-0">
+                    <Bell className="w-5 h-5" />
                   </div>
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-slate-950/40 text-amber-300 text-[10px] font-black uppercase tracking-wider border border-white/20">
-                        📡 RADAR DO DIA
+                      <span className="text-[11px] font-medium text-zinc-400">
+                        Radar do dia
                       </span>
                       {expiringBillsList.length > 0 && (
-                        <span className="px-2 py-0.5 text-[11px] font-black rounded-full bg-white text-rose-600 shadow-xs">
+                        <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-rose-500/15 text-rose-300 border border-rose-500/25">
                           {expiringBillsList.length} {expiringBillsList.length === 1 ? 'conta' : 'contas'}
                         </span>
                       )}
                       {realTodayRadar.cobrancasTotals.pendingCount > 0 && (
-                        <span className="px-2 py-0.5 text-[11px] font-black rounded-full bg-amber-300 text-slate-950 shadow-xs">
+                        <span className="px-2 py-0.5 text-[11px] font-medium rounded-md bg-amber-500/15 text-amber-300 border border-amber-500/25">
                           {realTodayRadar.cobrancasTotals.pendingCount}{' '}
                           {realTodayRadar.cobrancasTotals.pendingCount === 1 ? 'cobrança' : 'cobranças'}
                         </span>
                       )}
                     </div>
-                    <h3 className="text-lg font-black tracking-tight text-white mt-1">
+                    <h3 className="text-base font-semibold tracking-tight text-white mt-0.5">
                       Vencimentos, Cobranças & Resumo
                     </h3>
                   </div>
@@ -5317,7 +5311,7 @@ function MainApp() {
                                   handleOpenPay(item.id);
                                   setIsExpiringBillsModalOpen(false);
                                 }}
-                                className="px-4 py-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer shadow-md shadow-emerald-600/20 active:scale-95 flex items-center gap-1.5"
+                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium rounded-xl transition-colors cursor-pointer active:scale-95 flex items-center gap-1.5"
                               >
                                 <CheckCircle className="w-3.5 h-3.5" />
                                 <span>Marcar como Pago</span>
@@ -5707,14 +5701,12 @@ function MainApp() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
+              className={`p-4 sm:p-5 rounded-2xl border transition-colors relative overflow-hidden ${
                 theme === 'light'
-                  ? 'bg-gradient-to-r from-indigo-50/75 to-indigo-100/30 border-indigo-200/60 shadow-md shadow-indigo-150/10 text-slate-800'
-                  : 'bg-gradient-to-r from-[#171b30] to-slate-950/20 border border-indigo-500/15 text-white shadow-xl shadow-indigo-950/5'
+                  ? 'bg-white border-zinc-200 text-zinc-900'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100'
               }`}
             >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-500/5 rounded-full blur-2xl pointer-events-none" />
-              
               <button
                 onClick={() => {
                   if (user) {
@@ -5724,8 +5716,8 @@ function MainApp() {
                   }
                   setIsPremiumAlertDismissed(true);
                 }}
-                className={`absolute top-4 right-4 w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent ${
-                  theme === 'light' ? 'hover:bg-indigo-100 text-indigo-700' : 'hover:bg-white/5 text-indigo-300'
+                className={`absolute top-4 right-4 w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent text-xs ${
+                  theme === 'light' ? 'hover:bg-zinc-100 text-zinc-500' : 'hover:bg-white/[0.06] text-zinc-400'
                 }`}
                 title="Fechar alerta"
               >
@@ -5733,26 +5725,26 @@ function MainApp() {
               </button>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10 pr-6">
-                <div className="flex items-start gap-3.5">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+                <div className="flex items-start gap-3">
+                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
                     theme === 'light'
-                      ? 'bg-indigo-100/50 border-indigo-200 text-indigo-600'
-                      : 'bg-indigo-500/10 border-indigo-500/25 text-indigo-400'
+                      ? 'bg-zinc-100 border-zinc-200 text-zinc-700'
+                      : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'
                   }`}>
-                    <Sparkles className="w-5 h-5 text-indigo-400 animate-pulse" />
+                    <Clock className="w-4 h-4" />
                   </div>
                   <div className="space-y-1 text-left">
-                    <h4 className={`font-display font-black text-sm uppercase tracking-wide ${
-                      theme === 'light' ? 'text-indigo-800' : 'text-indigo-400'
+                    <h4 className={`font-display font-semibold text-sm ${
+                      theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'
                     }`}>
                       {subExpiryDetails?.diffHours && subExpiryDetails.diffHours <= 24
-                        ? 'Seu Plano Premium vence HOJE / amanhã! ⏳'
-                        : 'Seu Plano Premium vence em breve! ✨'}
+                        ? 'Seu Plano Premium vence hoje ou amanhã'
+                        : 'Seu Plano Premium vence em breve'}
                     </h4>
-                    <p className={`text-xs font-light leading-relaxed ${
-                      theme === 'light' ? 'text-slate-650' : 'text-slate-350'
+                    <p className={`text-xs leading-relaxed ${
+                      theme === 'light' ? 'text-zinc-600' : 'text-zinc-400'
                     }`}>
-                      Olá! Percebemos que {subExpiryDetails?.diffHours && subExpiryDetails.diffHours <= 24 ? 'falta' : 'faltam'} apenas <strong className="font-bold">{subExpiryDetails?.daysText || 'pouco tempo'}</strong> para a data de vencimento do seu plano Premium (dia {subExpiryDetails?.expiryFormatted || (userProfile?.dataVencimento ? new Date(userProfile.dataVencimento).toLocaleDateString('pt-BR') : '')}). Se você quiser continuar aproveitando o controle total das suas finanças sem qualquer interrupção, você já pode renovar seu mês de uso de forma simples e suave antes do vencimento. Obrigado por caminhar conosco!
+                      Olá! Percebemos que {subExpiryDetails?.diffHours && subExpiryDetails.diffHours <= 24 ? 'falta' : 'faltam'} apenas <strong className={`font-semibold ${theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'}`}>{subExpiryDetails?.daysText || 'pouco tempo'}</strong> para a data de vencimento do seu plano Premium (dia {subExpiryDetails?.expiryFormatted || (userProfile?.dataVencimento ? new Date(userProfile.dataVencimento).toLocaleDateString('pt-BR') : '')}). Se você quiser continuar aproveitando o controle total das suas finanças sem qualquer interrupção, você já pode renovar seu mês de uso de forma simples e suave antes do vencimento. Obrigado por caminhar conosco!
                     </p>
                   </div>
                 </div>
@@ -5760,15 +5752,22 @@ function MainApp() {
                   <button
                     type="button"
                     onClick={() => setShowPaymentInfoModal(true)}
-                    className="w-full sm:w-auto text-center bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500 hover:from-amber-400 hover:to-teal-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none hover:scale-[1.02] active:scale-95"
+                    className={`w-full sm:w-auto text-center font-medium px-4 py-2 rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+                      theme === 'light'
+                        ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border-zinc-200'
+                        : 'bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 border-white/[0.1]'
+                    }`}
                   >
-                    <Sparkles className="w-4 h-4 fill-slate-950" />
                     <span>Opções de Pagamento</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPaymentInfoModal(true)}
-                    className="w-full sm:w-auto text-center bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-md shadow-indigo-600/10 transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none hover:scale-[1.02] active:scale-95"
+                    className={`w-full sm:w-auto text-center font-medium px-4 py-2 rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer border-none ${
+                      theme === 'light'
+                        ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                        : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950'
+                    }`}
                   >
                     <span>Renovar Assinatura</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -5783,14 +5782,12 @@ function MainApp() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
+              className={`p-4 sm:p-5 rounded-2xl border transition-colors relative overflow-hidden ${
                 theme === 'light'
-                  ? 'bg-gradient-to-r from-amber-50/90 via-amber-100/50 to-orange-50/80 border-amber-200 shadow-md text-slate-800'
-                  : 'bg-gradient-to-r from-[#2c1e10] via-slate-900 to-[#1e1710] border border-amber-500/25 text-white shadow-xl shadow-amber-950/10'
+                  ? 'bg-white border-amber-300/70 text-zinc-900'
+                  : 'bg-[#111114] border-amber-500/25 text-zinc-100'
               }`}
             >
-              <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-2xl pointer-events-none" />
-              
               <button
                 onClick={() => {
                   if (user && freeTrialExpiryDetails) {
@@ -5799,8 +5796,8 @@ function MainApp() {
                   }
                   setIsTrialAlertDismissed(true);
                 }}
-                className={`absolute top-4 right-4 w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent ${
-                  theme === 'light' ? 'hover:bg-amber-200/60 text-amber-800' : 'hover:bg-white/10 text-amber-300'
+                className={`absolute top-4 right-4 w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent text-xs ${
+                  theme === 'light' ? 'hover:bg-zinc-100 text-zinc-500' : 'hover:bg-white/[0.06] text-zinc-400'
                 }`}
                 title="Fechar alerta de teste"
               >
@@ -5808,26 +5805,22 @@ function MainApp() {
               </button>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10 pr-6">
-                <div className="flex items-start gap-3.5">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                    theme === 'light'
-                      ? 'bg-amber-100 border-amber-200 text-amber-700'
-                      : 'bg-amber-500/15 border-amber-500/30 text-amber-400'
-                  }`}>
-                    <Clock className="w-5 h-5 text-amber-400 animate-pulse" />
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border bg-amber-500/10 border-amber-500/20 text-amber-500">
+                    <Clock className="w-4 h-4" />
                   </div>
                   <div className="space-y-1 text-left">
-                    <h4 className={`font-display font-black text-sm uppercase tracking-wide ${
-                      theme === 'light' ? 'text-amber-900' : 'text-amber-300'
+                    <h4 className={`font-display font-semibold text-sm ${
+                      theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'
                     }`}>
                       {freeTrialExpiryDetails.diffHours <= 24
-                        ? 'Seu Período de Teste Gratuito vence HOJE / amanhã! ⏳'
-                        : `Seu Período de Teste Gratuito vence em ${freeTrialExpiryDetails.daysText}! ⏳`}
+                        ? 'Seu período de teste gratuito vence hoje ou amanhã'
+                        : `Seu período de teste gratuito vence em ${freeTrialExpiryDetails.daysText}`}
                     </h4>
-                    <p className={`text-xs font-light leading-relaxed ${
-                      theme === 'light' ? 'text-slate-700' : 'text-slate-300'
+                    <p className={`text-xs leading-relaxed ${
+                      theme === 'light' ? 'text-zinc-600' : 'text-zinc-400'
                     }`}>
-                      Olá! Percebemos que {freeTrialExpiryDetails.diffHours <= 24 ? 'falta' : 'faltam'} apenas <strong className="font-bold text-amber-400">{freeTrialExpiryDetails.daysText}</strong> para o término do seu período de teste gratuito (dia <strong className="font-bold">{freeTrialExpiryDetails.expiryFormatted}</strong>). Para garantir a continuidade do seu controle financeiro sem nenhuma interrupção, você já pode ativar seu Plano Premium a qualquer momento!
+                      Olá! Percebemos que {freeTrialExpiryDetails.diffHours <= 24 ? 'falta' : 'faltam'} apenas <strong className="font-semibold text-amber-500">{freeTrialExpiryDetails.daysText}</strong> para o término do seu período de teste gratuito (dia <strong className={`font-semibold ${theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'}`}>{freeTrialExpiryDetails.expiryFormatted}</strong>). Para garantir a continuidade do seu controle financeiro sem nenhuma interrupção, você já pode ativar seu Plano Premium a qualquer momento!
                     </p>
                   </div>
                 </div>
@@ -5835,18 +5828,21 @@ function MainApp() {
                   <button
                     type="button"
                     onClick={() => setShowPaymentInfoModal(true)}
-                    className="w-full sm:w-auto text-center bg-gradient-to-r from-amber-500 via-emerald-500 to-teal-500 hover:from-amber-400 hover:to-teal-400 text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none hover:scale-[1.02] active:scale-95"
+                    className={`w-full sm:w-auto text-center font-medium px-4 py-2 rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer border ${
+                      theme === 'light'
+                        ? 'bg-zinc-100 hover:bg-zinc-200 text-zinc-900 border-zinc-200'
+                        : 'bg-white/[0.05] hover:bg-white/[0.1] text-zinc-200 border-white/[0.1]'
+                    }`}
                   >
-                    <Sparkles className="w-4 h-4 fill-slate-950" />
                     <span>Planos de Pagamento</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowPaymentInfoModal(true)}
-                    className="w-full sm:w-auto text-center bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-3.5 py-2.5 rounded-xl text-xs uppercase tracking-wider shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none hover:scale-[1.02] active:scale-95"
+                    className="w-full sm:w-auto text-center bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 rounded-xl text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer border-none"
                   >
-                    <ArrowRight className="w-3.5 h-3.5" />
                     <span>Ativar Premium</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -5859,10 +5855,10 @@ function MainApp() {
             <motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
-              className={`p-5 rounded-3xl border transition-all relative overflow-hidden ${
+              className={`p-4 sm:p-5 rounded-2xl border transition-colors relative overflow-hidden ${
                 theme === 'light'
-                  ? 'bg-gradient-to-r from-emerald-50 to-teal-50/70 border-emerald-200 text-slate-800 shadow-sm'
-                  : 'bg-gradient-to-r from-emerald-950/40 via-teal-950/25 to-slate-900 border border-emerald-500/20 text-white shadow-lg'
+                  ? 'bg-white border-zinc-200 text-zinc-900'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100'
               }`}
             >
               <button
@@ -5871,8 +5867,8 @@ function MainApp() {
                   localStorage.setItem('financaspro_push_banner_dismissed', 'true');
                   setIsPushBannerDismissed(true);
                 }}
-                className={`absolute top-4 right-4 w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent ${
-                  theme === 'light' ? 'hover:bg-emerald-100 text-emerald-800' : 'hover:bg-white/10 text-emerald-300'
+                className={`absolute top-4 right-4 w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer border-none bg-transparent text-xs ${
+                  theme === 'light' ? 'hover:bg-zinc-100 text-zinc-500' : 'hover:bg-white/[0.06] text-zinc-400'
                 }`}
                 title="Fechar"
               >
@@ -5880,13 +5876,9 @@ function MainApp() {
               </button>
 
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10 pr-6">
-                <div className="flex items-start gap-3.5">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
-                    theme === 'light'
-                      ? 'bg-emerald-100 border-emerald-200 text-emerald-700'
-                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                  }`}>
-                    <Bell className="w-5 h-5 text-emerald-400 animate-bounce" />
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border bg-emerald-500/10 border-emerald-500/20 text-emerald-500">
+                    <Bell className="w-4 h-4" />
                   </div>
                   <div className="space-y-1 text-left">
                     <h4 className={`font-display font-black text-sm uppercase tracking-wide ${
@@ -9662,8 +9654,8 @@ function MainApp() {
                     : 'bg-slate-950/60 border-white/10 hover:border-amber-500/30'
                 }`}
               >
-                <div className="absolute -top-2.5 right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
-                  🔥 Promocional
+                <div className="absolute -top-2.5 right-4 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 text-[10px] font-medium px-2.5 py-0.5 rounded-full border border-zinc-200 dark:border-white/10">
+                  Promocional
                 </div>
 
                 <div className="flex items-start justify-between gap-3">
@@ -9716,13 +9708,7 @@ function MainApp() {
                 type="button"
                 disabled={checkoutLoading}
                 onClick={() => handleDynamicMercadoPagoCheckout(selectedPaymentPlan)}
-                className={`flex-2 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10px] disabled:opacity-60 disabled:cursor-not-allowed ${
-                  selectedPaymentPlan === '6_months'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
-                    : selectedPaymentPlan === '3_months'
-                      ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-sky-500/25 text-slate-950'
-                      : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
-                }`}
+                className="flex-2 font-medium py-3 px-3 rounded-xl transition-colors flex items-center justify-center gap-1.5 cursor-pointer border-none text-xs disabled:opacity-60 disabled:cursor-not-allowed bg-emerald-600 hover:bg-emerald-500 text-white"
               >
                 <span>
                   {checkoutLoading
@@ -9741,7 +9727,7 @@ function MainApp() {
               type="button"
               disabled={autoSyncingPayment}
               onClick={() => syncMercadoPagoPaymentNow(true)}
-              className="w-full py-2 px-3 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/25 border border-indigo-500/30 text-indigo-300 font-bold text-[10.5px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full py-2 px-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-zinc-700 dark:bg-white/[0.05] dark:hover:bg-white/[0.08] dark:border-white/[0.1] dark:text-zinc-200 font-medium text-[11px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
             >
               <RefreshCw className={`w-3 h-3 ${autoSyncingPayment ? 'animate-spin' : ''}`} />
               <span>{autoSyncingPayment ? 'Consultando Mercado Pago...' : 'Já efetuou o pagamento? Sincronizar agora'}</span>
@@ -9768,10 +9754,10 @@ function MainApp() {
             animate={{ scale: 1, y: 0, opacity: 1 }}
             exit={{ scale: 0.9, y: 30, opacity: 0 }}
             transition={{ type: 'spring', bounce: 0.3 }}
-            className={`w-full max-w-md rounded-3xl p-8 shadow-2xl relative z-50 text-center space-y-6 border transition-all ${
+            className={`w-full max-w-md rounded-2xl p-8 shadow-2xl relative z-50 text-center space-y-6 border transition-all ${
               theme === 'light'
-                ? 'bg-white border-emerald-100 text-slate-900 shadow-emerald-100/40'
-                : 'bg-gradient-to-b from-slate-900 to-[#0e1627] border-emerald-500/20 text-white shadow-emerald-500/10'
+                ? 'bg-white border-zinc-200 text-zinc-900'
+                : 'bg-[#111114] border-white/[0.1] text-zinc-100'
             }`}
           >
             <div className="relative mx-auto w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
@@ -10084,9 +10070,10 @@ function MainApp() {
                               handleFirestoreError(err, OperationType.UPDATE, `transactions/${targetTx.id}`);
                             }
                           }}
-                          className="py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-450 text-white font-black text-[10.5px] uppercase tracking-wider rounded-2xl transition-all cursor-pointer shadow-lg shadow-emerald-500/15 flex items-center justify-center gap-1.5 border-none"
+                          className="py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-medium text-xs rounded-xl transition-colors cursor-pointer flex items-center justify-center gap-1.5 border-none"
                         >
-                          ✅ Marcar como Pago
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Marcar como Pago</span>
                         </button>
                       </div>
                     </>
@@ -10114,27 +10101,23 @@ function MainApp() {
               initial={{ scale: 0.95, y: 20, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.95, y: 20, opacity: 0 }}
-              className={`w-full max-w-lg rounded-3xl p-6 md:p-7 shadow-2xl relative z-50 border transition-all overflow-hidden ${
+              className={`w-full max-w-lg rounded-2xl p-6 md:p-7 shadow-2xl relative z-50 border transition-all overflow-hidden ${
                 theme === 'light'
-                  ? 'bg-white border-slate-200 text-slate-900 shadow-slate-200/50'
-                  : 'bg-[#0d0d10] border-white/[0.08] text-zinc-100 shadow-black/80'
+                  ? 'bg-white border-zinc-200 text-zinc-900'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100 shadow-black/80'
               }`}
             >
-              {/* Background accent decorations */}
-              <div className="absolute -top-16 -right-16 w-40 h-40 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-              <div className="absolute -bottom-16 -left-16 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
- 
-              <div className="flex items-start justify-between pb-4 border-b border-dashed border-slate-200 dark:border-white/5 relative z-10">
+              <div className="flex items-start justify-between pb-4 border-b border-zinc-200 dark:border-white/[0.07] relative z-10">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500/20 to-emerald-500/20 flex items-center justify-center text-amber-400 shrink-0 border border-amber-500/30">
-                    <Sparkles className="w-5 h-5 text-amber-400" />
+                  <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-white/[0.05] flex items-center justify-center text-zinc-700 dark:text-zinc-300 shrink-0 border border-zinc-200 dark:border-white/[0.08]">
+                    <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="font-display font-black text-base md:text-lg tracking-tight leading-none text-slate-900 dark:text-white">
-                      Novidades no FinançasPro! ✨
+                    <h3 className="font-display font-semibold text-base md:text-lg tracking-tight leading-none text-zinc-900 dark:text-zinc-100">
+                      Novidades no FinançasPro
                     </h3>
-                    <p className="text-[10.5px] text-amber-500 font-extrabold uppercase tracking-wider mt-1.5 flex items-center gap-1">
-                      <span>Agrupamento de Gastos Variáveis & Histórico por Data</span>
+                    <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium mt-1.5">
+                      Agrupamento de Gastos Variáveis e Histórico por Data
                     </p>
                   </div>
                 </div>

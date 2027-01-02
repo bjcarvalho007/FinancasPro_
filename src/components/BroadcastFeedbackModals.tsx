@@ -33,49 +33,41 @@ export function UserBroadcastBanner({
     activeBc.category === 'feedback_request'
       ? {
           badge: 'Solicitação de Feedback',
-          icon: <MessageSquareHeart className="w-5 h-5 text-amber-400" />,
+          icon: <MessageSquareHeart className="w-4 h-4 text-amber-500" />,
           cardClass: isLight
-            ? 'bg-gradient-to-r from-amber-50 via-white to-orange-50/70 border-amber-200 text-slate-900 shadow-sm'
-            : 'bg-gradient-to-r from-amber-950/35 via-slate-900 to-indigo-950/30 border-amber-500/30 text-white shadow-xl',
-          badgeClass: 'bg-amber-500/15 text-amber-400 border-amber-500/30',
-          iconBoxClass: isLight
-            ? 'bg-amber-100 border-amber-200'
-            : 'bg-amber-500/15 border-amber-500/30'
+            ? 'bg-white border-amber-300/70 text-zinc-900'
+            : 'bg-[#111114] border-amber-500/25 text-zinc-100',
+          badgeClass: isLight ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+          iconBoxClass: isLight ? 'bg-amber-50 border-amber-200' : 'bg-amber-500/10 border-amber-500/20'
         }
       : activeBc.category === 'promotion'
       ? {
           badge: 'Oferta Especial',
-          icon: <Flame className="w-5 h-5 text-rose-400" />,
+          icon: <Flame className="w-4 h-4 text-rose-500" />,
           cardClass: isLight
-            ? 'bg-gradient-to-r from-rose-50 via-white to-amber-50/60 border-rose-200 text-slate-900 shadow-sm'
-            : 'bg-gradient-to-r from-rose-950/35 via-slate-900 to-amber-950/20 border-rose-500/30 text-white shadow-xl',
-          badgeClass: 'bg-rose-500/15 text-rose-400 border-rose-500/30',
-          iconBoxClass: isLight
-            ? 'bg-rose-100 border-rose-200'
-            : 'bg-rose-500/15 border-rose-500/30'
+            ? 'bg-white border-rose-200 text-zinc-900'
+            : 'bg-[#111114] border-rose-500/25 text-zinc-100',
+          badgeClass: isLight ? 'bg-rose-50 text-rose-800 border-rose-200' : 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+          iconBoxClass: isLight ? 'bg-rose-50 border-rose-200' : 'bg-rose-500/10 border-rose-500/20'
         }
       : activeBc.category === 'tip'
       ? {
           badge: 'Dica FinançasPro',
-          icon: <Lightbulb className="w-5 h-5 text-emerald-400" />,
+          icon: <Lightbulb className="w-4 h-4 text-emerald-500" />,
           cardClass: isLight
-            ? 'bg-gradient-to-r from-emerald-50 via-white to-teal-50/60 border-emerald-200 text-slate-900 shadow-sm'
-            : 'bg-gradient-to-r from-emerald-950/35 via-slate-900 to-slate-900 border-emerald-500/30 text-white shadow-xl',
-          badgeClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-          iconBoxClass: isLight
-            ? 'bg-emerald-100 border-emerald-200'
-            : 'bg-emerald-500/15 border-emerald-500/30'
+            ? 'bg-white border-zinc-200 text-zinc-900'
+            : 'bg-[#111114] border-white/[0.08] text-zinc-100',
+          badgeClass: isLight ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+          iconBoxClass: isLight ? 'bg-emerald-50 border-emerald-200' : 'bg-emerald-500/10 border-emerald-500/20'
         }
       : {
           badge: 'Comunicado Oficial',
-          icon: <Megaphone className="w-5 h-5 text-indigo-400" />,
+          icon: <Megaphone className={`w-4 h-4 ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`} />,
           cardClass: isLight
-            ? 'bg-gradient-to-r from-indigo-50 via-white to-sky-50/60 border-indigo-200 text-slate-900 shadow-sm'
-            : 'bg-gradient-to-r from-indigo-950/40 via-slate-900 to-slate-900 border-indigo-500/30 text-white shadow-xl',
-          badgeClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/30',
-          iconBoxClass: isLight
-            ? 'bg-indigo-100 border-indigo-200'
-            : 'bg-indigo-500/15 border-indigo-500/30'
+            ? 'bg-white border-zinc-200 text-zinc-900'
+            : 'bg-[#111114] border-white/[0.08] text-zinc-100',
+          badgeClass: isLight ? 'bg-zinc-100 text-zinc-700 border-zinc-200' : 'bg-white/[0.06] text-zinc-300 border-white/[0.1]',
+          iconBoxClass: isLight ? 'bg-zinc-100 border-zinc-200' : 'bg-white/[0.05] border-white/[0.08]'
         };
 
   return (
@@ -84,13 +76,13 @@ export function UserBroadcastBanner({
       initial={{ opacity: 0, y: -10 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -10 }}
-      className={`p-5 rounded-3xl border relative overflow-hidden transition-all ${meta.cardClass}`}
+      className={`p-4 sm:p-5 rounded-2xl border relative overflow-hidden transition-colors ${meta.cardClass}`}
     >
       <button
         type="button"
         onClick={() => onDismiss(activeBc)}
-        className={`absolute top-4 right-4 w-7 h-7 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-          isLight ? 'hover:bg-slate-200/70 text-slate-500' : 'hover:bg-white/10 text-slate-400'
+        className={`absolute top-4 right-4 w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+          isLight ? 'hover:bg-zinc-100 text-zinc-500' : 'hover:bg-white/[0.06] text-zinc-400'
         }`}
         title="Fechar aviso"
       >
@@ -98,25 +90,25 @@ export function UserBroadcastBanner({
       </button>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pr-7">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${meta.iconBoxClass}`}>
+        <div className="flex items-start gap-3 min-w-0">
+          <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${meta.iconBoxClass}`}>
             {meta.icon}
           </div>
           <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-black uppercase tracking-wider border ${meta.badgeClass}`}>
+              <span className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${meta.badgeClass}`}>
                 {meta.badge}
               </span>
               {broadcasts.length > 1 && (
-                <span className="text-[10px] font-bold text-slate-400">
+                <span className={`text-[11px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
                   +{broadcasts.length - 1} outro{broadcasts.length > 2 ? 's' : ''}
                 </span>
               )}
             </div>
-            <h4 className="font-display font-black text-sm leading-snug">
+            <h4 className="font-display font-semibold text-sm leading-snug">
               {activeBc.title}
             </h4>
-            <p className={`text-xs leading-relaxed ${isLight ? 'text-slate-600' : 'text-slate-300'}`}>
+            <p className={`text-xs leading-relaxed ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>
               {activeBc.message}
             </p>
           </div>
@@ -127,16 +119,20 @@ export function UserBroadcastBanner({
             <button
               type="button"
               onClick={() => onReplyFeedback(activeBc)}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all hover:scale-[1.02] active:scale-95"
+              className={`w-full sm:w-auto px-4 py-2 rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950'
+              }`}
             >
-              <Star className="w-4 h-4 fill-slate-950" />
+              <Star className="w-3.5 h-3.5" />
               <span>Responder Feedback</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => onDismiss(activeBc)}
-              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+              className={`w-full sm:w-auto px-4 py-2 rounded-xl font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                isLight ? 'bg-zinc-900 hover:bg-zinc-800 text-white' : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950'
+              }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>Entendido</span>
@@ -219,18 +215,18 @@ export function FeedbackResponseModal({
             initial={{ scale: 0.95, y: 16 }}
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.95, y: 16 }}
-            className="bg-[#0d1322] border border-amber-500/30 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 space-y-5 text-white"
+            className="bg-white dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.1] w-full max-w-md rounded-2xl p-6 shadow-2xl relative z-10 space-y-5 text-zinc-900 dark:text-zinc-100"
           >
-            <div className="flex items-start justify-between border-b border-white/10 pb-3.5">
+            <div className="flex items-start justify-between border-b border-zinc-200 dark:border-white/[0.08] pb-3.5">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center shrink-0">
-                  <MessageSquareHeart className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-xl bg-zinc-100 dark:bg-white/[0.05] border border-zinc-200 dark:border-white/[0.08] text-zinc-700 dark:text-zinc-300 flex items-center justify-center shrink-0">
+                  <MessageSquareHeart className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-display font-black text-base text-white">
-                    Enviar Seu Feedback
+                  <h3 className="font-display font-semibold text-base text-zinc-900 dark:text-zinc-100">
+                    Enviar seu feedback
                   </h3>
-                  <p className="text-[11px] text-amber-300 font-semibold truncate max-w-[240px]">
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium truncate max-w-[240px]">
                     {broadcast.title}
                   </p>
                 </div>
@@ -240,7 +236,7 @@ export function FeedbackResponseModal({
                 type="button"
                 disabled={submitting}
                 onClick={onClose}
-                className="p-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                className="p-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 dark:bg-white/[0.05] dark:hover:bg-white/[0.1] text-zinc-500 dark:text-zinc-400 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -248,8 +244,8 @@ export function FeedbackResponseModal({
 
             <form onSubmit={handleFormSubmit} className="space-y-4">
               {/* Rating Stars */}
-              <div className="space-y-2 text-center p-3.5 rounded-2xl bg-slate-900/75 border border-white/10">
-                <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 block">
+              <div className="space-y-2 text-center p-3.5 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.07]">
+                <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 block">
                   Qual nota você dá para o FinançasPro?
                 </span>
                 <div className="flex items-center justify-center gap-2">
@@ -258,25 +254,25 @@ export function FeedbackResponseModal({
                       key={starVal}
                       type="button"
                       onClick={() => setRating(starVal)}
-                      className="p-1 transition-transform hover:scale-115 active:scale-95 cursor-pointer"
+                      className="p-1 transition-transform hover:scale-110 active:scale-95 cursor-pointer"
                     >
                       <Star
                         className={`w-7 h-7 transition-colors ${
                           starVal <= rating
-                            ? 'fill-amber-400 text-amber-400 drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]'
-                            : 'text-slate-600'
+                            ? 'fill-amber-400 text-amber-400'
+                            : 'text-zinc-300 dark:text-zinc-700'
                         }`}
                       />
                     </button>
                   ))}
                 </div>
-                <span className="text-xs font-bold text-amber-300 block">
+                <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300 block">
                   {RATING_LABELS[rating]} ({rating}/5)
                 </span>
               </div>
 
               <div>
-                <label className="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400 mb-1.5">
                   Seu nome para exibição
                 </label>
                 <input
@@ -285,16 +281,16 @@ export function FeedbackResponseModal({
                   value={authorName}
                   onChange={(e) => setAuthorName(e.target.value)}
                   placeholder="Ex: Maria S."
-                  className="w-full px-4 py-2.5 rounded-2xl bg-slate-950 border border-white/10 text-xs text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.09] text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:border-zinc-400"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label className="block text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
+                  <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-400">
                     Seu comentário / sugestão
                   </label>
-                  <span className="text-[10px] font-mono text-slate-500">
+                  <span className="text-[10px] font-mono tabular-nums text-zinc-500">
                     {message.length}/800
                   </span>
                 </div>
@@ -304,15 +300,15 @@ export function FeedbackResponseModal({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Conte o que mais gosta ou como o aplicativo ajuda no seu dia a dia..."
-                  className="w-full px-4 py-3 rounded-2xl bg-slate-950 border border-white/10 text-xs text-white leading-relaxed focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none"
+                  className="w-full px-3.5 py-3 rounded-xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.09] text-xs text-zinc-900 dark:text-zinc-100 leading-relaxed focus:outline-none focus:border-zinc-400 resize-none"
                 />
               </div>
 
               {errorMsg && (
-                <p className="text-xs font-semibold text-rose-400">{errorMsg}</p>
+                <p className="text-xs font-medium text-rose-500">{errorMsg}</p>
               )}
 
-              <p className="text-[10.5px] text-slate-400 leading-relaxed">
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">
                 Ao enviar, a administração recebe seu feedback na hora. Se aprovado, seu nome e avaliação poderão aparecer em destaque na página inicial.
               </p>
 
@@ -321,14 +317,14 @@ export function FeedbackResponseModal({
                   type="button"
                   disabled={submitting}
                   onClick={onClose}
-                  className="flex-1 py-3 rounded-2xl border border-white/15 text-slate-300 hover:text-white font-bold text-xs cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 rounded-xl border border-zinc-200 dark:border-white/[0.1] text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-white/[0.05] font-medium text-xs cursor-pointer disabled:opacity-50"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="flex-2 py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-zinc-100 dark:hover:bg-white dark:text-zinc-950 font-medium text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   <Send className="w-3.5 h-3.5" />
                   <span>{submitting ? 'Enviando...' : 'Enviar Feedback'}</span>

@@ -230,8 +230,8 @@ export default function GanhosModal({
           {/* Top Banner / Header with Total Summary */}
           <div className={`p-5 sm:p-6 border-b transition-colors ${
             isLight
-              ? 'bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 border-slate-200'
-              : 'bg-gradient-to-r from-emerald-950/30 via-slate-900/60 to-indigo-950/30 border-white/10'
+              ? 'bg-zinc-50 border-zinc-200'
+              : 'bg-[#0d0d10] border-white/[0.08]'
           }`}>
             <div className="flex items-start justify-between gap-4">
               <div>

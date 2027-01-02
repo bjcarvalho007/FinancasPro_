@@ -31,12 +31,120 @@ body, html {
   --text-primary: #f4f4f5;
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
+
+  /* Dynamic Accent Palette Defaults (Grafite - Dark Mode) */
+  --accent: #f4f4f5;
+  --accent-hover: #ffffff;
+  --accent-fg: #09090b;
+  --accent-text: #f4f4f5;
+  --accent-soft: rgba(255, 255, 255, 0.09);
+  --accent-border: rgba(255, 255, 255, 0.18);
+  --accent-canvas-tint: transparent;
+  --accent-surface-tint: transparent;
+  --accent-ring: rgba(255, 255, 255, 0.25);
+}
+
+/* ==========================================================================
+   SYSTEM-WIDE ACCENT THEME UTILITIES
+   Automatically update when the user picks any palette swatch or custom color.
+   Also bridges legacy indigo primary-action classes so EVERY screen responds
+   to the selected theme palette consistently in both light and dark modes.
+   ========================================================================== */
+
+.accent-btn,
+.theme-light .accent-btn,
+.theme-dark .accent-btn,
+.bg-indigo-600,
+.bg-indigo-550,
+.theme-light .bg-indigo-600,
+.theme-light .bg-indigo-550,
+.theme-dark .bg-indigo-600,
+.theme-dark .bg-indigo-550 {
+  background-color: var(--accent) !important;
+  color: var(--accent-fg) !important;
+  border-color: var(--accent) !important;
+}
+
+.accent-btn:hover,
+.theme-light .accent-btn:hover,
+.theme-dark .accent-btn:hover,
+.bg-indigo-600:hover,
+.bg-indigo-550:hover,
+.theme-light .bg-indigo-600:hover,
+.theme-dark .bg-indigo-600:hover {
+  background-color: var(--accent-hover) !important;
+}
+
+.accent-btn *,
+.theme-light .accent-btn *,
+.theme-dark .accent-btn *,
+.bg-indigo-600 *,
+.bg-indigo-550 *,
+.theme-light .bg-indigo-600 *,
+.theme-dark .bg-indigo-600 * {
+  color: var(--accent-fg) !important;
+}
+
+.accent-soft,
+.bg-indigo-500\/10,
+.bg-indigo-500\/15,
+.bg-indigo-500\/20,
+.bg-indigo-600\/10,
+.bg-indigo-600\/15,
+.bg-indigo-600\/20,
+.theme-light .bg-indigo-50,
+.theme-light .bg-indigo-50\/60,
+.theme-light .bg-indigo-50\/50 {
+  background-color: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: var(--accent-text);
+}
+
+.accent-text,
+.text-indigo-200,
+.text-indigo-300,
+.text-indigo-400,
+.text-indigo-500,
+.theme-light .accent-text,
+.theme-dark .accent-text,
+.theme-light .text-indigo-700 {
+  color: var(--accent-text) !important;
+}
+
+/* Preserve readable button ink when accent text sits on a solid accent button */
+.accent-btn .text-indigo-300,
+.accent-btn .text-indigo-400,
+.bg-indigo-600 .text-indigo-300,
+.bg-indigo-600 .text-indigo-400 {
+  color: var(--accent-fg) !important;
+}
+
+.accent-border,
+.border-indigo-500\/20,
+.border-indigo-500\/25,
+.border-indigo-500\/30,
+.border-indigo-500\/40,
+.border-indigo-400,
+.border-indigo-500 {
+  border-color: var(--accent-border) !important;
+}
+
+.accent-bg-wash {
+  background-image:
+    radial-gradient(ellipse 90% 55% at 50% -10%, var(--accent-canvas-tint) 0%, transparent 72%),
+    linear-gradient(180deg, var(--accent-surface-tint) 0%, transparent 40%);
+}
+
+.accent-nav-active {
+  background-color: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-text);
 }
 
 /* ==========================================================================
    LIGHT THEME DESIGN SYSTEM: ARCHITECTURAL OFF-WHITE & HIGH CONTRAST
    Strict neutral hierarchy — zero washed-out grays, zero accidental white text
-   on tinted light buttons.
+   on light cards or translucent surfaces.
    ========================================================================== */
 
 .theme-light,
@@ -72,6 +180,7 @@ html.theme-light {
 .theme-light .text-slate-100,
 .theme-light .text-slate-200,
 .theme-light .text-slate-300,
+.theme-light .text-slate-350,
 .theme-light .text-gray-100,
 .theme-light .text-gray-200,
 .theme-light .text-gray-300,
@@ -92,7 +201,7 @@ html.theme-light {
 .theme-light .text-slate-505,
 .theme-light .text-gray-500,
 .theme-light .text-zinc-500 {
-  color: #71717a !important;
+  color: #52525b !important;
 }
 
 /* Remap dark-only hairline borders & subtle white fills in light mode */
@@ -113,20 +222,78 @@ html.theme-light {
   border-color: #e4e4e7 !important;
 }
 
-/* Headings/plain text accidentally carrying text-white in light mode (skip solid buttons & dark/colored pills) */
-.theme-light h1.text-white,
-.theme-light h2.text-white,
-.theme-light h3.text-white,
-.theme-light h4.text-white,
-.theme-light h5.text-white,
-.theme-light h6.text-white,
-.theme-light p.text-white {
-  color: #09090b !important;
+/* Remap subtle translucent white wells inside light mode */
+.theme-light .bg-white\/3,
+.theme-light .bg-white\/5,
+.theme-light .bg-white\/\[0\.025\],
+.theme-light .bg-white\/\[0\.03\],
+.theme-light .bg-white\/\[0\.04\],
+.theme-light .bg-white\/\[0\.05\] {
+  background-color: #f4f4f5 !important;
 }
 
-/* Force crisp white text ONLY on truly SOLID dark or solid-saturated backgrounds.
-   IMPORTANT: Never use [class*="bg-emerald"] because that breaks hover:bg-emerald-500/10
-   and translucent bg-emerald-500/10 badges/buttons by turning their text invisible white! */
+/* Remap translucent dark panels/wells (NOT .fixed modal backdrops) to crisp light neutral wells */
+.theme-light .bg-slate-950\/20:not(.fixed),
+.theme-light .bg-slate-950\/30:not(.fixed),
+.theme-light .bg-slate-950\/40:not(.fixed),
+.theme-light .bg-slate-950\/45:not(.fixed),
+.theme-light .bg-slate-950\/50:not(.fixed),
+.theme-light .bg-slate-950\/60:not(.fixed),
+.theme-light .bg-slate-950\/70:not(.fixed),
+.theme-light .bg-slate-950\/75:not(.fixed),
+.theme-light .bg-slate-950\/80:not(.fixed),
+.theme-light .bg-slate-950\/90:not(.fixed),
+.theme-light .bg-slate-900\/40:not(.fixed),
+.theme-light .bg-slate-900\/50:not(.fixed),
+.theme-light .bg-slate-900\/60:not(.fixed),
+.theme-light .bg-slate-900\/70:not(.fixed),
+.theme-light .bg-slate-900\/80:not(.fixed),
+.theme-light .bg-slate-900\/85:not(.fixed),
+.theme-light .bg-slate-900\/90:not(.fixed),
+.theme-light .bg-slate-800\/50:not(.fixed),
+.theme-light .bg-slate-800\/60:not(.fixed),
+.theme-light .bg-slate-800\/70:not(.fixed),
+.theme-light .bg-slate-800\/80:not(.fixed),
+.theme-light .bg-zinc-950\/40:not(.fixed),
+.theme-light .bg-zinc-950\/50:not(.fixed),
+.theme-light .bg-zinc-950\/60:not(.fixed),
+.theme-light .bg-zinc-950\/70:not(.fixed),
+.theme-light .bg-zinc-950\/80:not(.fixed),
+.theme-light .bg-zinc-900\/40:not(.fixed),
+.theme-light .bg-zinc-900\/50:not(.fixed),
+.theme-light .bg-zinc-900\/60:not(.fixed),
+.theme-light .bg-zinc-900\/70:not(.fixed),
+.theme-light .bg-zinc-900\/80:not(.fixed),
+.theme-light .bg-zinc-900\/90:not(.fixed),
+.theme-light .bg-\[\#111114\]:not(.fixed),
+.theme-light .bg-\[\#0c0c0f\]:not(.fixed),
+.theme-light .bg-\[\#0d0d10\]:not(.fixed) {
+  background-color: #f4f4f5 !important;
+  color: #18181b !important;
+  border-color: #e4e4e7 !important;
+}
+
+/* Dark tinted semantic callouts (e.g. bg-indigo-950/20, bg-emerald-950/5) become soft light tints */
+.theme-light .bg-indigo-950\/20,
+.theme-light .bg-indigo-950\/30 {
+  background-color: var(--accent-soft) !important;
+  border-color: var(--accent-border) !important;
+  color: #18181b !important;
+}
+.theme-light .bg-emerald-950\/5,
+.theme-light .bg-emerald-950\/10,
+.theme-light .bg-emerald-950\/20 {
+  background-color: rgba(16, 185, 129, 0.07) !important;
+  border-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+/* Remap bare text-white on plain light-mode elements to crisp near-black ink.
+   Exclude truly solid dark/saturated buttons, badges, gradients, and inline backgrounds. */
+.theme-light :is(h1, h2, h3, h4, h5, h6, p, span, strong, div, label, td, th, li, a, button).text-white:not(.bg-zinc-900):not(.bg-zinc-950):not(.bg-zinc-800):not(.bg-slate-900):not(.bg-slate-950):not(.bg-slate-800):not(.bg-emerald-600):not(.bg-emerald-700):not(.bg-emerald-500):not(.bg-rose-600):not(.bg-rose-700):not(.bg-rose-500):not(.bg-amber-600):not(.bg-amber-700):not(.bg-indigo-600):not(.bg-indigo-700):not(.bg-indigo-550):not(.bg-pink-600):not(.bg-teal-600):not(.bg-blue-600):not(.bg-black):not(.accent-btn):not(.badge-solid-white):not([class*="bg-gradient-to-"]):not([style*="background"]) {
+  color: #09090b;
+}
+
+/* Keep crisp white text inside truly SOLID dark or solid-saturated buttons/badges */
 .theme-light .bg-zinc-900,
 .theme-light .bg-zinc-950,
 .theme-light .bg-zinc-800,
@@ -141,9 +308,9 @@ html.theme-light {
 .theme-light .bg-rose-500,
 .theme-light .bg-amber-600,
 .theme-light .bg-amber-700,
-.theme-light .bg-indigo-600,
-.theme-light .bg-indigo-700,
+.theme-light .bg-pink-600,
 .theme-light .bg-teal-600,
+.theme-light .bg-blue-600,
 .theme-light .bg-black,
 .theme-light .badge-solid-white {
   color: #ffffff !important;
@@ -157,12 +324,19 @@ html.theme-light {
 .theme-light .bg-rose-600 *,
 .theme-light .bg-rose-700 *,
 .theme-light .bg-amber-600 *,
-.theme-light .bg-indigo-600 *,
+.theme-light .bg-pink-600 *,
+.theme-light .bg-teal-600 *,
+.theme-light .bg-blue-600 *,
 .theme-light .badge-solid-white * {
   color: #ffffff !important;
 }
 
-/* Note: solid bg-amber-500 / bg-amber-400 / bg-emerald-400 use dark ink when explicitly styled */
+/* Also ensure text-white INSIDE solid dark/colored containers stays crisp white */
+.theme-light :is(.bg-zinc-900, .bg-zinc-950, .bg-zinc-800, .bg-slate-900, .bg-slate-950, .bg-slate-800, .bg-emerald-600, .bg-emerald-700, .bg-rose-600, .bg-rose-700, .bg-amber-600, .bg-pink-600, .bg-teal-600, .bg-blue-600, .bg-black, [class*="bg-gradient-to-"]) .text-white {
+  color: #ffffff !important;
+}
+
+/* Solid bg-amber-500 / bg-amber-400 / bg-emerald-500 / bg-emerald-400 with dark ink explicitly requested */
 .theme-light .bg-amber-500.text-zinc-950,
 .theme-light .bg-amber-500.text-slate-950,
 .theme-light .bg-amber-400.text-zinc-950,
@@ -186,7 +360,8 @@ html.theme-light {
   color: #09090b !important;
 }
 
-/* Restrained high-contrast semantic text in light mode (WCAG AA >= 4.5:1 on white) */
+/* Restrained high-contrast semantic text in light mode (WCAG AA >= 4.5:1 on white/off-white) */
+.theme-light .text-emerald-200,
 .theme-light .text-emerald-300,
 .theme-light .text-emerald-400,
 .theme-light .text-emerald-450,
@@ -194,6 +369,7 @@ html.theme-light {
   color: #047857 !important;
 }
 
+.theme-light .text-rose-200,
 .theme-light .text-rose-300,
 .theme-light .text-rose-400,
 .theme-light .text-rose-450,
@@ -201,24 +377,27 @@ html.theme-light {
   color: #be123c !important;
 }
 
+.theme-light .text-amber-200,
 .theme-light .text-amber-300,
 .theme-light .text-amber-400,
 .theme-light .text-amber-500 {
-  color: #b45309 !important;
+  color: #92400e !important;
 }
 
+.theme-light .text-indigo-200,
 .theme-light .text-indigo-300,
 .theme-light .text-indigo-400,
 .theme-light .text-indigo-500 {
-  color: #3f3f46 !important;
+  color: var(--accent-text) !important;
 }
 
+.theme-light .text-sky-200,
 .theme-light .text-sky-300,
 .theme-light .text-sky-400,
 .theme-light .text-cyan-300,
 .theme-light .text-cyan-400,
 .theme-light .text-teal-400 {
-  color: #3f3f46 !important;
+  color: #0369a1 !important;
 }
 
 .theme-light .text-violet-300,
@@ -234,6 +413,12 @@ html.theme-light {
 .theme-light .bg-zinc-900 .text-emerald-400,
 .theme-light .bg-zinc-950 .text-emerald-400 {
   color: #34d399 !important;
+}
+
+/* Inputs & placeholders stay readable in light mode */
+.theme-light input::placeholder,
+.theme-light textarea::placeholder {
+  color: #71717a;
 }
 
 /* Glass Panels in light mode become crisp architectural matte white cards */

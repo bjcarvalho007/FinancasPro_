@@ -31,7 +31,11 @@ import {
   ExternalLink,
   Star,
   Quote,
-  Download
+  Download,
+  HandCoins,
+  Wallet,
+  BellRing,
+  Palette
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { LANGUAGES, useLanguage } from '../utils/i18n';
@@ -854,55 +858,87 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                   <div className="min-w-0">
                     <span className="text-[11px] text-zinc-400 font-medium tracking-wide inline-flex items-center gap-1.5 mb-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                      {t('plataformaProfissional')}
+                      Controle financeiro completo e atualizado
                     </span>
                     <h3 className="font-display font-semibold text-xl sm:text-2xl lg:text-[28px] text-zinc-100 tracking-tight leading-[1.2] text-balance">
-                      {t('domineSuasFinancas')}
+                      Tudo o que você precisa para dominar seu dinheiro e suas cobranças
                     </h3>
                     <p className="text-[13px] text-zinc-400 mt-2 font-normal leading-relaxed max-w-xl">
-                      {t('pitchDescricao')}
+                      Organize contas fixas, variáveis e parceladas, controle valores a receber com cobrança pelo WhatsApp, acompanhe seu saldo disponível em tempo real e personalize o visual no modo claro, escuro ou na cor que preferir.
                     </p>
                   </div>
 
-                  {/* Highlights Grid: hairline cells */}
+                  {/* Highlights Grid: hairline cells with all latest features & benefits */}
                   <div className="rounded-xl bg-[#0c0c0f] border border-white/[0.07] divide-y divide-white/[0.06] sm:divide-y-0 sm:bg-transparent sm:border-0 grid grid-cols-1 sm:grid-cols-2 sm:gap-2.5">
                     <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
-                        <BarChart2 className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
+                        <HandCoins className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('analyticsCompleto')}</h4>
-                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('analyticsDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100">Cobranças e Valores a Receber</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal">
+                          Controle quem te deve, filtre por mês, envie lembrete no WhatsApp e lance recebimentos direto na sua renda.
+                        </p>
                       </div>
                     </div>
 
                     <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
-                        <Coins className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
+                        <Wallet className="w-4 h-4 text-zinc-200" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('gestaoParcelas')}</h4>
-                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('parcelasDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100">Central de Ganhos e Saldo disponível</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal">
+                          Some salário, ganhos extras e recebimentos com botão rápido de Novo Ganho e visão clara do que sobra no mês.
+                        </p>
                       </div>
                     </div>
 
                     <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
-                        <Target className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
+                        <BellRing className="w-4 h-4 text-amber-400" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('metasInteligentes')}</h4>
-                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('metasDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100">Radar do Dia e Alertas</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal">
+                          Acompanhe contas vencidas, a vencer hoje e cobranças em aberto em um só lugar para nunca pagar juros por atraso.
+                        </p>
                       </div>
                     </div>
 
                     <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
-                        <ShieldCheck className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
+                        <BarChart2 className="w-4 h-4 text-zinc-200" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('segurancaMaxima')}</h4>
-                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('segurancaDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100">Análises, Metas e Projeção CDI</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal">
+                          Gráficos por categoria, comparativo entre meses, metas financeiras com curva CDI e exportação em PDF ou planilha.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
+                        <Palette className="w-4 h-4 text-zinc-200" strokeWidth={1.75} />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <h4 className="text-[12.5px] font-medium text-zinc-100">App Instalável e Paleta de Cores</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal">
+                          Instale no celular ou computador, alterne entre modo claro/escuro e escolha a cor do sistema na paleta.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
+                        <ShieldCheck className="w-4 h-4 text-emerald-400" strokeWidth={1.75} />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <h4 className="text-[12.5px] font-medium text-zinc-100">Segurança e Privacidade</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal">
+                          Seus dados ficam protegidos na nuvem com acesso individual e botão de privacidade para ocultar valores na tela.
+                        </p>
                       </div>
                     </div>
                   </div>

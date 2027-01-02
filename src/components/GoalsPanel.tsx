@@ -422,8 +422,8 @@ export default function GoalsPanel({
                 layout
                 className={`p-6 rounded-3xl border transition-all duration-300 relative overflow-hidden flex flex-col justify-between ${
                   isFinished 
-                    ? 'bg-emerald-950/10 border-emerald-500/20' 
-                    : 'bg-slate-950/30 border-white/5 hover:border-white/10'
+                    ? 'bg-emerald-500/[0.07] border-emerald-500/25' 
+                    : 'bg-white dark:bg-[#0c0c0f] border-zinc-200 dark:border-white/[0.08] hover:border-zinc-300 dark:hover:border-white/[0.15]'
                 }`}
               >
                 {/* Decorative glowing gradient backdrop */}
@@ -454,11 +454,11 @@ export default function GoalsPanel({
 
                   {/* Financial Counters */}
                   <div className="flex items-baseline md:text-right gap-2 md:block">
-                    <span className="font-mono text-2xl font-extrabold text-white block">
+                    <span className="font-mono text-2xl font-extrabold text-zinc-900 dark:text-white block">
                       {formatMoney(g.currentAmount)}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-semibold block uppercase tracking-widest mt-0.5">
-                      de <strong className="font-mono text-indigo-300">{formatMoney(g.targetAmount)}</strong> alvo
+                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-semibold block uppercase tracking-widest mt-0.5">
+                      de <strong className="font-mono accent-text">{formatMoney(g.targetAmount)}</strong> alvo
                     </span>
                   </div>
                 </div>
@@ -557,10 +557,10 @@ export default function GoalsPanel({
                         </div>
 
                         {/* Interactive Prediction SVG Graph Box */}
-                        <div className="p-4 rounded-2xl bg-slate-950/80 border border-white/5 space-y-3">
+                        <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-[#0c0c0f] border border-zinc-200 dark:border-white/[0.08] space-y-3">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <span className="text-[9px] uppercase tracking-widest font-black text-slate-450 flex items-center gap-1.5 select-none">
-                              <LineChart className="w-3.5 h-3.5 text-indigo-400" />
+                            <span className="text-[9px] uppercase tracking-widest font-semibold text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5 select-none">
+                              <LineChart className="w-3.5 h-3.5 accent-text" />
                               Curva Preditiva Estimada ({g.targetMonths || 12} meses de simulação)
                             </span>
                             <div className="flex gap-4 text-[8px] font-bold uppercase tracking-wider">
@@ -653,10 +653,10 @@ export default function GoalsPanel({
 
                 {/* Sub-form to contribute on a deposit or withdraw */}
                 {activeGoalIdForTransaction === g.id ? (
-                  <div className="mt-4 p-3.5 bg-slate-900 border border-white/5 rounded-2xl space-y-3 relative z-20">
-                    <div className="flex justify-between items-center text-[10px] uppercase font-bold text-slate-400">
-                      <span>{isDeposit ? '📥 Creditar na Meta' : '📤 Resgatar da Meta'}</span>
-                      <button onClick={() => setActiveGoalIdForTransaction(null)} className="text-slate-500 hover:text-white">✕</button>
+                  <div className="mt-4 p-3.5 bg-zinc-50 dark:bg-[#111114] border border-zinc-200 dark:border-white/[0.08] rounded-2xl space-y-3 relative z-20">
+                    <div className="flex justify-between items-center text-[10px] uppercase font-bold text-zinc-600 dark:text-zinc-400">
+                      <span>{isDeposit ? 'Creditar na Meta' : 'Resgatar da Meta'}</span>
+                      <button onClick={() => setActiveGoalIdForTransaction(null)} className="text-zinc-500 hover:text-zinc-900 dark:hover:text-white cursor-pointer">✕</button>
                     </div>
 
                     <input
@@ -664,7 +664,7 @@ export default function GoalsPanel({
                       placeholder="R$ 0,00"
                       value={goalTxAmountStr}
                       onChange={(e) => setGoalTxAmountStr(maskMoney(e.target.value))}
-                      className="w-full bg-slate-950 border border-white/5 text-xs px-3 py-2.5 rounded-lg text-white font-mono"
+                      className="w-full bg-white dark:bg-[#09090b] border border-zinc-200 dark:border-white/[0.1] text-xs px-3 py-2.5 rounded-lg text-zinc-900 dark:text-zinc-100 font-mono"
                       required
                       autoFocus
                     />
@@ -672,21 +672,21 @@ export default function GoalsPanel({
                     <div className="flex gap-2">
                       <button
                         onClick={handleGoalTxSubmit}
-                        className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 rounded-lg text-[10px] uppercase tracking-wider cursor-pointer"
+                        className="flex-1 accent-btn font-semibold py-2 rounded-lg text-[10px] uppercase tracking-wider cursor-pointer border-none"
                       >
                         Confirmar Transação
                       </button>
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-4 flex gap-2 justify-between items-center pt-4 border-t border-white/5">
+                  <div className="mt-4 flex gap-2 justify-between items-center pt-4 border-t border-zinc-200 dark:border-white/[0.06]">
                     <div className="flex gap-1">
                       <button
                         onClick={() => {
                           setActiveGoalIdForTransaction(g.id);
                           setIsDeposit(true);
                         }}
-                        className="p-2 bg-slate-900/80 border border-white/5 rounded-xl hover:border-indigo-500/50 hover:text-indigo-400 transition-all text-slate-400 text-xs font-bold cursor-pointer"
+                        className="p-2 bg-zinc-100 dark:bg-white/[0.05] border border-zinc-200 dark:border-white/[0.08] rounded-xl hover:border-[var(--accent)] hover:text-[var(--accent-text)] transition-all text-zinc-600 dark:text-zinc-400 text-xs font-bold cursor-pointer"
                         title="Depositar fundos"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -696,7 +696,7 @@ export default function GoalsPanel({
                           setActiveGoalIdForTransaction(g.id);
                           setIsDeposit(false);
                         }}
-                        className="p-2 bg-slate-900/80 border border-white/5 rounded-xl hover:border-rose-500/50 hover:text-rose-400 transition-all text-slate-400 text-xs font-bold cursor-pointer"
+                        className="p-2 bg-zinc-100 dark:bg-white/[0.05] border border-zinc-200 dark:border-white/[0.08] rounded-xl hover:border-rose-500/50 hover:text-rose-500 transition-all text-zinc-600 dark:text-zinc-400 text-xs font-bold cursor-pointer"
                         title="Resgatar / sacar fundos"
                       >
                         <Minus className="w-3.5 h-3.5" />

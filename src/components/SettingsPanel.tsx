@@ -8,10 +8,15 @@ import { collection, query, where, getDocs, setDoc, doc } from 'firebase/firesto
 import { Settings, Download, Trash2, ShieldAlert, ShieldCheck, KeyRound, DollarSign, Eye, RefreshCw, Sun, Moon, AlertTriangle, Bell, FileDown, FileSpreadsheet, Mail, Smartphone, Radio, ArrowRight, Check, AlertCircle, MessageCircle, HelpCircle, Globe } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { exportPremiumPDF, exportPremiumSpreadsheet } from '../utils/reportGenerator';
+import { ThemePalettePicker } from './ThemePalettePicker';
+import { AccentPresetId } from '../utils/accentTheme';
 
 interface SettingsPanelProps {
   currentTheme: 'dark' | 'light';
   onChangeTheme: (theme: 'dark' | 'light') => void;
+  accentPreset?: AccentPresetId;
+  customAccentHex?: string;
+  onChangeAccent?: (preset: AccentPresetId, customHex?: string) => void;
   currentCurrency: 'BRL' | 'USD' | 'EUR';
   onChangeCurrency: (currency: 'BRL' | 'USD' | 'EUR') => void;
   baseIncome: number;
@@ -29,6 +34,9 @@ interface SettingsPanelProps {
 export default function SettingsPanel({
   currentTheme,
   onChangeTheme,
+  accentPreset = 'graphite',
+  customAccentHex = '#059669',
+  onChangeAccent,
   currentCurrency,
   onChangeCurrency,
   baseIncome,
@@ -799,56 +807,49 @@ export default function SettingsPanel({
       {/* Configuration Title Card */}
       <div className="p-6 rounded-3xl glass-panel border-white/5 relative overflow-hidden">
         <div className="flex items-center gap-4 mb-4">
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400">
-            <Settings className="w-5 h-5 animate-spin-slow" />
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center accent-soft border`}>
+            <Settings className="w-5 h-5" />
           </div>
           <div>
-            <h4 className="font-display font-black text-white text-base">{t('painelPreferencias', 'Painel de Preferências')}</h4>
-            <p className="text-xs text-slate-500">{t('ajusteParametrosVisuales', 'Ajuste os parâmetros visuais, cambiais e operacionais do seu aplicativo.')}</p>
+            <h4 className={`font-display font-semibold text-base ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+              {t('painelPreferencias', 'Painel de Preferências')}
+            </h4>
+            <p className={`text-xs ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+              {t('ajusteParametrosVisuales', 'Ajuste o tema, a cor do sistema e as preferências do aplicativo.')}
+            </p>
           </div>
         </div>
 
-        <div className="space-y-4 pt-4 border-t border-white/5">
-          {/* Theme selector */}
-          <div className="flex items-center justify-between">
+        <div className={`space-y-4 pt-4 border-t ${isLight ? 'border-zinc-200' : 'border-white/[0.08]'}`}>
+          {/* Theme & Color Palette selector */}
+          <div className={`p-4 rounded-2xl border space-y-3 ${isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.08]'}`}>
             <div>
-              <span className="text-xs font-bold text-slate-300 block">{t('temaDoApp', 'Tema do App')}</span>
-              <span className="text-[10px] text-slate-500">{t('alternarContraste', 'Alternar contraste da plataforma.')}</span>
+              <span className={`text-xs font-semibold block ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                {t('temaDoApp', 'Aparência e Paleta de Cores')}
+              </span>
+              <span className={`text-[11px] block mt-0.5 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                Alterne entre modo claro ou escuro e escolha uma cor para personalizar todo o sistema com leitura adaptada.
+              </span>
             </div>
-            <div className="flex bg-slate-900 border border-white/5 rounded-xl p-1 gap-1">
-              <button
-                id="btn-theme-dark"
-                onClick={() => onChangeTheme('dark')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  currentTheme === 'dark' 
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10' 
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Moon className="w-3.5 h-3.5" /> Dark
-              </button>
-              <button
-                id="btn-theme-light"
-                onClick={() => onChangeTheme('light')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-all ${
-                  currentTheme === 'light' 
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/10' 
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                <Sun className="w-3.5 h-3.5" /> Light
-              </button>
-            </div>
+            <ThemePalettePicker
+              theme={currentTheme}
+              accentPreset={accentPreset}
+              customAccentHex={customAccentHex}
+              onChangeTheme={onChangeTheme}
+              onChangeAccent={(preset, hex) => {
+                if (onChangeAccent) onChangeAccent(preset, hex);
+              }}
+            />
           </div>
 
           {/* Language selection */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold text-slate-300 block flex items-center gap-1.5">
-                <Globe className="w-3.5 h-3.5 text-indigo-400" />
+              <span className={`text-xs font-semibold flex items-center gap-1.5 ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                <Globe className="w-3.5 h-3.5 accent-text" />
                 {t('idioma', 'Idioma do Sistema')}
               </span>
-              <span className="text-[10px] text-slate-500">{t('selecionarIdioma', 'Selecione o idioma de exibição do FinançasPro.')}</span>
+              <span className={`text-[10.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>{t('selecionarIdioma', 'Selecione o idioma de exibição do FinançasPro.')}</span>
             </div>
             <select
               value={lang}
@@ -861,7 +862,11 @@ export default function SettingsPanel({
                 }
                 showToast(`Idioma alterado para ${opt?.label || newCode}!`, 'success');
               }}
-              className="bg-slate-900 border border-white/5 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl focus:outline-none cursor-pointer"
+              className={`border text-xs font-semibold px-3 py-2 rounded-xl focus:outline-none cursor-pointer ${
+                isLight
+                  ? 'bg-white border-zinc-200 text-zinc-900'
+                  : 'bg-[#0c0c0f] border-white/[0.1] text-zinc-100'
+              }`}
             >
               {LANGUAGES.map((l) => (
                 <option key={l.code} value={l.code}>
@@ -872,15 +877,19 @@ export default function SettingsPanel({
           </div>
 
           {/* Currency selection */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold text-slate-300 block">{t('moedaConversora', 'Moeda Conversora')}</span>
-              <span className="text-[10px] text-slate-500">{t('defineSimboloExibicao', 'Define o símbolo de exibição.')}</span>
+              <span className={`text-xs font-semibold block ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>{t('moedaConversora', 'Moeda Conversora')}</span>
+              <span className={`text-[10.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>{t('defineSimboloExibicao', 'Define o símbolo de exibição.')}</span>
             </div>
             <select
               value={currentCurrency}
               onChange={(e) => onChangeCurrency(e.target.value as any)}
-              className="bg-slate-900 border border-white/5 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl focus:outline-none cursor-pointer"
+              className={`border text-xs font-semibold px-3 py-2 rounded-xl focus:outline-none cursor-pointer ${
+                isLight
+                  ? 'bg-white border-zinc-200 text-zinc-900'
+                  : 'bg-[#0c0c0f] border-white/[0.1] text-zinc-100'
+              }`}
             >
               <option value="BRL">Real (R$) 🇧🇷</option>
               <option value="USD">Dólar ($) 🇺🇸</option>
@@ -889,10 +898,10 @@ export default function SettingsPanel({
           </div>
 
           {/* Day alert threshold */}
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-bold text-slate-300 block">{t('antecedenciaAvisos', 'Antecedência dos Avisos')}</span>
-              <span className="text-[10px] text-slate-500">{t('mapearFaturasAntes', 'Mapear faturas quantos dias antes do vencimento.')}</span>
+              <span className={`text-xs font-semibold block ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>{t('antecedenciaAvisos', 'Antecedência dos Avisos')}</span>
+              <span className={`text-[10.5px] ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>{t('mapearFaturasAntes', 'Mapear faturas quantos dias antes do vencimento.')}</span>
             </div>
             <select
               value={alertDays}
@@ -902,7 +911,11 @@ export default function SettingsPanel({
                 onSavePreferences(parseMoney(incStr), parseMoney(balStr), val);
                 showToast(`${t('alertaConfiguradoPara', 'Alerta configurado para')} ${val} ${t('diasAntecedencia', 'dias de antecedência!')}`, 'success');
               }}
-              className="bg-slate-900 border border-white/5 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl focus:outline-none cursor-pointer"
+              className={`border text-xs font-semibold px-3 py-2 rounded-xl focus:outline-none cursor-pointer ${
+                isLight
+                  ? 'bg-white border-zinc-200 text-zinc-900'
+                  : 'bg-[#0c0c0f] border-white/[0.1] text-zinc-100'
+              }`}
             >
               <option value="1">1 {t('diaAntes', 'dia antes')}</option>
               <option value="2">2 {t('diasAntes', 'dias antes')}</option>
@@ -961,24 +974,30 @@ export default function SettingsPanel({
             </div>
 
             {/* Server Status Badge & Diagnostics */}
-            <div className="p-4 bg-slate-900/80 border border-white/10 rounded-2xl flex flex-col gap-3 text-xs">
+            <div className={`p-4 border rounded-2xl flex flex-col gap-3 text-xs ${
+              isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-800' : 'bg-[#0c0c0f] border-white/[0.08] text-zinc-200'
+            }`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className={`w-2.5 h-2.5 rounded-full ${isPushSubscribed ? 'bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400/50' : 'bg-amber-400'}`} />
-                  <span className="text-white font-semibold">
-                    {isPushSubscribed ? 'Dispositivo conectado ao robô do servidor' : 'Dispositivo desconectado'}
+                  <span className={`w-2.5 h-2.5 rounded-full ${isPushSubscribed ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}`} />
+                  <span className={`font-semibold ${isLight ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                    {isPushSubscribed ? 'Dispositivo conectado ao servidor' : 'Dispositivo desconectado'}
                   </span>
                 </div>
                 {serverPushStatus?.currentBrasiliaTime && (
-                  <div className="text-slate-400 text-[11px] bg-white/5 px-2.5 py-1 rounded-lg border border-white/5">
-                    Horário em Brasília: <strong className="text-indigo-400 font-mono text-xs">{serverPushStatus.currentBrasiliaTime}</strong>
+                  <div className={`text-[11px] px-2.5 py-1 rounded-lg border ${
+                    isLight ? 'bg-white border-zinc-200 text-zinc-600' : 'bg-white/[0.05] border-white/[0.08] text-zinc-400'
+                  }`}>
+                    Horário em Brasília: <strong className="accent-text font-mono text-xs">{serverPushStatus.currentBrasiliaTime}</strong>
                   </div>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5 text-[10px] text-slate-400">
-                <span>Aparelhos ativos: <strong className="text-slate-200">{serverPushStatus?.deviceCount || 0}</strong></span>
-                <span>Contas monitoradas: <strong className="text-slate-200">{serverPushStatus?.billsCount || transactions?.length || 0}</strong></span>
+              <div className={`flex flex-wrap items-center justify-between gap-2 pt-2 border-t text-[10.5px] ${
+                isLight ? 'border-zinc-200 text-zinc-600' : 'border-white/[0.06] text-zinc-400'
+              }`}>
+                <span>Aparelhos ativos: <strong className={isLight ? 'text-zinc-900' : 'text-zinc-100'}>{serverPushStatus?.deviceCount || 0}</strong></span>
+                <span>Contas monitoradas: <strong className={isLight ? 'text-zinc-900' : 'text-zinc-100'}>{serverPushStatus?.billsCount || transactions?.length || 0}</strong></span>
               </div>
             </div>
 
@@ -1042,34 +1061,38 @@ export default function SettingsPanel({
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">{t('rendaMensalBase', 'Renda Mensal Base')}</label>
+              <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>{t('rendaMensalBase', 'Renda Mensal Base')}</label>
               <input
                 type="text"
                 placeholder="R$ 0,00"
                 value={incStr}
                 onChange={(e) => handleMoneyInput(e.target.value, setIncStr)}
-                className="w-full bg-slate-900 border border-white/5 focus:border-indigo-500 focus:outline-none text-slate-200 text-xs px-4 py-3 rounded-xl font-mono"
+                className={`w-full border focus:outline-none text-xs px-4 py-3 rounded-xl font-mono ${
+                  isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-900 focus:border-zinc-500' : 'bg-[#0c0c0f] border-white/[0.1] text-zinc-100 focus:border-white/30'
+                }`}
               />
             </div>
             <div>
-              <label className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">{t('reservaComercialMaos', 'Reserva Comercial / Mãos')}</label>
+              <label className={`block text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${isLight ? 'text-zinc-600' : 'text-zinc-400'}`}>{t('reservaComercialMaos', 'Reserva Comercial / Mãos')}</label>
               <input
                 type="text"
                 placeholder="R$ 0,00"
                 value={balStr}
                 onChange={(e) => handleMoneyInput(e.target.value, setBalStr)}
-                className="w-full bg-slate-900 border border-white/5 focus:border-indigo-500 focus:outline-none text-slate-200 text-xs px-4 py-3 rounded-xl font-mono"
+                className={`w-full border focus:outline-none text-xs px-4 py-3 rounded-xl font-mono ${
+                  isLight ? 'bg-zinc-50 border-zinc-200 text-zinc-900 focus:border-zinc-500' : 'bg-[#0c0c0f] border-white/[0.1] text-zinc-100 focus:border-white/30'
+                }`}
               />
             </div>
           </div>
 
-          <p className="text-[10px] text-slate-500 leading-normal">
+          <p className={`text-[10.5px] leading-normal ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
             {t('valoresUsadosPreenchimento', 'Estes valores são usados para preenchimento automático das suas economias no início de cada novo mês.')}
           </p>
 
           <button
             onClick={handleSaveConfigs}
-            className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 rounded-xl text-[10px] uppercase tracking-wider transition-colors cursor-pointer"
+            className="w-full accent-btn font-semibold py-3 rounded-xl text-[11px] uppercase tracking-wider transition-colors cursor-pointer border-none"
           >
             {t('salvarPadroesCaixa', 'Salvar Padrões de Caixa')}
           </button>
@@ -1132,22 +1155,24 @@ export default function SettingsPanel({
 
         <div className="space-y-4 pt-2">
           {/* Selector for PDF / Spreadsheet Scope */}
-          <div className="p-4 bg-slate-950/40 rounded-2xl border border-white/5 space-y-2">
-            <label className="block text-[9.5px] font-extrabold text-slate-350 uppercase tracking-widest leading-none">
+          <div className={`p-4 rounded-2xl border space-y-2 ${isLight ? 'bg-zinc-50 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.08]'}`}>
+            <label className={`block text-[10px] font-semibold uppercase tracking-wider leading-none ${isLight ? 'text-zinc-700' : 'text-zinc-300'}`}>
               {t('abrangenciaRelatorios', 'Abrangência dos Relatórios')}
             </label>
-            <p className="text-[9.5px] text-slate-500 leading-normal">
+            <p className={`text-[10.5px] leading-normal ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
               {t('escolhaExtrairDiario', 'Escolha extrair do diário a relação de um mês específico ou o consolidado geral contendo todo o histórico acumulado.')}
             </p>
             <select
               value={selectedReportMonth}
               onChange={(e) => setSelectedReportMonth(e.target.value)}
-              className="w-full bg-slate-900 border border-white/5 text-slate-300 text-xs font-bold px-3 py-2.5 rounded-xl focus:outline-none cursor-pointer mt-1"
+              className={`w-full border text-xs font-semibold px-3 py-2.5 rounded-xl focus:outline-none cursor-pointer mt-1 ${
+                isLight ? 'bg-white border-zinc-200 text-zinc-900' : 'bg-[#111114] border-white/[0.1] text-zinc-100'
+              }`}
             >
-              <option value="all">📊 {t('relatorioGeralHistorico', 'Relatório Geral (Todo o Histórico Acumulado)')}</option>
+              <option value="all">{t('relatorioGeralHistorico', 'Relatório Geral (Todo o Histórico Acumulado)')}</option>
               {uniqueMonths.map(mKey => (
                 <option key={mKey} value={mKey}>
-                  📅 {t('relatorioMensal', 'Relatório Mensal')} — {formatMonthLabel(mKey)}
+                  {t('relatorioMensal', 'Relatório Mensal')} — {formatMonthLabel(mKey)}
                 </option>
               ))}
             </select>

@@ -1828,34 +1828,30 @@ export default function DashboardAnalytics({
           </div>
         </div>
 
-        <div className={`flex p-1 rounded-2xl border ${isLight ? 'bg-slate-100 border-slate-200/80' : 'bg-slate-950/45 border-white/5'} self-start sm:self-auto`}>
+        <div className={`flex p-1 rounded-2xl border ${isLight ? 'bg-zinc-100 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.08]'} self-start sm:self-auto`}>
           <button
             onClick={() => setMetricsScope('month')}
-            className={`px-4.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer border-none flex items-center gap-2 ${
+            className={`px-4.5 py-2.5 rounded-xl text-[10px] font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer border-none flex items-center gap-2 ${
               metricsScope === 'month'
-                ? isLight
-                  ? 'bg-indigo-600 text-white shadow-md font-extrabold'
-                  : 'bg-indigo-550 text-white shadow-lg font-extrabold'
+                ? 'accent-btn shadow-sm'
                 : isLight
-                  ? 'bg-transparent text-slate-500 hover:text-slate-800'
-                  : 'bg-transparent text-slate-400 hover:text-slate-200'
+                  ? 'bg-transparent text-zinc-600 hover:text-zinc-950'
+                  : 'bg-transparent text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            📅 {t('analiseDoMes', 'Análise do Mês')}
+            {t('analiseDoMes', 'Análise do Mês')}
           </button>
           <button
             onClick={() => setMetricsScope('general')}
-            className={`px-4.5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer border-none flex items-center gap-2 ${
+            className={`px-4.5 py-2.5 rounded-xl text-[10px] font-semibold uppercase tracking-wider transition-all duration-200 cursor-pointer border-none flex items-center gap-2 ${
               metricsScope === 'general'
-                ? isLight
-                  ? 'bg-indigo-600 text-white shadow-md font-extrabold'
-                  : 'bg-indigo-550 text-white shadow-lg font-extrabold'
+                ? 'accent-btn shadow-sm'
                 : isLight
-                  ? 'bg-transparent text-slate-500 hover:text-slate-800'
-                  : 'bg-transparent text-slate-400 hover:text-slate-200'
+                  ? 'bg-transparent text-zinc-600 hover:text-zinc-950'
+                  : 'bg-transparent text-zinc-400 hover:text-zinc-100'
             }`}
           >
-            🌍 {t('analiseGeral', 'Análise Geral')}
+            {t('analiseGeral', 'Análise Geral')}
           </button>
         </div>
       </div>

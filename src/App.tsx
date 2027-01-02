@@ -39,6 +39,15 @@ import QuickSearchModal from './components/QuickSearchModal';
 import { UserBroadcastBanner, FeedbackResponseModal } from './components/BroadcastFeedbackModals';
 import { getActiveSeasonalConfig } from './utils/seasonalTheme';
 import { SeasonalLightsGarland, SeasonalLogoAccent } from './components/SeasonalDecorations';
+import { ThemePalettePicker } from './components/ThemePalettePicker';
+import {
+  AccentPresetId,
+  ACCENT_STORAGE_KEY,
+  ACCENT_CUSTOM_STORAGE_KEY,
+  applyAccentVarsToDocument,
+  readStoredAccentPreset,
+  readStoredCustomAccentHex
+} from './utils/accentTheme';
 import { 
   TrendingUp, 
   Plus, 
@@ -267,7 +276,26 @@ function MainApp() {
   }, []);
   
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [accentPreset, setAccentPreset] = useState<AccentPresetId>(() => readStoredAccentPreset());
+  const [customAccentHex, setCustomAccentHex] = useState<string>(() => readStoredCustomAccentHex());
   const [currency, setCurrency] = useState<'BRL' | 'USD' | 'EUR'>('BRL');
+
+  useEffect(() => {
+    applyAccentVarsToDocument(accentPreset, customAccentHex, theme);
+  }, [accentPreset, customAccentHex, theme]);
+
+  const handleAccentChange = (preset: AccentPresetId, customHex?: string) => {
+    setAccentPreset(preset);
+    try {
+      localStorage.setItem(ACCENT_STORAGE_KEY, preset);
+    } catch {}
+    if (customHex) {
+      setCustomAccentHex(customHex);
+      try {
+        localStorage.setItem(ACCENT_CUSTOM_STORAGE_KEY, customHex);
+      } catch {}
+    }
+  };
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
 
   const { lang, setLang, t, monthsList, formatMonthKey, formatCurrency: i18nFormatCurrency } = useLanguage();
@@ -4378,7 +4406,7 @@ function MainApp() {
     return (
       <div 
         data-theme={theme}
-        className={`min-h-screen w-full flex flex-col justify-between p-4 md:p-8 overflow-y-auto ${
+        className={`min-h-screen w-full flex flex-col justify-between p-4 md:p-8 overflow-y-auto accent-bg-wash ${
           theme === 'light' ? 'theme-light bg-[#f7f7f8] text-zinc-900' : 'theme-dark bg-[#09090b] bg-architectural-grid text-zinc-100'
         }`}
       >
@@ -4743,7 +4771,7 @@ function MainApp() {
   return (
     <div
       data-theme={theme}
-      className={`h-screen h-[100dvh] w-full flex flex-col lg:flex-row overflow-hidden transition-colors duration-300 ${
+      className={`h-screen h-[100dvh] w-full flex flex-col lg:flex-row overflow-hidden transition-colors duration-300 accent-bg-wash ${
         theme === 'light' ? 'theme-light bg-[#f7f7f8] text-zinc-900 font-sans' : 'theme-dark bg-[#09090b] text-zinc-100 font-sans'
       }`}
     >
@@ -4823,9 +4851,7 @@ function MainApp() {
                   }}
                   className={`relative overflow-hidden w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium tracking-tight transition-colors border text-left cursor-pointer ${
                     isSelected
-                      ? theme === 'light'
-                        ? 'text-white border-zinc-900'
-                        : 'text-white border-white/[0.08]'
+                      ? 'accent-nav-active'
                       : theme === 'light'
                         ? 'text-zinc-600 border-transparent hover:bg-zinc-100 hover:text-zinc-950'
                         : 'text-zinc-400 border-transparent hover:bg-white/[0.04] hover:text-zinc-100'
@@ -4835,13 +4861,15 @@ function MainApp() {
                     <motion.div
                       layoutId="desktop-nav-active"
                       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className={`absolute inset-0 rounded-lg ${
-                        theme === 'light' ? 'bg-zinc-900' : 'bg-white/[0.08]'
-                      }`}
+                      className="absolute inset-0 rounded-lg"
+                      style={{ backgroundColor: 'var(--accent-soft)' }}
                     />
                   )}
-                  <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? 'text-white' : theme === 'light' ? 'text-zinc-400' : 'text-zinc-500'}`} strokeWidth={1.75} />
-                  <span className="truncate relative z-10 flex-1">{item.label}</span>
+                  <Icon
+                    className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? 'accent-text' : theme === 'light' ? 'text-zinc-400' : 'text-zinc-500'}`}
+                    strokeWidth={1.75}
+                  />
+                  <span className={`truncate relative z-10 flex-1 ${isSelected ? 'accent-text font-semibold' : ''}`}>{item.label}</span>
                   {item.id === 'cobrancas' && pendingCobrancasCount > 0 && (
                     <span className="relative z-10 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 text-[10px] font-semibold leading-none font-mono tabular-nums">
                       {pendingCobrancasCount > 99 ? '99+' : pendingCobrancasCount}
@@ -4859,32 +4887,16 @@ function MainApp() {
         </div>
 
         {/* Bottom Section */}
-        <div className="space-y-2.5 pt-3 border-t border-white/[0.06]">
-          {/* Theme switcher */}
-          <div className={`p-0.5 rounded-lg border flex items-center transition-colors ${
-            theme === 'light' ? 'bg-zinc-100 border-zinc-200' : 'bg-white/[0.04] border-white/[0.07]'
-          }`}>
-            <button
-              onClick={() => handleThemeModify('light')}
-              className={`flex-1 py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                theme === 'light'
-                  ? 'bg-white text-zinc-900 shadow-xs btn-mono-light'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Sun className="w-3.5 h-3.5" /> Claro
-            </button>
-            <button
-              onClick={() => handleThemeModify('dark')}
-              className={`flex-1 py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                theme === 'dark'
-                  ? 'bg-white/[0.12] text-white'
-                  : 'text-zinc-500 hover:text-zinc-900'
-              }`}
-            >
-              <Moon className="w-3.5 h-3.5" /> Escuro
-            </button>
-          </div>
+        <div className={`space-y-3 pt-3 border-t ${theme === 'light' ? 'border-zinc-200' : 'border-white/[0.06]'}`}>
+          {/* Theme & Color Palette switcher */}
+          <ThemePalettePicker
+            compact
+            theme={theme}
+            accentPreset={accentPreset}
+            customAccentHex={customAccentHex}
+            onChangeTheme={handleThemeModify}
+            onChangeAccent={handleAccentChange}
+          />
 
           {/* Active User Info */}
           <div className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${
@@ -6202,9 +6214,9 @@ function MainApp() {
                           setIsAddOpen(true);
                         }}
                         title="Novo Gasto"
-                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all shadow-sm shadow-indigo-600/20 active:scale-95 whitespace-nowrap shrink-0 border-none"
+                        className="px-3.5 py-2 rounded-xl accent-btn font-semibold text-[11px] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer transition-all shadow-sm active:scale-95 whitespace-nowrap shrink-0 border-none"
                       >
-                        <Plus className="w-4 h-4 shrink-0 text-white" />
+                        <Plus className="w-4 h-4 shrink-0" />
                         <span className="hidden sm:inline">{t('novoLancamento', 'Novo Lançamento')}</span>
                         <span className="sm:hidden">{t('novo', 'Novo')}</span>
                       </button>
@@ -6397,7 +6409,7 @@ function MainApp() {
                                 setEditingTransaction(null);
                                 setIsAddOpen(true);
                               }}
-                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl accent-btn text-xs font-semibold cursor-pointer transition-colors border-none"
                             >
                               <Plus className="w-4 h-4" />
                               Novo Lançamento
@@ -7485,6 +7497,9 @@ function MainApp() {
                   <SettingsPanel
                     currentTheme={theme}
                     onChangeTheme={handleThemeModify}
+                    accentPreset={accentPreset}
+                    customAccentHex={customAccentHex}
+                    onChangeAccent={handleAccentChange}
                     currentCurrency={currency}
                     onChangeCurrency={handleCurrencyModify}
                     baseIncome={settings?.income ?? 0}
@@ -9132,6 +9147,26 @@ function MainApp() {
                     </div>
                   </button>
                 )}
+
+                {/* Appearance & Color Palette Picker inside Mobile 3-dots drawer */}
+                <div className={`p-3 rounded-2xl border space-y-2 ${
+                  theme === 'light'
+                    ? 'bg-zinc-50 border-zinc-200'
+                    : 'bg-white/[0.03] border-white/[0.08]'
+                }`}>
+                  <span className={`block text-[10.5px] font-semibold uppercase tracking-wider ${
+                    theme === 'light' ? 'text-zinc-600' : 'text-zinc-400'
+                  }`}>
+                    Aparência &amp; Cores do Tema
+                  </span>
+                  <ThemePalettePicker
+                    theme={theme}
+                    accentPreset={accentPreset}
+                    customAccentHex={customAccentHex}
+                    onChangeTheme={handleThemeModify}
+                    onChangeAccent={handleAccentChange}
+                  />
+                </div>
               </div>
 
               {/* Drawer Footer - Option: Sair do Sistema (Listed Last) */}
@@ -9495,20 +9530,17 @@ function MainApp() {
               >
                 <div className={`relative p-1.5 rounded-lg transition-colors duration-150 ${
                   isSelected
-                    ? theme === 'light'
-                      ? 'text-zinc-950'
-                      : 'text-white'
+                    ? 'accent-text'
                     : theme === 'light'
-                      ? 'text-zinc-400 group-hover:text-zinc-700'
+                      ? 'text-zinc-500 group-hover:text-zinc-800'
                       : 'text-zinc-500 group-hover:text-zinc-200'
                 }`}>
                   {isSelected && (
                     <motion.div
                       layoutId="mobile-nav-active"
                       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className={`absolute inset-0 rounded-lg ${
-                        theme === 'light' ? 'bg-zinc-100' : 'bg-white/[0.09]'
-                      }`}
+                      className="absolute inset-0 rounded-lg border"
+                      style={{ backgroundColor: 'var(--accent-soft)', borderColor: 'var(--accent-border)' }}
                     />
                   )}
                   <Icon className="w-[19px] h-[19px] relative z-10" strokeWidth={isSelected ? 2 : 1.75} />
@@ -9520,7 +9552,7 @@ function MainApp() {
                 </div>
                 <span className={`text-[9px] tracking-tight mt-0.5 transition-colors truncate max-w-full ${
                   isSelected
-                    ? theme === 'light' ? 'text-zinc-950 font-semibold' : 'text-white font-semibold'
+                    ? 'accent-text font-semibold'
                     : theme === 'light' ? 'text-zinc-500 font-medium' : 'text-zinc-500 font-medium'
                 }`}>
                   {tab.val}

@@ -742,10 +742,10 @@ export default function CobrancasWorkspace({
                           ? 'bg-rose-600 text-white shadow-xs'
                           : tab.id === 'pago'
                           ? 'bg-emerald-600 text-white shadow-xs'
-                          : 'bg-indigo-600 text-white shadow-xs'
+                          : 'accent-btn shadow-xs'
                         : isLight
-                        ? 'text-slate-600 hover:text-slate-900'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'text-zinc-600 hover:text-zinc-950'
+                        : 'text-zinc-400 hover:text-white'
                     }`}
                   >
                     {tab.label}
@@ -2049,11 +2049,7 @@ export default function CobrancasWorkspace({
             exit={{ opacity: 0, scale: 0.9, y: 16 }}
             transition={{ type: 'spring', stiffness: 320, damping: 24 }}
             onClick={openCreateModal}
-            className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] h-11 sm:h-12 px-4 sm:px-5 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 cursor-pointer border shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-all active:scale-95 whitespace-nowrap shrink-0 ${
-              isLight
-                ? 'bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-900'
-                : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950 border-white/20'
-            }`}
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] h-11 sm:h-12 px-4 sm:px-5 rounded-xl font-semibold text-xs sm:text-sm flex items-center gap-2 cursor-pointer border accent-btn shadow-[0_8px_24px_rgba(0,0,0,0.28)] transition-all active:scale-95 whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4 stroke-[2.25] shrink-0" />
             <span>Nova Cobrança</span>

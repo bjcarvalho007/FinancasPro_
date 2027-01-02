@@ -116,7 +116,7 @@ export default function GroupedExpensesModal({
           className={`w-full max-w-xl rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 flex flex-col max-h-[92vh] border ${
             isLight
               ? 'bg-white border-slate-200 text-slate-900 shadow-slate-300/50'
-              : 'bg-[#0f1524] border-white/10 text-white shadow-black/80'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100 shadow-black/80'
           }`}
         >
           {/* Header */}

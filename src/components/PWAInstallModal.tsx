@@ -39,7 +39,7 @@ export default function PWAInstallModal({
             className={`w-full max-w-sm rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4 border ${
               isLight
                 ? 'bg-white border-slate-200 text-slate-900'
-                : 'bg-[#0f1524] border-emerald-500/25 text-white'
+                : 'bg-[#111114] border-white/[0.1] text-zinc-100'
             }`}
           >
             <div className="flex items-start justify-between gap-2">

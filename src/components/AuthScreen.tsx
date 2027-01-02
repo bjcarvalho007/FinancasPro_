@@ -521,8 +521,17 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
   const salesPitchWhatsappUrl = "https://wa.me/5563992092699?text=Olá!%20Gostaria%20de%20assinar%20o%20FinançasPro%20e%20liberar%20minhas%20credenciais%20de%20acesso.";
 
   return (
-    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-24 sm:pb-20 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto overflow-x-hidden overscroll-y-contain relative">
-      
+    <div className="h-full max-h-[100dvh] w-full flex flex-col items-center justify-start p-3 sm:p-6 md:p-8 pb-24 sm:pb-20 bg-[#09090b] overflow-y-auto overflow-x-hidden overscroll-y-contain relative">
+      {/* Subtle architectural hairline grid & quiet vignette */}
+      <div className="fixed inset-0 bg-architectural-grid opacity-45 pointer-events-none" />
+      <div
+        className="fixed inset-0 pointer-events-none"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(255,255,255,0.03) 0%, rgba(9,9,11,0.85) 55%, #09090b 100%)'
+        }}
+      />
+
       {/* Automatic Seasonal Atmosphere (Christmas & New Year only; disappears automatically afterwards) */}
       {seasonalConfig && (
         <>
@@ -532,56 +541,58 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
       )}
 
       {/* Upper Navigation Header bar across the access screen */}
-      <div className="w-full max-w-6xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-4 border-b border-white/5 mb-2 select-none relative z-20">
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <div className="w-full max-w-6xl shrink-0 flex items-center justify-between gap-2 sm:gap-3 py-2.5 sm:py-4 border-b border-white/[0.07] mb-3 select-none relative z-20">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="relative shrink-0">
             {seasonalConfig && (
               <SeasonalLogoAccent season={seasonalConfig.kind} size="sm" />
             )}
-            <img 
-              src="/app_icon.png" 
-              alt="FinançasPro Logo" 
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover border border-white/10 shrink-0 shadow-lg shadow-emerald-500/5 glow-emerald"
+            <img
+              src="/app_icon.png"
+              alt="FinançasPro Logo"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-[10px] object-cover border border-white/[0.12] shrink-0"
               referrerPolicy="no-referrer"
             />
           </div>
           <div className="min-w-0">
-            <span className="font-display font-extrabold text-[14px] sm:text-[17px] tracking-tight text-white leading-none block truncate">
-              FINANÇAS<span className="text-emerald-400 font-black ml-0.5">PRO</span>
+            <span className="font-display font-semibold text-[15px] sm:text-[16px] tracking-tight text-zinc-100 leading-none block truncate">
+              Finanças<span className="text-emerald-400">Pro</span>
             </span>
-            <span className="text-[7.5px] sm:text-[8.5px] text-slate-500 font-extrabold uppercase tracking-widest block leading-tight mt-0.5 truncate">{t('gestaoCaixaSeguro')}</span>
+            <span className="text-[10px] text-zinc-500 font-medium block leading-tight mt-0.5 truncate">
+              {t('gestaoCaixaSeguro')}
+            </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           {/* Language Selector Dropdown */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
-              className="px-2 sm:px-3 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1 sm:gap-1.5 cursor-pointer bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 whitespace-nowrap"
+              className="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer bg-white/[0.04] hover:bg-white/[0.08] text-zinc-200 border border-white/[0.09] whitespace-nowrap"
               title={t('selecionarIdioma')}
             >
-              <Globe className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-indigo-400 shrink-0" />
-              <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1">
+              <Globe className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <span className="text-[11px] font-medium flex items-center gap-1">
                 <span>{LANGUAGES.find(l => l.code === lang)?.flag}</span>
-                <span className="hidden sm:inline">{lang.toUpperCase()}</span>
+                <span className="hidden sm:inline uppercase">{lang}</span>
               </span>
-              <ChevronDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 opacity-60 shrink-0" />
+              <ChevronDown className="w-3 h-3 text-zinc-500 shrink-0" />
             </button>
 
             <AnimatePresence>
               {isLangMenuOpen && (
                 <motion.div
-                  initial={{ opacity: 0, scale: 0.95, y: 8 }}
+                  initial={{ opacity: 0, scale: 0.96, y: 6 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 8 }}
-                  transition={{ duration: 0.15 }}
-                  className="absolute right-0 mt-2 w-52 rounded-2xl p-1.5 shadow-2xl border z-50 backdrop-blur-xl bg-slate-900/95 border-slate-700/80 shadow-black/60 text-white"
+                  exit={{ opacity: 0, scale: 0.96, y: 6 }}
+                  transition={{ duration: 0.14 }}
+                  className="absolute right-0 mt-2 w-48 rounded-xl p-1.5 shadow-2xl border z-50 bg-[#141417] border-white/[0.1] shadow-black/70 text-zinc-100"
                 >
-                  <div className="px-3 py-2 border-b border-white/10 mb-1">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-indigo-400">
-                      🌐 {t('idioma')}
+                  <div className="px-2.5 py-1.5 border-b border-white/[0.07] mb-1">
+                    <p className="text-[11px] font-medium text-zinc-400">
+                      {t('idioma')}
                     </p>
                   </div>
                   {LANGUAGES.map((l) => (
@@ -592,17 +603,17 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                         setLang(l.code);
                         setIsLangMenuOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                         lang === l.code
-                          ? 'bg-indigo-500/20 text-indigo-300 font-extrabold border border-indigo-500/30'
-                          : 'hover:bg-white/5 text-slate-300'
+                          ? 'bg-white/[0.09] text-white'
+                          : 'hover:bg-white/[0.05] text-zinc-300'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5">
-                        <span className="text-lg leading-none">{l.flag}</span>
+                      <span className="flex items-center gap-2">
+                        <span className="text-base leading-none">{l.flag}</span>
                         <span>{l.label}</span>
                       </span>
-                      {lang === l.code && <span className="text-indigo-400 font-bold">✓</span>}
+                      {lang === l.code && <span className="text-emerald-400 text-xs">✓</span>}
                     </button>
                   ))}
                 </motion.div>
@@ -610,28 +621,24 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
             </AnimatePresence>
           </div>
 
-          {/* Global Quick Toggle Switch - High Craft */}
+          {/* Global Quick Toggle Switch */}
           <button
             type="button"
             onClick={() => {
               setShowPitch(!showPitch);
               setErrorAlert(null);
             }}
-            className={`px-2.5 sm:px-4 py-2 rounded-xl text-[10.5px] sm:text-xs font-black uppercase tracking-wider transition-all duration-300 flex items-center gap-1.5 sm:gap-2 border cursor-pointer whitespace-nowrap shrink-0 ${
-              showPitch 
-                ? 'bg-indigo-600/15 border-indigo-500/30 text-indigo-300 hover:bg-indigo-600/25' 
-                : 'bg-emerald-600/15 border-emerald-500/30 text-emerald-400 hover:bg-emerald-600/25'
-            }`}
+            className="px-3 sm:px-3.5 py-1.5 rounded-lg text-[11.5px] sm:text-xs font-medium transition-colors flex items-center gap-1.5 border cursor-pointer whitespace-nowrap shrink-0 bg-white/[0.06] hover:bg-white/[0.1] border-white/[0.1] text-zinc-100"
           >
             {showPitch ? (
               <>
-                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <Lock className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 <span className="sm:hidden">Acessar</span>
                 <span className="hidden sm:inline">{t('irDiretoAcesso')}</span>
               </>
             ) : (
               <>
-                <Info className="w-3.5 h-3.5 shrink-0" />
+                <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                 <span className="sm:hidden">O que é?</span>
                 <span className="hidden sm:inline">{t('oQueEComoAdquirir')}</span>
               </>
@@ -660,77 +667,71 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               transition={{ duration: 0.35 }}
               className="w-full max-w-md animate-fade-in my-auto"
             >
-              <div className="p-5 sm:p-6 md:p-8 rounded-3xl bg-[#090e1b] border border-white/5 shadow-2xl relative">
-                <div className="absolute top-4 right-4 text-emerald-400 animate-pulse">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-
+              <div className="p-5 sm:p-7 rounded-2xl bg-[#111114] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_24px_48px_-24px_rgba(0,0,0,0.8)] relative">
                 {/* Compact brand marker */}
-                <div className="text-center mb-6">
+                <div className="mb-6">
                   {isTrialSignUp ? (
-                    <span className="text-[9px] text-indigo-400 font-extrabold uppercase tracking-widest bg-indigo-500/10 border border-indigo-500/20 px-2.5 py-1 rounded-full inline-block mb-3">
+                    <span className="text-[11px] text-zinc-300 font-medium bg-white/[0.06] border border-white/[0.1] px-2.5 py-0.5 rounded-md inline-block mb-3">
                       {t('testeGratisAtivado')}
                     </span>
                   ) : (
-                    <span className="text-[9px] text-emerald-400 font-extrabold uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-full inline-block mb-3">
-                      {verifiedPlanLabel ? `${t('compraConfirmada')} • ${verifiedPlanLabel}` : t('compraConfirmada')}
+                    <span className="text-[11px] text-emerald-400 font-medium bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-md inline-block mb-3">
+                      {verifiedPlanLabel ? `${t('compraConfirmada')} · ${verifiedPlanLabel}` : t('compraConfirmada')}
                     </span>
                   )}
-                  <h2 className="font-display font-black text-2xl md:text-3xl text-white tracking-tight">
+                  <h2 className="font-display font-semibold text-2xl text-zinc-100 tracking-tight">
                     {isTrialSignUp ? t('crieContaTeste') : t('crieContaPremium')}
                   </h2>
-                  <p className="text-xs text-slate-400 mt-1.5 font-light leading-relaxed">
-                    {isTrialSignUp 
+                  <p className="text-[13px] text-zinc-400 mt-1.5 font-normal leading-relaxed">
+                    {isTrialSignUp
                       ? t('definaCredenciaisTeste')
                       : t('definaCredenciaisPremium')}
                   </p>
                 </div>
 
                 {tokenVerified === false ? (
-                  <div className="space-y-5">
-                    {/* Custom Error Alert */}
-                    <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-start gap-3">
-                      <div className="w-5 h-5 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0 text-rose-400 mt-0.5 animate-pulse">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="flex-1 text-xs leading-relaxed font-semibold">
-                        <span className="font-extrabold text-rose-200 block mb-0.5 uppercase tracking-wide text-[8.5px]">{t('acessoCadastroBloqueado')}</span>
-                        {errorAlert || t('acessoNegadoPagamento')}
+                  <div className="space-y-4">
+                    {/* Error Alert */}
+                    <div className="p-3.5 rounded-xl bg-rose-500/[0.08] border border-rose-500/20 text-rose-300 flex items-start gap-2.5">
+                      <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                      <div className="flex-1 text-xs leading-relaxed">
+                        <span className="font-medium text-rose-200 block mb-0.5">{t('acessoCadastroBloqueado')}</span>
+                        <span className="text-rose-300/90">{errorAlert || t('acessoNegadoPagamento')}</span>
                       </div>
                     </div>
 
                     {/* Recovery input: verify payment ID from receipt */}
-                    <div className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2.5 text-left">
-                      <p className="text-[11px] font-bold text-slate-200">
+                    <div className="p-4 rounded-xl bg-white/[0.03] border border-white/[0.08] space-y-2.5 text-left">
+                      <p className="text-xs font-medium text-zinc-200">
                         Já pagou via Pix ou Cartão no Mercado Pago?
                       </p>
-                      <p className="text-[10px] text-slate-400 leading-relaxed">
-                        Cole abaixo o <strong>ID do Pagamento</strong> do comprovante para liberar seu cadastro automaticamente pelo período contratado (1 mês, 3 meses ou 6 meses):
+                      <p className="text-[11.5px] text-zinc-400 leading-relaxed">
+                        Cole o <strong className="text-zinc-200 font-medium">ID do Pagamento</strong> do comprovante para liberar seu cadastro automaticamente:
                       </p>
                       <div className="flex gap-2">
                         <input
                           type="text"
                           value={manualCadastroPayId}
                           onChange={(e) => setManualCadastroPayId(e.target.value)}
-                          placeholder="ID ex: 167819930775"
-                          className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 font-mono"
+                          placeholder="Ex: 167819930775"
+                          className="flex-1 bg-[#0c0c0f] border border-white/[0.1] rounded-lg px-3 py-2 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-400 font-mono"
                         />
                         <button
                           type="button"
                           disabled={verifyingToken || !manualCadastroPayId.trim()}
                           onClick={() => verifySignupPaymentId(manualCadastroPayId)}
-                          className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-extrabold px-4 py-2 rounded-xl text-[11px] uppercase tracking-wider cursor-pointer border-none transition-colors shrink-0"
+                          className="bg-zinc-100 hover:bg-white disabled:opacity-50 text-zinc-950 font-medium px-3.5 py-2 rounded-lg text-xs cursor-pointer border-none transition-colors shrink-0 btn-mono-light"
                         >
                           {verifyingToken ? 'Validando...' : 'Validar'}
                         </button>
                       </div>
                     </div>
 
-                    <div className="flex flex-col gap-2.5">
+                    <div className="flex flex-col gap-2">
                       <button
                         type="button"
                         onClick={handleMercadoPagoCheckout}
-                        className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-extrabold py-3.5 px-4 rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/15 transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+                        className="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-lg text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer border-none"
                       >
                         {t('realizarPagamento')}
                         <ArrowRight className="w-4 h-4" />
@@ -742,74 +743,71 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                           setIsCadastroMode(false);
                           window.history.replaceState({}, document.title, window.location.origin + '/');
                         }}
-                        className="w-full text-xs text-slate-455 hover:text-white font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-transparent border-none mt-2"
+                        className="w-full text-xs text-zinc-400 hover:text-zinc-100 font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-transparent border-none py-1.5"
                       >
                         {t('voltarAcessoDireto')}
                       </button>
                     </div>
                   </div>
                 ) : (
-                  /* Formulario de Cadastro Ativo */
                   <form onSubmit={handleCadastroSubmit} className="space-y-4">
                     {errorAlert && (
-                      <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-300 flex items-start gap-3">
-                        <div className="w-5 h-5 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0 text-rose-400 mt-0.5">
-                          <AlertCircle className="w-3.5 h-3.5" />
-                        </div>
-                        <div className="flex-1 text-[11px] leading-relaxed font-semibold">
-                          <span className="font-extrabold text-rose-200 block mb-0.5 uppercase tracking-wide text-[8.5px]">{t('erroCadastro')}</span>
+                      <div className="p-3.5 rounded-xl bg-rose-500/[0.08] border border-rose-500/20 text-rose-300 flex items-start gap-2.5">
+                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <div className="flex-1 text-xs leading-relaxed">
+                          <span className="font-medium text-rose-200 block mb-0.5">{t('erroCadastro')}</span>
                           {errorAlert}
                         </div>
                       </div>
                     )}
 
                     <div>
-                      <label className="block text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">{isTrialSignUp ? t('seuEmail') : t('seuEmailPremium')}</label>
+                      <label className="block text-[12px] font-medium text-zinc-300 mb-1.5">{isTrialSignUp ? t('seuEmail') : t('seuEmailPremium')}</label>
                       <div className="relative">
-                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-500" />
-                        <input 
-                          type="email" 
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                        <input
+                          type="email"
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="seu.email@gmail.com"
                           required
                           disabled={!!verifiedEmail}
-                          className="w-full bg-[#030610] border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10 text-slate-100 placeholder-slate-500 text-[13px] pl-11 pr-4 py-3 rounded-xl transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+                          className="w-full bg-[#0c0c0f] border border-white/[0.09] focus:border-zinc-400 focus:outline-none text-zinc-100 placeholder-zinc-500 text-[13.5px] pl-10 pr-4 py-2.5 rounded-lg transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">{t('escolhaSuaSenha')}</label>
+                      <label className="block text-[12px] font-medium text-zinc-300 mb-1.5">{t('escolhaSuaSenha')}</label>
                       <div className="relative">
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-500" />
-                        <input 
-                          type={showRegisterPassword ? "text" : "password"} 
+                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                        <input
+                          type={showRegisterPassword ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={t('minimoCaracteres')}
                           required
-                          className="w-full bg-[#030610] border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10 text-slate-100 placeholder-slate-500 text-[13px] pl-11 pr-11 py-3 rounded-xl transition-all"
+                          className="w-full bg-[#0c0c0f] border border-white/[0.09] focus:border-zinc-400 focus:outline-none text-zinc-100 placeholder-zinc-500 text-[13.5px] pl-10 pr-10 py-2.5 rounded-lg transition-colors"
                         />
                         <button
                           type="button"
                           onClick={() => setShowRegisterPassword(!showRegisterPassword)}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/5 flex items-center justify-center cursor-pointer z-10"
-                          title={showRegisterPassword ? "Ocultar senha" : "Ver senha"}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 transition-colors p-1.5 rounded-md cursor-pointer z-10"
+                          title={showRegisterPassword ? 'Ocultar senha' : 'Ver senha'}
                         >
                           {showRegisterPassword ? (
-                            <EyeOff className="w-4.5 h-4.5" />
+                            <EyeOff className="w-4 h-4" />
                           ) : (
-                            <Eye className="w-4.5 h-4.5" />
+                            <Eye className="w-4 h-4" />
                           )}
                         </button>
                       </div>
                     </div>
 
-                    <button 
+                    <button
                       type="submit"
                       disabled={loading}
-                      className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-extrabold py-3.5 px-4 rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-emerald-600/15 active:translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                      className="w-full bg-zinc-100 hover:bg-white text-zinc-950 font-semibold py-2.5 px-4 rounded-lg text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 btn-mono-light"
                     >
                       {loading ? t('criandoConta') : isTrialSignUp ? t('criarContaIniciarTeste') : t('criarMinhaContaAcessar')}
                       {!loading && <ArrowRight className="w-4 h-4" />}
@@ -822,12 +820,12 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                         setIsTrialSignUp(false);
                         setErrorAlert(null);
                       }}
-                      className="w-full text-xs text-slate-450 hover:text-white font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-transparent border-none mt-2"
+                      className="w-full text-xs text-zinc-400 hover:text-zinc-100 font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer bg-transparent border-none pt-1"
                     >
                       {t('voltarLogin')}
                     </button>
-                    
-                    <p className="text-[10px] text-slate-500 text-center uppercase tracking-wider font-bold leading-relaxed pt-3">
+
+                    <p className="text-[11px] text-zinc-500 text-center leading-relaxed pt-2 border-t border-white/[0.06]">
                       {t('notaAcessoSeguro')}
                     </p>
                   </form>
@@ -849,86 +847,87 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                   ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-start' 
                   : ''
               }`}>
-              {/* Pitch Column: On mobile order-1 (first on top), on desktop lg:order-1 (left column) */}
+              {/* Pitch Column */}
               {showPitch && (
-                <div className="lg:col-span-7 order-1 w-full min-w-0 space-y-4 sm:space-y-5 p-4 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b]/95 border border-white/5 shadow-2xl backdrop-blur-md flex flex-col justify-between">
+                <div className="lg:col-span-7 order-1 w-full min-w-0 space-y-5 p-5 sm:p-6 lg:p-7 rounded-2xl bg-[#111114] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] flex flex-col justify-between">
                   {/* Pitch Header */}
                   <div className="min-w-0">
-                    <span className="text-[10px] text-emerald-400 font-extrabold uppercase tracking-widest bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full inline-block mb-2">
+                    <span className="text-[11px] text-zinc-400 font-medium tracking-wide inline-flex items-center gap-1.5 mb-2">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                       {t('plataformaProfissional')}
                     </span>
-                    <h3 className="font-display font-black text-lg sm:text-2xl lg:text-3xl text-white tracking-tight leading-snug text-balance">
+                    <h3 className="font-display font-semibold text-xl sm:text-2xl lg:text-[28px] text-zinc-100 tracking-tight leading-[1.2] text-balance">
                       {t('domineSuasFinancas')}
                     </h3>
-                    <p className="text-xs text-slate-300 mt-1.5 font-normal leading-relaxed">
+                    <p className="text-[13px] text-zinc-400 mt-2 font-normal leading-relaxed max-w-xl">
                       {t('pitchDescricao')}
                     </p>
                   </div>
 
-                  {/* Highlights Grid: compact grouped list on mobile, 2x2 grid on sm+ */}
-                  <div className="rounded-2xl bg-slate-950/45 border border-white/5 divide-y divide-white/5 sm:divide-y-0 sm:bg-transparent sm:border-0 grid grid-cols-1 sm:grid-cols-2 sm:gap-3">
-                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
-                        <BarChart2 className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-indigo-400" />
+                  {/* Highlights Grid: hairline cells */}
+                  <div className="rounded-xl bg-[#0c0c0f] border border-white/[0.07] divide-y divide-white/[0.06] sm:divide-y-0 sm:bg-transparent sm:border-0 grid grid-cols-1 sm:grid-cols-2 sm:gap-2.5">
+                    <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
+                        <BarChart2 className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('analyticsCompleto')}</h4>
-                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('analyticsDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('analyticsCompleto')}</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('analyticsDesc')}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                        <Coins className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-emerald-400" />
+                    <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
+                        <Coins className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('gestaoParcelas')}</h4>
-                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('parcelasDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('gestaoParcelas')}</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('parcelasDesc')}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center shrink-0">
-                        <Target className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-400" />
+                    <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
+                        <Target className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('metasInteligentes')}</h4>
-                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('metasDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('metasInteligentes')}</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('metasDesc')}</p>
                       </div>
                     </div>
 
-                    <div className="p-3 sm:p-3.5 sm:rounded-2xl sm:bg-slate-950/40 sm:border sm:border-white/5 flex gap-3 items-center min-w-0">
-                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center shrink-0">
-                        <ShieldCheck className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-sky-400" />
+                    <div className="p-3.5 sm:rounded-xl sm:bg-[#0c0c0f] sm:border sm:border-white/[0.07] flex gap-3 items-start min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0 mt-0.5">
+                        <ShieldCheck className="w-4 h-4 text-zinc-300" strokeWidth={1.75} />
                       </div>
                       <div className="space-y-0.5 min-w-0">
-                        <h4 className="text-[11px] font-bold text-white uppercase tracking-wider truncate">{t('segurancaMaxima')}</h4>
-                        <p className="text-[10.5px] sm:text-[10px] text-slate-400 leading-snug font-light sm:line-clamp-2">{t('segurancaDesc')}</p>
+                        <h4 className="text-[12.5px] font-medium text-zinc-100 truncate">{t('segurancaMaxima')}</h4>
+                        <p className="text-[11.5px] text-zinc-400 leading-snug font-normal sm:line-clamp-2">{t('segurancaDesc')}</p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Call to action card inside pitch (placed right below highlights so it fits visibly on mobile screens) */}
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-emerald-950/25 border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  {/* Call to action card inside pitch */}
+                  <div className="p-4 rounded-xl bg-emerald-500/[0.05] border border-emerald-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-0.5 sm:max-w-sm min-w-0">
-                      <h4 className="text-[10.5px] font-extrabold uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> {t('ofertaPremium')}
+                      <h4 className="text-[12px] font-semibold text-emerald-400">
+                        {t('ofertaPremium')}
                       </h4>
-                      <p className="text-[11px] text-slate-300 leading-relaxed font-light">
+                      <p className="text-[12px] text-zinc-300 leading-relaxed font-normal">
                         {t('ofertaDesc')}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={handleMercadoPagoCheckout}
-                      className="w-full sm:w-auto shrink-0 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black py-3 sm:py-2.5 px-4 rounded-xl text-xs uppercase tracking-wider transition-all shadow-lg shadow-emerald-500/10 hover:shadow-emerald-500/20 flex items-center justify-center gap-1.5 cursor-pointer border-none"
+                      className="w-full sm:w-auto shrink-0 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-lg text-[12.5px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer border-none"
                     >
                       {t('queroAssinar')}
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  {/* Approved Community Feedbacks integrated directly inside "O que é o sistema" */}
+                  {/* Approved Community Feedbacks */}
                   {approvedFeedbacks.length > 0 && (() => {
                     const avgScore =
                       approvedFeedbacks.reduce((acc, item) => acc + (Number(item.rating) || 5), 0) /
@@ -938,27 +937,22 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                       : approvedFeedbacks.slice(0, 2);
 
                     return (
-                      <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-950/60 border border-amber-500/20 space-y-3 min-w-0">
+                      <div className="p-4 rounded-xl bg-[#0c0c0f] border border-white/[0.07] space-y-3 min-w-0">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-7 h-7 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                              <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                            </div>
-                            <div className="min-w-0">
-                              <h4 className="text-[11px] font-black uppercase tracking-wider text-white leading-tight">
-                                Avaliações de Quem Já Usa
-                              </h4>
-                              <span className="text-[10px] text-slate-400 font-medium block">
-                                Experiências reais de usuários
-                              </span>
-                            </div>
+                          <div className="min-w-0">
+                            <h4 className="text-[12.5px] font-medium text-zinc-100 leading-tight">
+                              Avaliações de quem usa
+                            </h4>
+                            <span className="text-[11px] text-zinc-500 font-normal block">
+                              Relatos verificados de clientes
+                            </span>
                           </div>
 
-                          <div className="flex items-center gap-1.5 text-[10.5px] font-bold bg-slate-900/90 border border-white/10 px-2.5 py-1 rounded-xl shrink-0">
+                          <div className="flex items-center gap-1.5 text-[11px] font-medium bg-white/[0.04] border border-white/[0.08] px-2.5 py-1 rounded-md shrink-0 tabular-nums">
                             <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                            <span className="font-mono text-white">{avgScore.toFixed(1)}</span>
-                            <span className="text-slate-500">•</span>
-                            <span className="text-slate-300">
+                            <span className="font-mono text-zinc-100">{avgScore.toFixed(1)}</span>
+                            <span className="text-zinc-600">·</span>
+                            <span className="text-zinc-400">
                               {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação' : 'avaliações'}
                             </span>
                           </div>
@@ -973,7 +967,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                             return (
                               <div
                                 key={fb.id}
-                                className="p-3 rounded-xl bg-slate-900/75 border border-white/8 hover:border-amber-500/30 transition-all flex flex-col justify-between gap-2 min-w-0"
+                                className="p-3 rounded-lg bg-[#111114] border border-white/[0.06] flex flex-col justify-between gap-2 min-w-0"
                               >
                                 <div className="space-y-1.5 min-w-0">
                                   <div className="flex items-center justify-between gap-2">
@@ -982,32 +976,32 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                                         <Star
                                           key={n}
                                           className={`w-3 h-3 ${
-                                            n <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-700'
+                                            n <= fb.rating ? 'fill-amber-400 text-amber-400' : 'text-zinc-700'
                                           }`}
                                         />
                                       ))}
                                     </div>
-                                    <Quote className="w-3.5 h-3.5 text-indigo-400/50 shrink-0" />
+                                    <Quote className="w-3 h-3 text-zinc-600 shrink-0" />
                                   </div>
 
-                                  <p className="text-[11px] text-slate-200 leading-relaxed font-normal break-words">
+                                  <p className="text-[11.5px] text-zinc-300 leading-relaxed font-normal break-words">
                                     &ldquo;{fb.message}&rdquo;
                                   </p>
                                 </div>
 
-                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/5 text-[10px] min-w-0">
+                                <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/[0.05] text-[10.5px] min-w-0">
                                   <div className="min-w-0 flex-1 flex items-center gap-1.5 flex-wrap">
-                                    <span className="font-bold text-white truncate max-w-[130px]">
+                                    <span className="font-medium text-zinc-100 truncate max-w-[130px]">
                                       {fb.authorName}
                                     </span>
                                     {fb.userPlanLabel && (
-                                      <span className="text-emerald-400 font-semibold text-[9.5px] shrink-0">
-                                        • {fb.userPlanLabel}
+                                      <span className="text-zinc-500 font-normal text-[10px] shrink-0">
+                                        · {fb.userPlanLabel}
                                       </span>
                                     )}
                                   </div>
                                   {formattedMonth && (
-                                    <span className="text-slate-500 font-mono text-[9.5px] shrink-0">
+                                    <span className="text-zinc-500 font-mono text-[10px] shrink-0">
                                       {formattedMonth}
                                     </span>
                                   )}
@@ -1022,10 +1016,10 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                             <button
                               type="button"
                               onClick={() => setShowAllFeedbacks((prev) => !prev)}
-                              className="text-[10.5px] font-bold text-amber-400 hover:text-amber-300 cursor-pointer bg-transparent border-none transition-colors"
+                              className="text-[11.5px] font-medium text-zinc-400 hover:text-zinc-100 cursor-pointer bg-transparent border-none transition-colors"
                             >
                               {showAllFeedbacks
-                                ? 'Mostrar menos avaliações'
+                                ? 'Mostrar menos'
                                 : `Ver todas as ${approvedFeedbacks.length} avaliações`}
                             </button>
                           </div>
@@ -1034,186 +1028,177 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     );
                   })()}
 
-                  {/* Trust Badge */}
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-white/5 text-[10px] text-slate-500 font-bold uppercase tracking-wider">
+                  {/* Trust Footer */}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-3 border-t border-white/[0.06] text-[11px] text-zinc-500 font-medium">
                     <span>{t('acessoCorporativoCompleto')}</span>
-                    <span className="flex items-center gap-1.5 text-emerald-400">
+                    <span className="flex items-center gap-1.5 text-zinc-400">
                       <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" /> {t('pagamentoProtegido')}
                     </span>
                   </div>
                 </div>
               )}
 
-              {/* Login Column: On mobile order-2 (or single view), on desktop lg:order-2 (right column) */}
-              <div className={showPitch ? "lg:col-span-5 order-2 w-full min-w-0" : "w-full min-w-0"}>
-                <div className="p-4 sm:p-6 lg:p-7 rounded-3xl bg-[#090e1b] border border-white/5 shadow-2xl relative">
-                  <div className="absolute top-4 right-4 text-emerald-400 animate-pulse">
-                    <Sparkles className="w-4 h-4" />
+              {/* Login Column */}
+              <div className={showPitch ? 'lg:col-span-5 order-2 w-full min-w-0' : 'w-full min-w-0'}>
+                <div className="p-5 sm:p-6 lg:p-7 rounded-2xl bg-[#111114] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04),0_24px_48px_-24px_rgba(0,0,0,0.8)] relative">
+                  <div className="mb-6">
+                    <h2 className="font-display font-semibold text-2xl text-zinc-100 tracking-tight">
+                      {isResetMode ? t('recuperarSenha') : t('acesseSuaConta')}
+                    </h2>
+                    <p className="text-[13px] text-zinc-400 mt-1 font-normal leading-relaxed">
+                      {isResetMode
+                        ? t('insiraEmailRecuperacao')
+                        : t('digiteDadosSeguranca')}
+                    </p>
                   </div>
 
-                {/* Compact brand marker */}
-                <div className="text-center mb-6">
-                  <h2 className="font-display font-black text-2xl md:text-3xl text-white tracking-tight">
-                    {isResetMode ? t('recuperarSenha') : t('acesseSuaConta')}
-                  </h2>
-                  <p className="text-xs text-slate-400 mt-1.5 font-light leading-relaxed">
-                    {isResetMode 
-                      ? t('insiraEmailRecuperacao') 
-                      : t('digiteDadosSeguranca')}
-                  </p>
-                </div>
-
-                {/* Custom Error Alert */}
-                <AnimatePresence>
-                  {errorAlert && (
-                    <motion.div
-                      key={shakeTrigger}
-                      initial={{ opacity: 0, y: -12, scale: 0.95 }}
-                      animate={{ 
-                        opacity: 1, 
-                        y: 0, 
-                        scale: 1,
-                        x: [0, -12, 12, -10, 10, -5, 5, 0]
-                      }}
-                      exit={{ opacity: 0, scale: 0.95, y: -10 }}
-                      transition={{ 
-                        type: 'spring', 
-                        duration: 0.4,
-                        x: { duration: 0.45, ease: 'easeInOut' }
-                      }}
-                      className="mb-5 p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-300 flex items-start gap-3 relative overflow-hidden"
-                    >
-                      <div className="w-5 h-5 rounded-lg bg-rose-500/20 flex items-center justify-center shrink-0 text-rose-400 mt-0.5 animate-pulse">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                      </div>
-                      <div className="flex-1 text-[11px] leading-relaxed pr-5 font-semibold">
-                        <span className="font-extrabold text-rose-200 block mb-0.5 uppercase tracking-wide text-[8.5px]">{t('erroLogin')}</span>
-                        {errorAlert}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setErrorAlert(null)}
-                        className="absolute top-3 right-3 text-rose-400/50 hover:text-rose-200 transition-colors p-1 rounded-lg hover:bg-rose-500/15 cursor-pointer"
+                  {/* Custom Error Alert */}
+                  <AnimatePresence>
+                    {errorAlert && (
+                      <motion.div
+                        key={shakeTrigger}
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{
+                          opacity: 1,
+                          y: 0,
+                          x: [0, -8, 8, -6, 6, -3, 3, 0]
+                        }}
+                        exit={{ opacity: 0, y: -6 }}
+                        transition={{
+                          duration: 0.25,
+                          x: { duration: 0.35, ease: 'easeInOut' }
+                        }}
+                        className="mb-4 p-3.5 rounded-xl bg-rose-500/[0.08] border border-rose-500/20 text-rose-300 flex items-start gap-2.5 relative"
                       >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                {/* Login Form */}
-                <form onSubmit={handleEmailAuth} className="space-y-4">
-                  <div>
-                    <label className="block text-[10.5px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">{t('emailCredenciado')}</label>
-                    <div className="relative">
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-500" />
-                      <input 
-                        id="auth-email-input"
-                        type="email" 
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="exemplo@financaspro.com"
-                        required
-                        className="w-full bg-slate-950/70 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10 text-slate-100 placeholder-slate-500 text-[13px] pl-11 pr-4 py-3 rounded-xl transition-all"
-                      />
-                    </div>
-                  </div>
-
-                  {!isResetMode && (
-                    <div>
-                      <div className="flex justify-between items-center mb-1.5">
-                        <label className="block text-[10.5px] font-bold text-slate-400 uppercase tracking-wider">{t('senhaProvisoria')}</label>
-                        <button 
-                          type="button" 
-                          onClick={() => setIsResetMode(true)}
-                          className="text-[10px] text-indigo-400 hover:text-indigo-300 font-bold"
-                        >
-                          {t('esqueceuSenha')}
-                        </button>
-                      </div>
-                      <div className="relative">
-                        <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-500" />
-                        <input 
-                          id="auth-password-input"
-                          type={showPassword ? "text" : "password"} 
-                          value={password}
-                          onChange={(e) => setPassword(e.target.value)}
-                          placeholder="••••••••"
-                          required={!isResetMode}
-                          className="w-full bg-slate-950/70 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10 text-slate-100 placeholder-slate-500 text-[13px] pl-11 pr-11 py-3 rounded-xl transition-all"
-                        />
+                        <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                        <div className="flex-1 text-xs leading-relaxed pr-5">
+                          <span className="font-medium text-rose-200 block mb-0.5">{t('erroLogin')}</span>
+                          <span className="text-rose-300/90">{errorAlert}</span>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1.5 rounded-lg hover:bg-white/5 flex items-center justify-center cursor-pointer z-10"
-                          title={showPassword ? "Ocultar senha" : "Ver senha"}
+                          onClick={() => setErrorAlert(null)}
+                          className="absolute top-2.5 right-2.5 text-rose-400/60 hover:text-rose-200 transition-colors p-1 rounded-md cursor-pointer"
                         >
-                          {showPassword ? (
-                            <EyeOff className="w-4.5 h-4.5" />
-                          ) : (
-                            <Eye className="w-4.5 h-4.5" />
-                          )}
+                          <X className="w-3.5 h-3.5" />
                         </button>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Login Form */}
+                  <form onSubmit={handleEmailAuth} className="space-y-4">
+                    <div>
+                      <label className="block text-[12px] font-medium text-zinc-300 mb-1.5">{t('emailCredenciado')}</label>
+                      <div className="relative">
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                        <input
+                          id="auth-email-input"
+                          type="email"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="nome@email.com"
+                          required
+                          className="w-full bg-[#0c0c0f] border border-white/[0.09] focus:border-zinc-400 focus:outline-none text-zinc-100 placeholder-zinc-500 text-[13.5px] pl-10 pr-4 py-2.5 rounded-lg transition-colors"
+                        />
                       </div>
                     </div>
-                  )}
 
-                  {/* Submission Trigger */}
-                  <button 
-                    id="auth-submit-btn"
-                    type="submit"
-                    disabled={loading}
-                    className="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-500 hover:to-indigo-600 text-white font-extrabold py-3.5 px-4 rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-indigo-600/15 active:translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 border-none"
-                  >
-                    {loading ? t('processando') : isResetMode ? t('enviarLink') : t('acessarMeuPainel')}
-                    {!loading && <ArrowRight className="w-4 h-4" />}
-                  </button>
-                </form>
+                    {!isResetMode && (
+                      <div>
+                        <div className="flex justify-between items-center mb-1.5">
+                          <label className="block text-[12px] font-medium text-zinc-300">{t('senhaProvisoria')}</label>
+                          <button
+                            type="button"
+                            onClick={() => setIsResetMode(true)}
+                            className="text-[11.5px] text-zinc-400 hover:text-zinc-100 font-medium transition-colors cursor-pointer"
+                          >
+                            {t('esqueceuSenha')}
+                          </button>
+                        </div>
+                        <div className="relative">
+                          <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                          <input
+                            id="auth-password-input"
+                            type={showPassword ? 'text' : 'password'}
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            placeholder="••••••••"
+                            required={!isResetMode}
+                            className="w-full bg-[#0c0c0f] border border-white/[0.09] focus:border-zinc-400 focus:outline-none text-zinc-100 placeholder-zinc-500 text-[13.5px] pl-10 pr-10 py-2.5 rounded-lg transition-colors"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPassword(!showPassword)}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 transition-colors p-1.5 rounded-md cursor-pointer z-10"
+                            title={showPassword ? 'Ocultar senha' : 'Ver senha'}
+                          >
+                            {showPassword ? (
+                              <EyeOff className="w-4 h-4" />
+                            ) : (
+                              <Eye className="w-4 h-4" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
 
-                <div className="mt-5 text-center space-y-4">
-                  {isResetMode ? (
-                    <button 
-                      type="button"
-                      onClick={() => setIsResetMode(false)}
-                      className="text-xs text-slate-455 hover:text-white transition-colors font-bold bg-transparent border-none cursor-pointer"
+                    {/* Submission Trigger: High-contrast monochrome */}
+                    <button
+                      id="auth-submit-btn"
+                      type="submit"
+                      disabled={loading}
+                      className="w-full bg-zinc-100 hover:bg-white text-zinc-950 font-semibold py-2.5 px-4 rounded-lg text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 border-none btn-mono-light"
                     >
-                      {t('voltarAcessoDireto')}
+                      {loading ? t('processando') : isResetMode ? t('enviarLink') : t('acessarMeuPainel')}
+                      {!loading && <ArrowRight className="w-4 h-4" />}
                     </button>
-                  ) : (
-                    <div className="pt-5 border-t border-white/5 space-y-3">
-                      <p className="text-xs text-slate-400 leading-normal font-semibold">
-                        {t('aindaNaoPossuiAssinatura')}
-                      </p>
+                  </form>
 
-                      <button 
+                  <div className="mt-5 text-center space-y-3">
+                    {isResetMode ? (
+                      <button
                         type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleMercadoPagoCheckout();
-                        }}
-                        className="w-full bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-500 hover:to-emerald-600 text-white font-extrabold py-3.5 px-4 rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/15 active:translate-y-0.5 transition-all flex items-center justify-center gap-2 cursor-pointer border-none"
+                        onClick={() => setIsResetMode(false)}
+                        className="text-xs text-zinc-400 hover:text-zinc-100 transition-colors font-medium bg-transparent border-none cursor-pointer"
                       >
-                        {t('queroAssinar')}
-                        <ArrowRight className="w-4 h-4" />
+                        {t('voltarAcessoDireto')}
                       </button>
+                    ) : (
+                      <div className="pt-5 border-t border-white/[0.07] space-y-2.5">
+                        <p className="text-[12px] text-zinc-500 font-normal">
+                          {t('aindaNaoPossuiAssinatura')}
+                        </p>
 
-                      <button 
-                        type="button"
-                        onClick={() => {
-                          setIsCadastroMode(true);
-                          setIsTrialSignUp(true);
-                          setTokenVerified(true);
-                          setToken(`trial_${Date.now()}`);
-                          setErrorAlert(null);
-                        }}
-                        className="w-full bg-slate-900 hover:bg-slate-850 border border-white/10 hover:border-white/20 text-slate-300 hover:text-white font-extrabold py-3.5 px-4 rounded-xl text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        {t('criarContaTeste')}
-                      </button>
-                    </div>
-                  )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleMercadoPagoCheckout();
+                          }}
+                          className="w-full bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-lg text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer border-none"
+                        >
+                          {t('queroAssinar')}
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsCadastroMode(true);
+                            setIsTrialSignUp(true);
+                            setTokenVerified(true);
+                            setToken(`trial_${Date.now()}`);
+                            setErrorAlert(null);
+                          }}
+                          className="w-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-zinc-200 hover:text-white font-medium py-2.5 px-4 rounded-lg text-[13px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                        >
+                          {t('criarContaTeste')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
               </div>
               </div>
 
@@ -1226,22 +1211,22 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                   <button
                     type="button"
                     onClick={() => setShowPitch(true)}
-                    className="w-full p-3.5 rounded-2xl bg-[#090e1b]/95 border border-amber-500/25 hover:border-amber-400/50 transition-all flex items-center justify-between gap-3 text-left cursor-pointer shadow-lg"
+                    className="w-full p-3.5 rounded-xl bg-[#111114] border border-white/[0.08] hover:border-white/[0.16] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-8 h-8 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center shrink-0">
-                        <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                      <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/[0.08] flex items-center justify-center shrink-0">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                       </div>
                       <div className="min-w-0">
-                        <span className="text-xs font-bold text-white block truncate">
-                          Nota {avgScore.toFixed(1)}/5 • {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação real' : 'avaliações reais'}
+                        <span className="text-[12.5px] font-medium text-zinc-100 block truncate tabular-nums">
+                          {avgScore.toFixed(1)}/5 · {approvedFeedbacks.length} {approvedFeedbacks.length === 1 ? 'avaliação verificada' : 'avaliações verificadas'}
                         </span>
-                        <span className="text-[10.5px] text-amber-300 font-semibold block truncate">
-                          Clique para ver o que é o sistema e os feedbacks
+                        <span className="text-[11px] text-zinc-400 font-normal block truncate">
+                          Ver detalhes do sistema e avaliações
                         </span>
                       </div>
                     </div>
-                    <ArrowRight className="w-4 h-4 text-amber-400 shrink-0" />
+                    <ArrowRight className="w-4 h-4 text-zinc-500 shrink-0" />
                   </button>
                 );
               })()}
@@ -1256,41 +1241,41 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="fixed inset-0 bg-slate-950/80 backdrop-blur-md"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             onClick={() => setIsGmailPromptOpen(false)}
           />
-          
+
           <motion.div
-            initial={{ scale: 0.95, y: 20 }}
+            initial={{ scale: 0.96, y: 12 }}
             animate={{ scale: 1, y: 0 }}
-            className="bg-[#0f1524] border border-white/10 w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-10 flex flex-col space-y-4"
+            className="bg-[#111114] border border-white/[0.1] w-full max-w-md rounded-2xl p-6 shadow-2xl relative z-10 flex flex-col space-y-4"
           >
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-2">
               <div>
-                <h4 className="font-display font-black text-sm text-white uppercase tracking-wider mb-1 flex items-center gap-2">
-                  <Mail className="w-4.5 h-4.5 text-emerald-400 animate-pulse" /> {t('identificarGmail')}
+                <h4 className="font-display font-semibold text-base text-zinc-100 mb-1 flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-zinc-400" /> {t('identificarGmail')}
                 </h4>
-                <p className="text-xs text-slate-400 font-light leading-relaxed">
+                <p className="text-xs text-zinc-400 font-normal leading-relaxed">
                   {t('identificarGmailDesc')}
                 </p>
               </div>
               <button
                 onClick={() => setIsGmailPromptOpen(false)}
-                className="p-1 px-2 rounded-lg bg-slate-900 border border-white/10 text-slate-440 hover:text-white text-xs cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 cursor-pointer"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="space-y-3 pt-1">
+            <div className="space-y-2.5 pt-1">
               <div>
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+                <label className="block text-[12px] font-medium text-zinc-300 mb-1.5">
                   {t('seuEmailGmail')}
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 text-slate-500" />
-                  <input 
-                    type="email" 
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+                  <input
+                    type="email"
                     value={promptGmailEmail}
                     onChange={(e) => {
                       setPromptGmailEmail(e.target.value);
@@ -1298,23 +1283,23 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     }}
                     placeholder="seu.email@gmail.com"
                     autoFocus
-                    className="w-full bg-slate-950/70 border border-white/5 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/10 text-slate-100 placeholder-slate-500 text-[13px] pl-11 pr-4 py-3 rounded-xl transition-all font-mono"
+                    className="w-full bg-[#0c0c0f] border border-white/[0.09] focus:border-zinc-400 focus:outline-none text-zinc-100 placeholder-zinc-500 text-[13px] pl-10 pr-4 py-2.5 rounded-lg transition-colors font-mono"
                   />
                 </div>
               </div>
 
               {gmailError && (
-                <p className="text-rose-400 text-[11px] font-semibold flex items-center gap-1">
-                  ⚠️ {gmailError}
+                <p className="text-rose-400 text-[11.5px] font-medium flex items-center gap-1.5">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" /> {gmailError}
                 </p>
               )}
             </div>
 
-            <div className="flex gap-3 pt-2 text-center text-xs">
+            <div className="flex gap-2.5 pt-2 text-center text-xs">
               <button
                 type="button"
                 onClick={() => setIsGmailPromptOpen(false)}
-                className="flex-1 py-3 rounded-xl bg-slate-900 hover:bg-slate-850 border border-white/15 text-slate-450 font-bold text-[11px] uppercase tracking-wider transition-colors cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-zinc-300 font-medium transition-colors cursor-pointer"
               >
                 {t('cancelar')}
               </button>
@@ -1330,12 +1315,12 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                     setGmailError('É obrigatório que o e-mail informado seja do domínio @gmail.com.');
                     return;
                   }
-                  
+
                   const finalUrl = `${pendingWhatsappUrl}%20-%20Email:%20${encodeURIComponent(clean)}`;
                   window.open(finalUrl, '_blank');
                   setIsGmailPromptOpen(false);
                 }}
-                className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3.5 px-4 rounded-xl text-[11px] uppercase tracking-wider shadow-lg shadow-emerald-500/15 transition-all cursor-pointer"
+                className="flex-1 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-lg transition-colors cursor-pointer border-none"
               >
                 {t('prosseguirZap')}
               </button>
@@ -1349,76 +1334,67 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-45"
+            className="fixed inset-0 bg-black/75 backdrop-blur-sm z-45"
             onClick={() => setShowPaymentInfoModal(false)}
           />
-          
+
           <motion.div
-            initial={{ scale: 0.95, y: 20 }}
+            initial={{ scale: 0.96, y: 12 }}
             animate={{ scale: 1, y: 0 }}
-            className="bg-[#0f1524] border border-emerald-500/20 w-full max-w-md rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-3 sm:space-y-4 text-left max-h-[92dvh] overflow-y-auto overscroll-y-contain"
+            className="bg-[#111114] border border-white/[0.1] w-full max-w-md rounded-2xl p-5 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-4 text-left max-h-[92dvh] overflow-y-auto overscroll-y-contain"
           >
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                  <Sparkles className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-emerald-400" />
-                </div>
-                <div className="min-w-0">
-                  <h4 className="font-display font-black text-sm sm:text-base text-white tracking-tight leading-snug">
-                    Planos de Acesso Premium
-                  </h4>
-                  <p className="text-[10px] text-emerald-400 font-bold uppercase tracking-wider">
-                    Escolha o plano ideal para liberar seu acesso
-                  </p>
-                </div>
+              <div className="min-w-0">
+                <h4 className="font-display font-semibold text-base text-zinc-100 tracking-tight leading-snug">
+                  Planos de acesso
+                </h4>
+                <p className="text-xs text-zinc-400 font-normal mt-0.5">
+                  Escolha o período para liberar seu acesso completo
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowPaymentInfoModal(false)}
-                className="p-1.5 px-2.5 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-white text-xs cursor-pointer transition-colors shrink-0"
+                className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 cursor-pointer transition-colors shrink-0"
               >
-                ✕
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <p className="text-[11px] sm:text-xs text-slate-300 leading-relaxed font-medium">
-              Selecione o plano desejado para liberar ou renovar seu acesso completo ao FinançasPro sem interrupções:
-            </p>
-
             {/* Plan Cards */}
-            <div className="space-y-2.5 sm:space-y-3 pt-0.5">
+            <div className="space-y-2.5">
               {/* Plano 1 Mês: R$ 11,99 */}
               <button
                 type="button"
                 onClick={() => setSelectedPaymentPlan('1_month')}
-                className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                className={`w-full p-3.5 rounded-xl border text-left transition-colors cursor-pointer relative ${
                   selectedPaymentPlan === '1_month'
-                    ? 'bg-emerald-500/10 border-emerald-500/60 shadow-lg shadow-emerald-500/10'
-                    : 'bg-slate-950/60 border-white/10 hover:border-emerald-500/30'
+                    ? 'bg-white/[0.06] border-zinc-200'
+                    : 'bg-[#0c0c0f] border-white/[0.08] hover:border-white/[0.18]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                       selectedPaymentPlan === '1_month'
-                        ? 'border-emerald-500 bg-emerald-500'
-                        : 'border-slate-600 bg-transparent'
+                        ? 'border-zinc-100 bg-zinc-100'
+                        : 'border-zinc-600 bg-transparent'
                     }`}>
-                      {selectedPaymentPlan === '1_month' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                      {selectedPaymentPlan === '1_month' && <div className="w-1.5 h-1.5 rounded-full bg-zinc-950" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-xs sm:text-sm text-white">Plano 1 Mês</span>
-                        <span className="text-[9px] bg-slate-800 text-slate-300 font-bold px-2 py-0.5 rounded-full border border-white/10 shrink-0">30 Dias</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-sm text-zinc-100">1 Mês</span>
+                        <span className="text-[10.5px] text-zinc-400 font-normal">30 dias</span>
                       </div>
-                      <p className="text-[10.5px] sm:text-[11px] text-slate-300 mt-0.5">
-                        Acesso Premium por 30 dias
+                      <p className="text-[11.5px] text-zinc-500 mt-0.5">
+                        Acesso completo ao FinançasPro
                       </p>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-base sm:text-lg font-black text-emerald-400">R$ 11,99</span>
-                    <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-semibold block">/ 1 mês</span>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="text-base font-semibold text-zinc-100">R$ 11,99</span>
+                    <span className="text-[10.5px] text-zinc-500 block">/ mês</span>
                   </div>
                 </div>
               </button>
@@ -1427,34 +1403,34 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               <button
                 type="button"
                 onClick={() => setSelectedPaymentPlan('3_months')}
-                className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative ${
+                className={`w-full p-3.5 rounded-xl border text-left transition-colors cursor-pointer relative ${
                   selectedPaymentPlan === '3_months'
-                    ? 'bg-sky-500/10 border-sky-500/70 shadow-lg shadow-sky-500/10'
-                    : 'bg-slate-950/60 border-white/10 hover:border-sky-500/30'
+                    ? 'bg-white/[0.06] border-zinc-200'
+                    : 'bg-[#0c0c0f] border-white/[0.08] hover:border-white/[0.18]'
                 }`}
               >
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                       selectedPaymentPlan === '3_months'
-                        ? 'border-sky-400 bg-sky-400'
-                        : 'border-slate-600 bg-transparent'
+                        ? 'border-zinc-100 bg-zinc-100'
+                        : 'border-zinc-600 bg-transparent'
                     }`}>
-                      {selectedPaymentPlan === '3_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                      {selectedPaymentPlan === '3_months' && <div className="w-1.5 h-1.5 rounded-full bg-zinc-950" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-xs sm:text-sm text-white">Plano 3 Meses</span>
-                        <span className="text-[9px] bg-sky-500/20 text-sky-300 font-bold px-2 py-0.5 rounded-full border border-sky-500/30 shrink-0">90 Dias</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-sm text-zinc-100">3 Meses</span>
+                        <span className="text-[10.5px] text-zinc-400 font-normal">90 dias</span>
                       </div>
-                      <p className="text-[10.5px] sm:text-[11px] text-slate-300 mt-0.5">
-                        Acesso Premium por 90 dias (3 meses)
+                      <p className="text-[11.5px] text-zinc-500 mt-0.5">
+                        Acesso completo por 3 meses
                       </p>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-base sm:text-lg font-black text-sky-400">R$ 35,97</span>
-                    <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-semibold block">/ 3 meses</span>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="text-base font-semibold text-zinc-100">R$ 35,97</span>
+                    <span className="text-[10.5px] text-zinc-500 block">/ 3 meses</span>
                   </div>
                 </div>
               </button>
@@ -1463,59 +1439,57 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
               <button
                 type="button"
                 onClick={() => setSelectedPaymentPlan('6_months')}
-                className={`w-full p-3 sm:p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative mt-1 ${
+                className={`w-full p-3.5 rounded-xl border text-left transition-colors cursor-pointer relative ${
                   selectedPaymentPlan === '6_months'
-                    ? 'bg-amber-500/10 border-amber-500/70 shadow-lg shadow-amber-500/10'
-                    : 'bg-slate-950/60 border-white/10 hover:border-amber-500/30'
+                    ? 'bg-white/[0.06] border-emerald-400/80'
+                    : 'bg-[#0c0c0f] border-white/[0.08] hover:border-white/[0.18]'
                 }`}
               >
-                <div className="absolute -top-2.5 right-3 sm:right-4 bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 text-[8.5px] sm:text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shadow-md">
-                  🔥 Promocional
-                </div>
-
-                <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <div className={`w-4 h-4 rounded-full border mt-0.5 flex items-center justify-center transition-colors shrink-0 ${
+                <div className="flex items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                       selectedPaymentPlan === '6_months'
-                        ? 'border-amber-400 bg-amber-400'
-                        : 'border-slate-600 bg-transparent'
+                        ? 'border-emerald-400 bg-emerald-400'
+                        : 'border-zinc-600 bg-transparent'
                     }`}>
-                      {selectedPaymentPlan === '6_months' && <div className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                      {selectedPaymentPlan === '6_months' && <div className="w-1.5 h-1.5 rounded-full bg-zinc-950" />}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-xs sm:text-sm text-white">Plano 6 Meses</span>
-                        <span className="text-[9px] bg-amber-500/20 text-amber-300 font-bold px-2 py-0.5 rounded-full border border-amber-500/30 shrink-0">180 Dias</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-sm text-zinc-100">6 Meses</span>
+                        <span className="text-[10px] bg-emerald-500/15 text-emerald-400 font-medium px-1.5 py-0.5 rounded border border-emerald-500/25 shrink-0">
+                          Promocional
+                        </span>
                       </div>
-                      <p className="text-[10.5px] sm:text-[11px] text-slate-300 mt-0.5">
-                        Acesso Premium por 180 dias (6 meses)
+                      <p className="text-[11.5px] text-zinc-500 mt-0.5">
+                        Acesso completo por 180 dias
                       </p>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-base sm:text-lg font-black text-amber-400">R$ 71,94</span>
-                    <span className="text-[9.5px] sm:text-[10px] text-slate-400 font-semibold block">/ 6 meses</span>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <span className="text-base font-semibold text-zinc-100">R$ 71,94</span>
+                    <span className="text-[10.5px] text-zinc-500 block">/ 6 meses</span>
                   </div>
                 </div>
               </button>
             </div>
 
-            <div className="space-y-1 pt-0.5">
-              <div className="flex items-center gap-2 text-[10.5px] text-slate-200">
+            <div className="space-y-1.5 pt-1 text-[11.5px] text-zinc-400">
+              <div className="flex items-center gap-2">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Acesso imediato e completo liberado automaticamente</span>
+                <span>Liberação imediata após confirmação</span>
               </div>
-              <div className="flex items-center gap-2 text-[10.5px] text-slate-200">
+              <div className="flex items-center gap-2">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>Pagamento 100% seguro via Mercado Pago (Pix, Cartão ou Boleto)</span>
+                <span>Pagamento seguro via Mercado Pago (Pix, Cartão ou Boleto)</span>
               </div>
             </div>
 
-            <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-2.5 text-center text-xs pt-1">
+            <div className="flex flex-col-reverse sm:flex-row gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowPaymentInfoModal(false)}
-                className="w-full sm:w-auto sm:px-5 py-2.5 sm:py-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-white/10 text-slate-300 font-bold uppercase tracking-wider transition-colors cursor-pointer text-[10.5px]"
+                className="w-full sm:w-auto sm:px-5 py-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] text-zinc-300 font-medium transition-colors cursor-pointer text-[12.5px]"
               >
                 {t('voltar')}
               </button>
@@ -1523,22 +1497,16 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 type="button"
                 disabled={checkoutLoading}
                 onClick={() => confirmMercadoPagoCheckout(selectedPaymentPlan)}
-                className={`w-full sm:flex-1 font-black py-3 px-3 rounded-xl uppercase tracking-wider shadow-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer border-none text-[10.5px] disabled:opacity-60 disabled:cursor-not-allowed ${
-                  selectedPaymentPlan === '6_months'
-                    ? 'bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-300 hover:to-orange-300 shadow-amber-500/25 text-slate-950'
-                    : selectedPaymentPlan === '3_months'
-                      ? 'bg-gradient-to-r from-sky-400 to-cyan-400 hover:from-sky-300 hover:to-cyan-300 shadow-sky-500/25 text-slate-950'
-                      : 'bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-400 hover:to-teal-300 shadow-emerald-500/25 text-slate-950'
-                }`}
+                className="w-full sm:flex-1 bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold py-2.5 px-4 rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer border-none text-[12.5px] disabled:opacity-60 disabled:cursor-not-allowed tabular-nums"
               >
                 <span>
                   {checkoutLoading
-                    ? "Carregando..."
+                    ? 'Carregando...'
                     : selectedPaymentPlan === '6_months'
-                      ? "Ir para Pagamento • R$ 71,94 (6 Meses)"
+                      ? 'Ir para pagamento · R$ 71,94'
                       : selectedPaymentPlan === '3_months'
-                        ? "Ir para Pagamento • R$ 35,97 (3 Meses)"
-                        : "Ir para Pagamento • R$ 11,99 (1 Mês)"}
+                        ? 'Ir para pagamento · R$ 35,97'
+                        : 'Ir para pagamento · R$ 11,99'}
                 </span>
                 <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
@@ -1547,12 +1515,12 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
         </div>
       )}
 
-      {/* Floating high-converting footer credit note */}
-      <div className="mt-4 pb-2 shrink-0 text-center select-none text-[10px] text-slate-500 hover:text-slate-400 uppercase tracking-widest font-black transition-all">
-        BJC DESENVOLVIMENTOS • FINANÇASPRO premium
+      {/* Subtle footer credit note */}
+      <div className="mt-5 pb-2 shrink-0 text-center select-none text-[11px] text-zinc-600 font-medium">
+        BJC Desenvolvimentos · FinançasPro
       </div>
 
-      {/* Sleek Unobtrusive Floating PWA Install Button (Login & O que é o sistema) */}
+      {/* Minimalist Floating PWA Install Button */}
       <AnimatePresence>
         {!isPWAInstalled &&
           !isInstallFabDismissed &&
@@ -1560,11 +1528,11 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
           !isGmailPromptOpen &&
           !isPWAInstallGuideOpen && (
             <motion.div
-              initial={{ opacity: 0, y: 18, scale: 0.92 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 14, scale: 0.92 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 24, delay: 0.2 }}
-              className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center rounded-2xl bg-[#0c1324]/92 backdrop-blur-xl border border-emerald-500/35 hover:border-emerald-400/65 shadow-[0_12px_32px_rgba(0,0,0,0.55),0_0_20px_rgba(16,185,129,0.12)] transition-colors"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              transition={{ duration: 0.2 }}
+              className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center rounded-xl bg-[#111114]/95 backdrop-blur-md border border-white/[0.12] hover:border-white/[0.2] shadow-[0_12px_28px_rgba(0,0,0,0.55)] transition-colors"
             >
               <button
                 type="button"
@@ -1572,14 +1540,14 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 className="flex items-center gap-2.5 pl-2 pr-2.5 py-1.5 text-left cursor-pointer bg-transparent border-none group"
                 title="Instalar FinançasPro como aplicativo"
               >
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-400 text-slate-950 flex items-center justify-center shadow-md shadow-emerald-500/25 shrink-0 group-hover:scale-105 transition-transform">
-                  <Download className="w-4 h-4 stroke-[2.5]" />
+                <div className="w-7 h-7 rounded-lg bg-zinc-100 text-zinc-950 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105 btn-mono-light">
+                  <Download className="w-3.5 h-3.5 stroke-[2.25]" />
                 </div>
                 <div className="leading-tight">
-                  <span className="block text-[11.5px] font-display font-black text-white tracking-tight">
-                    Instalar App
+                  <span className="block text-[11.5px] font-medium text-zinc-100">
+                    Instalar app
                   </span>
-                  <span className="block text-[9.5px] font-bold text-emerald-400/95">
+                  <span className="block text-[10px] font-normal text-zinc-400">
                     {isPWAInstallable ? 'Instalação rápida' : 'Adicionar atalho'}
                   </span>
                 </div>
@@ -1589,7 +1557,7 @@ export default function AuthScreen({ onSuccess, showToast }: AuthScreenProps) {
                 type="button"
                 onClick={() => setIsInstallFabDismissed(true)}
                 aria-label="Ocultar botão de instalação"
-                className="pr-2 pl-1.5 py-2 text-slate-500 hover:text-slate-200 border-l border-white/10 transition-colors cursor-pointer bg-transparent"
+                className="pr-2 pl-1.5 py-2 text-zinc-500 hover:text-zinc-200 border-l border-white/[0.08] transition-colors cursor-pointer bg-transparent"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

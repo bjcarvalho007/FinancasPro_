@@ -1996,7 +1996,7 @@ export default function AdminPanel({
               <div className={`shrink-0 border-b px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 ${
                 currentTheme === 'light'
                   ? 'bg-white border-slate-200'
-                  : 'bg-[#0b101d] border-white/10'
+                  : 'bg-[#0d0d10] border-white/[0.08]'
               }`}>
                 <div className="flex items-center gap-3 min-w-0">
                   <button

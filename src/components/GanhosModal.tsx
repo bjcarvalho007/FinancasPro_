@@ -224,7 +224,7 @@ export default function GanhosModal({
           className={`relative z-10 w-full max-w-4xl max-h-[92vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden transition-colors ${
             isLight
               ? 'bg-white border-slate-200 text-slate-800'
-              : 'bg-[#0b101d] border-white/10 text-slate-100'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100'
           }`}
         >
           {/* Top Banner / Header with Total Summary */}

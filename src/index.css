@@ -2,23 +2,34 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Plus Jakarta Sans', sans-serif;
+  --font-sans: 'Inter', 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: 'Inter', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-  
-  --radius-xl: 24px;
-  --radius-2xl: 32px;
+
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
 }
 
-/* Base Typography: Natural Weight Hierarchy */
+/* Base Typography: Clean Neutral Rendering */
 body, html {
   font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+:root {
+  --bg-canvas: #09090b;
+  --bg-surface: #111114;
+  --bg-elevated: #18181b;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #f4f4f5;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
 }
 
 /* ==========================================================================
-   LIGHT THEME DESIGN SYSTEM: HIGH CONTRAST, GORGEOUS ELEVATION & SHARP LEGIBILITY
-   Mantém o Dark Mode intacto e transforma o Light Mode em uma interface premium,
-   límpida e com contraste estrito para todas as letras e cores do sistema.
+   LIGHT THEME DESIGN SYSTEM: ARCHITECTURAL OFF-WHITE & HIGH CONTRAST
    ========================================================================== */
 
 .theme-light,
@@ -26,8 +37,15 @@ body, html {
 [data-theme="light"],
 html.theme-light {
   color-scheme: light;
-  background-color: #f8fafc;
-  color: #0f172a;
+  --bg-canvas: #f7f7f8;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f4f4f5;
+  --border-hairline: #e4e4e7;
+  --text-primary: #09090b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  background-color: #f7f7f8;
+  color: #09090b;
 }
 
 /* Typography Hierarchy in Light Mode */
@@ -37,7 +55,7 @@ html.theme-light {
 .theme-light h4,
 .theme-light h5,
 .theme-light h6 {
-  color: #0f172a;
+  color: #09090b;
 }
 
 /* Base text on surfaces */
@@ -46,27 +64,32 @@ html.theme-light {
 .theme-light .text-slate-300,
 .theme-light .text-gray-100,
 .theme-light .text-gray-200,
-.theme-light .text-gray-300 {
-  color: #1e293b !important; /* slate-800: máxima legibilidade */
+.theme-light .text-gray-300,
+.theme-light .text-zinc-100,
+.theme-light .text-zinc-200,
+.theme-light .text-zinc-300 {
+  color: #18181b !important;
 }
 
 /* Secondary descriptions, subtitles and labels */
 .theme-light .text-slate-400,
 .theme-light .text-slate-450,
-.theme-light .text-gray-400 {
-  color: #475569 !important; /* slate-600: contraste acima de 5.8:1 no fundo claro (WCAG AAA) */
+.theme-light .text-gray-400,
+.theme-light .text-zinc-400 {
+  color: #52525b !important;
 }
 
 /* Subtle captions and helpers */
 .theme-light .text-slate-500,
 .theme-light .text-slate-505,
-.theme-light .text-gray-500 {
-  color: #64748b !important; /* slate-500: nítido e legível */
+.theme-light .text-gray-500,
+.theme-light .text-zinc-500 {
+  color: #71717a !important;
 }
 
 /* Default headings / strong elements that had text-white */
-.theme-light div:not([class*="bg-indigo-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-slate-9"]):not([class*="bg-slate-8"]):not([class*="bg-black"]):not([class*="bg-gradient-"]) > .text-white,
-.theme-light span:not([class*="bg-indigo-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-slate-9"]):not([class*="bg-slate-8"]):not([class*="bg-black"]):not([class*="bg-gradient-"]).text-white,
+.theme-light div:not([class*="bg-indigo-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-slate-9"]):not([class*="bg-slate-8"]):not([class*="bg-zinc-9"]):not([class*="bg-zinc-8"]):not([class*="bg-black"]):not([class*="bg-gradient-"]) > .text-white,
+.theme-light span:not([class*="bg-indigo-"]):not([class*="bg-emerald-"]):not([class*="bg-rose-"]):not([class*="bg-pink-"]):not([class*="bg-amber-"]):not([class*="bg-slate-9"]):not([class*="bg-slate-8"]):not([class*="bg-zinc-9"]):not([class*="bg-zinc-8"]):not([class*="bg-black"]):not([class*="bg-gradient-"]).text-white,
 .theme-light p.text-white,
 .theme-light h1.text-white,
 .theme-light h2.text-white,
@@ -74,10 +97,10 @@ html.theme-light {
 .theme-light h4.text-white,
 .theme-light h5.text-white,
 .theme-light h6.text-white {
-  color: #0f172a !important; /* slate-900 */
+  color: #09090b !important;
 }
 
-/* CRITICAL: Elementos com fundos sólidos ou gradientes DEVEM SEMPRE manter texto branco puro */
+/* CRITICAL: Elementos com fundos sólidos ou gradientes escuros mantêm texto branco puro */
 .theme-light button[class*="bg-indigo"],
 .theme-light button[class*="bg-emerald"],
 .theme-light button[class*="bg-rose"],
@@ -87,6 +110,9 @@ html.theme-light {
 .theme-light button[class*="bg-slate-900"],
 .theme-light button[class*="bg-slate-850"],
 .theme-light button[class*="bg-slate-800"],
+.theme-light button[class*="bg-zinc-900"],
+.theme-light button[class*="bg-zinc-950"],
+.theme-light button[class*="bg-zinc-800"],
 .theme-light [class*="bg-gradient-to-r"],
 .theme-light .bg-indigo-600,
 .theme-light .bg-indigo-500,
@@ -96,6 +122,8 @@ html.theme-light {
 .theme-light .bg-rose-500,
 .theme-light .bg-amber-600,
 .theme-light .bg-amber-500,
+.theme-light .bg-zinc-900,
+.theme-light .bg-zinc-950,
 .theme-light .badge-solid-white {
   color: #ffffff !important;
 }
@@ -109,57 +137,66 @@ html.theme-light {
 .theme-light button[class*="bg-slate-900"] *,
 .theme-light button[class*="bg-slate-850"] *,
 .theme-light button[class*="bg-slate-800"] *,
+.theme-light button[class*="bg-zinc-900"] *,
+.theme-light button[class*="bg-zinc-950"] *,
+.theme-light button[class*="bg-zinc-800"] *,
 .theme-light [class*="bg-gradient-to-r"] * {
   color: #ffffff !important;
 }
 
-/* Manter cores de acento vivas, ricas e de fácil visualização no modo claro */
+/* Preserve dark text on solid light buttons (e.g. bg-zinc-100 / bg-white) inside light mode */
+.theme-light .btn-mono-light,
+.theme-light .btn-mono-light * {
+  color: #09090b !important;
+}
+
+/* Restrained semantic accent legibility in light mode */
 .theme-light .text-emerald-400,
 .theme-light .text-emerald-450,
 .theme-light .text-emerald-500 {
-  color: #047857 !important; /* emerald-700: verde rico e nítido */
+  color: #047857 !important;
 }
 
 .theme-light .text-rose-400,
 .theme-light .text-rose-450,
 .theme-light .text-rose-500 {
-  color: #be123c !important; /* rose-700: vermelho vivo e nítido */
+  color: #be123c !important;
 }
 
 .theme-light .text-indigo-400,
 .theme-light .text-indigo-300 {
-  color: #4338ca !important; /* indigo-700: azul índigo real */
+  color: #3730a3 !important;
 }
 
 .theme-light .text-amber-400,
 .theme-light .text-amber-500 {
-  color: #b45309 !important; /* amber-700: dourado/âmbar escuro visível */
+  color: #b45309 !important;
 }
 
 .theme-light .text-sky-400,
 .theme-light .text-cyan-400 {
-  color: #0369a1 !important; /* sky-700: ciano visível */
+  color: #0369a1 !important;
 }
 
 .theme-light .text-violet-400,
 .theme-light .text-purple-400 {
-  color: #6d28d9 !important; /* violet-700 */
+  color: #6d28d9 !important;
 }
 
-/* Glass Panels no modo claro viram cartões brancos limpos e elegantes */
+/* Glass Panels in light mode become crisp architectural matte white cards */
 .theme-light .glass-panel,
 [data-theme="light"] .glass-panel {
   background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04), 0 1px 2px -1px rgba(15, 23, 42, 0.04) !important;
-  color: #0f172a !important;
+  border: 1px solid #e4e4e7 !important;
+  box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.04) !important;
+  color: #09090b !important;
 }
 
 .theme-light .glass-panel-light,
 [data-theme="light"] .glass-panel-light {
   background: #ffffff !important;
-  border: 1px solid #e2e8f0 !important;
-  box-shadow: 0 1px 3px 0 rgba(15, 23, 42, 0.04) !important;
+  border: 1px solid #e4e4e7 !important;
+  box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.03) !important;
 }
 
 /* Inputs and Forms in Light Mode */
@@ -171,67 +208,76 @@ html.theme-light {
 
 /* Scrollbars no modo claro */
 .theme-light ::-webkit-scrollbar-track {
-  background: #f1f5f9;
+  background: #f4f4f5;
 }
 .theme-light ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d4d4d8;
   border-radius: 99px;
 }
 .theme-light ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a1a1aa;
 }
 
-/* Custom Scrollbar */
+/* Custom Scrollbar (refined minimal) */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.05);
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 99px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
 }
 
-/* Dark default backdrop styling */
+/* Obsidian dark default backdrop */
 html, body, #root {
   height: 100%;
   max-height: 100dvh;
   overflow: hidden;
   overscroll-behavior: none;
-  font-size: 106.25%; /* 17px default base for better mobile phone readability */
+  font-size: 106.25%;
   -webkit-text-size-adjust: 100%;
 }
 
 @media (min-width: 768px) {
   html, body, #root {
-    font-size: 109.375%; /* 17.5px comfortable base font size for easier PC screen readability */
+    font-size: 106.25%;
   }
 }
 
 body {
-  background: #090e1a;
-  color: #f8fafc;
+  background: #09090b;
+  color: #f4f4f5;
   font-family: var(--font-sans);
 }
 
-/* Glassmorphism overlays */
+/* Matte hairline surfaces (replaces heavy blurred neon glass) */
 .glass-panel {
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(17, 17, 20, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.03);
 }
 
 .glass-panel-light {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid #e4e4e7;
+}
+
+/* Subtle architectural grid background (for pre-login / splash surfaces) */
+.bg-architectural-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
 }
 
 /* Base custom interactive animation */
@@ -240,12 +286,13 @@ body {
   50% { opacity: 0.85; transform: scale(1.01); }
 }
 
+/* Neutralized glow classes -> crisp subtle elevation, zero neon halo */
 .glow-indigo {
-  box-shadow: 0 0 30px rgba(99, 102, 241, 0.15);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .glow-emerald {
-  box-shadow: 0 0 30px rgba(16, 185, 129, 0.15);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 /* Enforce aligned tabular numerals across financial values */

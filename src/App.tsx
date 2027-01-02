@@ -92,7 +92,9 @@ import {
   Trash2,
   Download,
   Share,
-  PlusSquare
+  PlusSquare,
+  Sun,
+  Moon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -4071,43 +4073,43 @@ function MainApp() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 lg:hidden">
         {/* Core card leftover surplus */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-          whileHover={{ scale: 1.015, y: -1 }}
-          whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+          whileTap={{ scale: 0.99 }}
           onClick={handleOpenIncome}
           role="button"
           tabIndex={0}
           aria-label="Abrir entradas e configuração de renda"
-          className={`p-6 rounded-3xl ${
-            theme === 'light' 
-              ? 'bg-gradient-to-br from-[#effaf3] to-white border-[#b7ebd1] text-slate-900 shadow-sm shadow-emerald-100/30 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-200/40' 
-              : 'bg-gradient-to-br from-emerald-950/70 to-teal-950/15 border-emerald-500/30 text-white shadow-xl shadow-black/20 hover:border-emerald-400/60 hover:shadow-2xl hover:shadow-emerald-950/40'
-          } border glow-emerald relative overflow-hidden flex flex-col justify-between cursor-pointer group select-none transition-all duration-200 ring-1 ring-emerald-500/10 hover:ring-emerald-500/30`}
+          className={`p-5 rounded-2xl ${
+            theme === 'light'
+              ? 'bg-white border-zinc-200 text-zinc-900 hover:border-zinc-300 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100 hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+          } border relative overflow-hidden flex flex-col justify-between cursor-pointer group select-none transition-colors duration-150`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-500">
-            <div className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all shadow-xs ${
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span className={`text-[12px] font-medium ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  {t('sobraEstimadaCaixa', 'Saldo disponível')}
+                </span>
+              </div>
+              <h3 className={`font-mono tabular-nums text-[28px] font-semibold ${theme === 'light' ? 'text-zinc-950' : 'text-zinc-50'} tracking-tight leading-none`}>
+                <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
+              </h3>
+            </div>
+            <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
               theme === 'light'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-600'
-                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                ? 'bg-zinc-50 border-zinc-200 text-zinc-500 group-hover:text-zinc-900'
+                : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 group-hover:text-zinc-100'
             }`}>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
-          <div className="pr-10">
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className={`text-[10px] font-bold ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest`}>
-                {t('sobraEstimadaCaixa', 'Saldo disponível')}
-              </span>
-            </div>
-            <h3 className={`font-mono tabular-nums text-3xl font-extrabold ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none mb-2`}>
-              <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
-            </h3>
-          </div>
-          <div className={`text-[11px] ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-400/90'} font-bold tracking-wide mt-4 pt-3 border-t ${theme === 'light' ? 'border-emerald-200/70' : 'border-emerald-500/15'} flex items-center justify-between gap-2`}>
-            <span className="tabular-nums truncate">Total de entrada: {displayCurrency(totalInflowsSum)}</span>
-            <span className="text-[11px] text-emerald-500 font-extrabold inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
+          <div className={`text-[11.5px] ${theme === 'light' ? 'text-zinc-500 border-zinc-100' : 'text-zinc-400 border-white/[0.06]'} font-normal mt-4 pt-3 border-t flex items-center justify-between gap-2`}>
+            <span className="tabular-nums truncate">Entradas: {displayCurrency(totalInflowsSum)}</span>
+            <span className="text-[11.5px] text-emerald-500 font-medium inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
               Ver entradas
               <ChevronRight className="w-3.5 h-3.5" />
             </span>
@@ -4116,43 +4118,43 @@ function MainApp() {
 
         {/* Core card liabilities total */}
         <motion.div
-          initial={{ opacity: 0, y: 10 }}
+          initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.18, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-          whileHover={{ scale: 1.015, y: -1 }}
-          whileTap={{ scale: 0.98 }}
+          transition={{ duration: 0.16, delay: 0.03, ease: [0.16, 1, 0.3, 1] }}
+          whileTap={{ scale: 0.99 }}
           onClick={() => setIsPendingDebtListOpen(true)}
           role="button"
           tabIndex={0}
           aria-label="Abrir lista de contas pendentes a pagar"
-          className={`p-6 rounded-3xl ${
-            theme === 'light' 
-              ? 'bg-white border-slate-200 shadow-sm shadow-slate-100/30 text-slate-900 hover:border-rose-400 hover:shadow-lg hover:shadow-rose-100/40' 
-              : 'bg-slate-950/40 border-white/5 text-white shadow-xl hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/40'
-          } border flex flex-col justify-between cursor-pointer group select-none transition-all duration-200 relative overflow-hidden ring-1 ring-rose-500/10 hover:ring-rose-500/30`}
+          className={`p-5 rounded-2xl ${
+            theme === 'light'
+              ? 'bg-white border-zinc-200 text-zinc-900 hover:border-zinc-300 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100 hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+          } border flex flex-col justify-between cursor-pointer group select-none transition-colors duration-150 relative overflow-hidden`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-500">
-            <div className={`w-8 h-8 rounded-xl border flex items-center justify-center transition-all shadow-xs ${
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 mb-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                <span className={`text-[12px] font-medium ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  {t('totalPagarPendente', 'Total a Pagar Pendente')}
+                </span>
+              </div>
+              <h3 className={`font-mono tabular-nums text-[28px] font-semibold ${theme === 'light' ? 'text-rose-700' : 'text-rose-400'} tracking-tight leading-none`}>
+                <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
+              </h3>
+            </div>
+            <div className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
               theme === 'light'
-                ? 'bg-rose-50 border-rose-200 text-rose-600'
-                : 'bg-rose-500/15 border-rose-500/30 text-rose-400'
+                ? 'bg-zinc-50 border-zinc-200 text-zinc-500 group-hover:text-zinc-900'
+                : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 group-hover:text-zinc-100'
             }`}>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
             </div>
           </div>
-          <div className="pr-10">
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className={`text-[10px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
-                {t('totalPagarPendente', 'Total a Pagar Pendente')}
-              </span>
-            </div>
-            <h3 className="font-mono tabular-nums text-3xl font-extrabold text-rose-450 tracking-tight leading-none mb-2">
-              <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
-            </h3>
-          </div>
-          <div className={`text-[11px] font-bold tracking-wide mt-4 pt-3 border-t ${theme === 'light' ? 'border-slate-200/80 text-slate-600' : 'border-white/10 text-slate-400'} flex items-center justify-between gap-2`}>
-            <span className="tabular-nums truncate">{t('comprometidoDoMes', 'Comprometido do mês:')} {displayCurrency(totalSpentInMonth)}</span>
-            <span className="text-[11px] text-rose-400 font-extrabold inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
+          <div className={`text-[11.5px] font-normal mt-4 pt-3 border-t ${theme === 'light' ? 'border-zinc-100 text-zinc-500' : 'border-white/[0.06] text-zinc-400'} flex items-center justify-between gap-2`}>
+            <span className="tabular-nums truncate">{t('comprometidoDoMes', 'Comprometido:')} {displayCurrency(totalSpentInMonth)}</span>
+            <span className="text-[11.5px] text-rose-400 font-medium inline-flex items-center gap-0.5 whitespace-nowrap shrink-0">
               Ver contas
               <ChevronRight className="w-3.5 h-3.5" />
             </span>
@@ -4164,76 +4166,70 @@ function MainApp() {
 
   const renderSummaryCardsPC = () => {
     return (
-      <div className="space-y-4 hidden lg:flex flex-col">
+      <div className="space-y-3 hidden lg:flex flex-col">
         {/* PC Stacked Leftover Card */}
         <motion.div
-          whileHover={{ scale: 1.015, y: -1 }}
-          whileTap={{ scale: 0.98 }}
+          whileTap={{ scale: 0.99 }}
           onClick={handleOpenIncome}
           role="button"
           tabIndex={0}
           aria-label="Abrir entradas e configuração de renda"
-          className={`p-6 rounded-3xl ${
-            theme === 'light' 
-              ? 'bg-gradient-to-br from-[#f0fdf4] to-white border-emerald-200 text-slate-900 shadow-md shadow-emerald-100/10 hover:border-emerald-400 hover:shadow-lg hover:shadow-emerald-100/30' 
-              : 'bg-gradient-to-br from-emerald-950/40 to-teal-950/15 border border-emerald-500/20 text-white shadow-xl shadow-black/20 hover:border-emerald-400/60 hover:shadow-2xl hover:shadow-emerald-950/40'
-          } border glow-emerald relative overflow-hidden flex flex-col h-32 justify-between cursor-pointer group select-none transition-all duration-200 ring-1 ring-emerald-500/10 hover:ring-emerald-500/30`}
+          className={`p-5 rounded-2xl ${
+            theme === 'light'
+              ? 'bg-white border-zinc-200 text-zinc-900 hover:border-zinc-300 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100 hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+          } border relative overflow-hidden flex flex-col justify-between gap-3 cursor-pointer group select-none transition-colors duration-150`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-emerald-400/70 group-hover:text-emerald-400 transition-all">
-            <span className="text-[9px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">Ver Detalhes</span>
-            <div className="w-6 h-6 rounded-full bg-emerald-500/10 flex items-center justify-center group-hover:bg-emerald-500/20 group-hover:scale-105 transition-all">
-              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                <span className={`text-[11.5px] font-medium ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  {t('sobraEstimadaCaixa', 'Saldo disponível')}
+                </span>
+              </div>
+              <h3 className={`font-mono tabular-nums text-2xl font-semibold ${theme === 'light' ? 'text-zinc-950' : 'text-zinc-50'} tracking-tight leading-none`}>
+                <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
+              </h3>
             </div>
+            <ChevronRight className={`w-4 h-4 mt-1 shrink-0 transition-transform group-hover:translate-x-0.5 ${theme === 'light' ? 'text-zinc-400' : 'text-zinc-500'}`} />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className={`text-[9px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
-                {t('sobraEstimadaCaixa', 'Saldo disponível')}
-              </span>
-            </div>
-            <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-white'} tracking-tight leading-none`}>
-              <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
-            </h3>
-          </div>
-          <div className={`text-[10px] ${theme === 'light' ? 'text-emerald-650' : 'text-emerald-400/80'} font-extrabold tracking-wide flex items-center justify-between`}>
-            <span className="tabular-nums">Total de entrada: {displayCurrency(totalInflowsSum)}</span>
-            <span className="text-[9.5px] text-emerald-400 font-bold group-hover:underline">Abrir ➔</span>
+          <div className={`text-[11px] pt-2.5 border-t ${theme === 'light' ? 'border-zinc-100 text-zinc-500' : 'border-white/[0.06] text-zinc-400'} font-normal flex items-center justify-between gap-2`}>
+            <span className="tabular-nums truncate">Entradas: {displayCurrency(totalInflowsSum)}</span>
+            <span className="text-[11px] text-emerald-500 font-medium shrink-0">Ver entradas</span>
           </div>
         </motion.div>
 
         {/* PC Stacked Liabilities Card */}
         <motion.div
-          whileHover={{ scale: 1.015, y: -1 }}
-          whileTap={{ scale: 0.98 }}
+          whileTap={{ scale: 0.99 }}
           onClick={() => setIsPendingDebtListOpen(true)}
           role="button"
           tabIndex={0}
           aria-label="Abrir lista de contas pendentes a pagar"
-          className={`p-6 rounded-3xl ${
-            theme === 'light' 
-              ? 'bg-white border-slate-205 shadow-md shadow-slate-100/10 text-slate-900 hover:border-rose-400 hover:shadow-lg hover:shadow-rose-100/30' 
-              : 'bg-slate-950/40 border-white/5 text-white shadow-xl shadow-black/20 hover:border-rose-500/50 hover:shadow-2xl hover:shadow-rose-950/40'
-          } border flex flex-col h-32 justify-between cursor-pointer group select-none transition-all duration-200 relative overflow-hidden ring-1 ring-rose-500/10 hover:ring-rose-500/30`}
+          className={`p-5 rounded-2xl ${
+            theme === 'light'
+              ? 'bg-white border-zinc-200 text-zinc-900 hover:border-zinc-300 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100 hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+          } border flex flex-col justify-between gap-3 cursor-pointer group select-none transition-colors duration-150 relative overflow-hidden`}
         >
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 text-rose-400/70 group-hover:text-rose-400 transition-all">
-            <span className="text-[9px] font-bold opacity-0 group-hover:opacity-100 transition-opacity">Ver Contas</span>
-            <div className="w-6 h-6 rounded-full bg-rose-500/10 flex items-center justify-center group-hover:bg-rose-500/20 group-hover:scale-105 transition-all">
-              <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                <span className={`text-[11.5px] font-medium ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                  Total a Pagar Pendente
+                </span>
+              </div>
+              <h3 className={`font-mono tabular-nums text-2xl font-semibold ${theme === 'light' ? 'text-rose-700' : 'text-rose-400'} tracking-tight leading-none`}>
+                <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
+              </h3>
             </div>
+            <ChevronRight className={`w-4 h-4 mt-1 shrink-0 transition-transform group-hover:translate-x-0.5 ${theme === 'light' ? 'text-zinc-400' : 'text-zinc-500'}`} />
           </div>
-          <div>
-            <div className="flex items-center gap-1.5 mb-1">
-              <span className={`text-[9px] font-bold ${theme === 'light' ? 'text-slate-500' : 'text-slate-400'} uppercase tracking-widest`}>
-                Total a Pagar Pendente
-              </span>
-            </div>
-            <h3 className="font-mono tabular-nums text-2xl font-black text-rose-400 tracking-tight leading-none">
-              <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
-            </h3>
-          </div>
-          <div className={`text-[10px] ${theme === 'light' ? 'text-slate-450' : 'text-slate-500'} font-extrabold tracking-wide flex items-center justify-between`}>
-            <span className="tabular-nums">Comprometido: {displayCurrency(totalSpentInMonth)}</span>
-            <span className="text-[9.5px] text-rose-400 font-bold group-hover:underline">Ver contas ➔</span>
+          <div className={`text-[11px] pt-2.5 border-t ${theme === 'light' ? 'border-zinc-100 text-zinc-500' : 'border-white/[0.06] text-zinc-400'} font-normal flex items-center justify-between gap-2`}>
+            <span className="tabular-nums truncate">Comprometido: {displayCurrency(totalSpentInMonth)}</span>
+            <span className="text-[11px] text-rose-400 font-medium shrink-0">Ver contas</span>
           </div>
         </motion.div>
       </div>
@@ -4382,25 +4378,25 @@ function MainApp() {
     return (
       <div 
         data-theme={theme}
-        className={`min-h-screen w-full flex flex-col justify-between p-4 md:p-8 bg-[#070a13] bg-[radial-gradient(circle_at_50%_0%,#152039_0%,#070a13_100%)] overflow-y-auto ${
-          theme === 'light' ? 'theme-light bg-[#f4f7fa] text-slate-900' : 'theme-dark bg-[#070a13] text-slate-100'
+        className={`min-h-screen w-full flex flex-col justify-between p-4 md:p-8 overflow-y-auto ${
+          theme === 'light' ? 'theme-light bg-[#f7f7f8] text-zinc-900' : 'theme-dark bg-[#09090b] bg-architectural-grid text-zinc-100'
         }`}
       >
         
         {/* Header bar across the access screen */}
-        <div className="w-full max-w-4xl mx-auto flex items-center justify-between py-4 border-b border-white/5 mb-6 select-none">
+        <div className="w-full max-w-4xl mx-auto flex items-center justify-between py-4 border-b border-white/[0.08] mb-6 select-none">
           <div className="flex items-center gap-2.5">
             <img 
               src="/app_icon.png" 
               alt="FinançasPro Logo" 
-              className="w-9 h-9 rounded-xl object-cover border border-white/10 shrink-0 shadow-lg shadow-emerald-500/5 glow-emerald"
+              className="w-9 h-9 rounded-xl object-cover border border-white/[0.1] shrink-0"
               referrerPolicy="no-referrer"
             />
             <div>
-              <span className="font-display font-extrabold text-[17px] tracking-tight text-white leading-none">
-                FINANÇAS<span className="text-emerald-400 font-black ml-0.5">PRO</span>
+              <span className="font-display font-semibold text-[16px] tracking-[-0.02em] text-white leading-none">
+                Finanças<span className="text-emerald-400">Pro</span>
               </span>
-              <span className="text-[8.5px] text-slate-500 font-extrabold uppercase tracking-widest block leading-tight mt-0.5">Gestão de Caixa Seguro</span>
+              <span className="text-[10px] text-zinc-500 font-medium block leading-tight mt-0.5">Gestão de Caixa Seguro</span>
             </div>
           </div>
 
@@ -4557,7 +4553,7 @@ function MainApp() {
             <motion.div
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
-              className="bg-[#0f1524] border border-emerald-500/20 w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-4 text-left max-h-[90vh] overflow-y-auto"
+              className="bg-[#111114] border border-white/[0.1] w-full max-w-md rounded-2xl p-5 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-4 text-left max-h-[90vh] overflow-y-auto"
             >
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-2.5">
@@ -4751,10 +4747,10 @@ function MainApp() {
   }
 
   return (
-    <div 
+    <div
       data-theme={theme}
       className={`h-screen h-[100dvh] w-full flex flex-col lg:flex-row overflow-hidden transition-colors duration-300 ${
-        theme === 'light' ? 'theme-light bg-[#f4f7fa] text-slate-900 font-sans' : 'theme-dark bg-[#070a13] text-slate-100 font-sans'
+        theme === 'light' ? 'theme-light bg-[#f7f7f8] text-zinc-900 font-sans' : 'theme-dark bg-[#09090b] text-zinc-100 font-sans'
       }`}
     >
       {/* Automatic subtle holiday lights along the top edge (disappears after Christmas/New Year) */}
@@ -4762,50 +4758,50 @@ function MainApp() {
         <SeasonalLightsGarland season={seasonalConfig.kind} className="z-50 opacity-75" />
       )}
 
-      {/* PROFESSIONAL DESKTOP SIDEBAR PANEL (SITE VIEW) */}
-      <aside className={`hidden lg:flex w-60 h-full flex-col justify-between border-r shrink-0 transition-colors duration-300 ${
-        theme === 'light' 
-          ? 'bg-white border-slate-200/85 text-slate-900' 
-          : 'bg-[#0b0f1a] border-white/5 text-slate-100'
-      } p-4 select-none z-30`}>
-        
+      {/* PROFESSIONAL DESKTOP SIDEBAR PANEL */}
+      <aside className={`hidden lg:flex w-60 h-full flex-col justify-between border-r shrink-0 transition-colors duration-200 ${
+        theme === 'light'
+          ? 'bg-white border-zinc-200 text-zinc-900'
+          : 'bg-[#0d0d10] border-white/[0.07] text-zinc-100'
+      } p-3.5 select-none z-30`}>
+
         {/* Top: Branding */}
-        <div className="space-y-4">
-          <div className="flex items-center gap-2.5 px-1 pt-0.5">
+        <div className="space-y-5">
+          <div className="flex items-center gap-2.5 px-1.5 pt-1">
             <div className="relative shrink-0">
               {seasonalConfig && (
                 <SeasonalLogoAccent season={seasonalConfig.kind} size="sm" />
               )}
-              <img 
-                src="/app_icon.png" 
-                alt="FinançasPro Logo" 
-                className="w-8.5 h-8.5 rounded-xl object-cover border border-white/5 shrink-0 shadow-md"
+              <img
+                src="/app_icon.png"
+                alt="FinançasPro Logo"
+                className="w-8 h-8 rounded-[9px] object-cover border border-white/[0.1] shrink-0"
                 referrerPolicy="no-referrer"
               />
             </div>
             <div className="min-w-0">
-              <h1 className="font-display font-black text-sm tracking-tight leading-none">
-                FINANÇAS<span className="text-emerald-400 font-extrabold ml-0.5">PRO</span>
+              <h1 className="font-display font-semibold text-[14.5px] tracking-tight leading-none">
+                Finanças<span className="text-emerald-400">Pro</span>
               </h1>
               {isVIP ? (
-                <span className="inline-flex items-center gap-1 text-[8.5px] text-emerald-400 font-bold tracking-normal mt-1">
-                  ★ Membro VIP
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-emerald-500 font-medium mt-1">
+                  Membro VIP
                 </span>
               ) : hasActiveSubscription ? (
-                <span className="inline-flex items-center gap-1 text-[8.5px] text-indigo-400 font-bold tracking-normal mt-1">
-                  ★ Assinante PRO
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-zinc-400 font-medium mt-1">
+                  Assinante Pro
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1 text-[8.5px] text-amber-500 font-bold tracking-normal mt-1">
-                  ⚡ Conta Grátis
+                <span className="inline-flex items-center gap-1 text-[10.5px] text-amber-500 font-medium mt-1">
+                  Conta grátis
                 </span>
               )}
             </div>
           </div>
 
           {/* Web Navigation Menu */}
-          <nav className="space-y-1 pt-1.5">
-            {( () => {
+          <nav className="space-y-0.5">
+            {(() => {
               const menuItems = [
                 { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
                 { id: 'contas', label: t('contasFixas'), icon: Receipt },
@@ -4831,34 +4827,34 @@ function MainApp() {
                       setActiveTab(item.id as any);
                     }
                   }}
-                  className={`relative overflow-hidden w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[12px] font-bold tracking-tight transition-colors border text-left cursor-pointer ${
+                  className={`relative overflow-hidden w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium tracking-tight transition-colors border text-left cursor-pointer ${
                     isSelected
                       ? theme === 'light'
-                        ? 'text-white border-indigo-600 shadow-sm shadow-indigo-600/20'
-                        : 'text-indigo-200 border-indigo-500/30 shadow-sm shadow-indigo-500/10'
+                        ? 'text-white border-zinc-900'
+                        : 'text-white border-white/[0.08]'
                       : theme === 'light'
-                        ? 'text-slate-600 border-transparent hover:bg-slate-100 hover:text-slate-900'
-                        : 'text-slate-400 border-transparent hover:bg-white/5 hover:text-slate-200'
+                        ? 'text-zinc-600 border-transparent hover:bg-zinc-100 hover:text-zinc-950'
+                        : 'text-zinc-400 border-transparent hover:bg-white/[0.04] hover:text-zinc-100'
                   }`}
                 >
                   {isSelected && (
                     <motion.div
                       layoutId="desktop-nav-active"
-                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                      className={`absolute inset-0 rounded-xl ${
-                        theme === 'light' ? 'bg-indigo-600' : 'bg-indigo-500/20'
+                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                      className={`absolute inset-0 rounded-lg ${
+                        theme === 'light' ? 'bg-zinc-900' : 'bg-white/[0.08]'
                       }`}
                     />
                   )}
-                  <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? (theme === 'light' ? 'text-white' : 'text-indigo-400') : item.id === 'cobrancas' ? 'text-amber-500' : 'text-slate-400'}`} />
+                  <Icon className={`w-4 h-4 shrink-0 relative z-10 transition-colors ${isSelected ? 'text-white' : theme === 'light' ? 'text-zinc-400' : 'text-zinc-500'}`} strokeWidth={1.75} />
                   <span className="truncate relative z-10 flex-1">{item.label}</span>
                   {item.id === 'cobrancas' && pendingCobrancasCount > 0 && (
-                    <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black leading-none shadow-sm font-mono tabular-nums">
+                    <span className="relative z-10 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 text-[10px] font-semibold leading-none font-mono tabular-nums">
                       {pendingCobrancasCount > 99 ? '99+' : pendingCobrancasCount}
                     </span>
                   )}
                   {item.id === 'admin' && adminUnreadNewUsersCount > 0 && (
-                    <span className="relative z-10 px-1.5 py-0.5 rounded-full bg-emerald-500 text-white text-[9px] font-black leading-none shadow-sm animate-pulse">
+                    <span className="relative z-10 px-1.5 py-0.5 rounded-md bg-emerald-500 text-zinc-950 text-[10px] font-semibold leading-none font-mono tabular-nums">
                       {adminUnreadNewUsersCount > 99 ? '99+' : adminUnreadNewUsersCount}
                     </span>
                   )}
@@ -4869,55 +4865,52 @@ function MainApp() {
         </div>
 
         {/* Bottom Section */}
-        <div className="space-y-2.5 pt-2">
-          
+        <div className="space-y-2.5 pt-3 border-t border-white/[0.06]">
           {/* Theme switcher */}
-          <div className={`p-0.5 rounded-xl border flex items-center transition-all ${
-            theme === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/5'
+          <div className={`p-0.5 rounded-lg border flex items-center transition-colors ${
+            theme === 'light' ? 'bg-zinc-100 border-zinc-200' : 'bg-white/[0.04] border-white/[0.07]'
           }`}>
             <button
               onClick={() => handleThemeModify('light')}
-              className={`flex-1 py-1 rounded-lg text-[9.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`flex-1 py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 theme === 'light'
-                  ? 'bg-white text-indigo-600 shadow-sm'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white text-zinc-900 shadow-xs btn-mono-light'
+                  : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
-              ☀️ Claro
+              <Sun className="w-3.5 h-3.5" /> Claro
             </button>
             <button
               onClick={() => handleThemeModify('dark')}
-              className={`flex-1 py-1 rounded-lg text-[9.5px] font-bold flex items-center justify-center gap-1 transition-all cursor-pointer ${
+              className={`flex-1 py-1.5 rounded-md text-[11px] font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                 theme === 'dark'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-500 hover:text-indigo-400'
+                  ? 'bg-white/[0.12] text-white'
+                  : 'text-zinc-500 hover:text-zinc-900'
               }`}
             >
-              🌙 Escuro
+              <Moon className="w-3.5 h-3.5" /> Escuro
             </button>
           </div>
 
-          {/* Active User Level Info */}
-          <div className={`p-2 rounded-xl border flex items-center justify-between gap-2 ${
-            theme === 'light' ? 'bg-slate-50 border-slate-200/60' : 'bg-white/5 border-white/5'
+          {/* Active User Info */}
+          <div className={`p-2 rounded-lg border flex items-center justify-between gap-2 ${
+            theme === 'light' ? 'bg-zinc-50 border-zinc-200' : 'bg-white/[0.03] border-white/[0.06]'
           }`}>
             <div className="flex items-center gap-2 min-w-0">
-              <div className={`w-7.5 h-7.5 rounded-lg flex items-center justify-center font-bold text-[10px] shrink-0 select-none ${
-                isVIP 
-                  ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                  : hasActiveSubscription
-                  ? 'bg-indigo-500/10 text-indigo-400 border border-indigo-500/20'
-                  : 'bg-amber-500/10 text-amber-500 border border-amber-500/20'
+              <div className={`w-7 h-7 rounded-md flex items-center justify-center font-semibold text-[10.5px] shrink-0 select-none ${
+                theme === 'light'
+                  ? 'bg-zinc-900 text-white'
+                  : 'bg-white/[0.1] text-zinc-100'
               }`}>
                 {user.email ? user.email.substring(0, 2).toUpperCase() : 'US'}
               </div>
               <div className="min-w-0 text-left">
-                <span className={`text-[8px] font-bold tracking-tight block leading-tight ${
-                  isVIP ? 'text-emerald-400' : hasActiveSubscription ? 'text-indigo-400' : 'text-amber-500'
+                <span className={`text-[10px] font-medium block leading-tight ${
+                  isVIP ? 'text-emerald-500' : hasActiveSubscription ? (theme === 'light' ? 'text-zinc-700' : 'text-zinc-300') : 'text-amber-500'
                 }`}>
                   {isVIP ? 'Membro VIP' : hasActiveSubscription ? 'Assinante' : 'Grátis'}
                 </span>
-                <p className="text-[9.5px] font-bold truncate leading-tight text-slate-400 max-w-[105px]" title={user.email || ''}>
+                <p className={`text-[10.5px] font-normal truncate leading-tight max-w-[110px] ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'}`} title={user.email || ''}>
                   {user.email || 'Usuário'}
                 </p>
               </div>
@@ -4925,17 +4918,16 @@ function MainApp() {
 
             <button
               onClick={handleUserLogout}
-              className={`w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer border ${
+              className={`w-7 h-7 rounded-md flex items-center justify-center transition-colors cursor-pointer border ${
                 theme === 'light'
-                  ? 'bg-rose-50 border-rose-200 hover:bg-rose-100 text-rose-700'
-                  : 'bg-rose-500/5 hover:bg-rose-500/15 border-rose-500/10 text-rose-450'
+                  ? 'bg-white border-zinc-200 hover:bg-rose-50 hover:border-rose-200 text-zinc-500 hover:text-rose-600'
+                  : 'bg-transparent hover:bg-rose-500/10 border-transparent hover:border-rose-500/20 text-zinc-500 hover:text-rose-400'
               }`}
               title="Sair"
             >
               <LogOut className="w-3.5 h-3.5" />
             </button>
           </div>
-
         </div>
       </aside>
 
@@ -5510,50 +5502,49 @@ function MainApp() {
       )}
 
       {/* Unified Fixed Top Header Block (Stays completely fixed when scrolling) */}
-      <header className={`z-40 flex items-center justify-between px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 border-b transition-colors duration-300 shrink-0 backdrop-blur-md ${
-        theme === 'light' 
-          ? 'bg-white/95 border-slate-200/80 shadow-xs' 
-          : 'bg-[#0b0f1a]/95 border-white/5 shadow-xs'
+      <header className={`z-40 flex items-center justify-between px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3 border-b transition-colors duration-200 shrink-0 backdrop-blur-md ${
+        theme === 'light'
+          ? 'bg-white/95 border-zinc-200'
+          : 'bg-[#09090b]/95 border-white/[0.07]'
       }`}>
         {/* Left Side: Greeting & User Name & Membership Badge */}
         <div className="flex items-center gap-3 min-w-0 flex-1 pr-2">
           <div className="min-w-0 flex flex-col justify-center">
             {/* Line 1: Time Greeting */}
-            <span className={`text-xs xs:text-sm font-medium tracking-wide ${
-              theme === 'light' ? 'text-slate-500' : 'text-slate-400'
+            <span className={`text-[11.5px] font-normal ${
+              theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'
             }`}>
               {timeGreeting},
             </span>
 
             {/* Line 2: User Name */}
-            <h2 className={`font-display font-black text-sm xs:text-base sm:text-lg lg:text-xl tracking-tight leading-snug truncate max-w-[180px] xs:max-w-[240px] sm:max-w-md ${
-              theme === 'light' ? 'text-slate-900' : 'text-white'
+            <h2 className={`font-display font-semibold text-base sm:text-lg tracking-tight leading-snug truncate max-w-[190px] xs:max-w-[250px] sm:max-w-md ${
+              theme === 'light' ? 'text-zinc-950' : 'text-zinc-100'
             }`} title={formattedUserName}>
-              <span className="text-emerald-400 font-extrabold">
-                {formattedUserName}
-              </span>
+              {formattedUserName}
             </h2>
-            
-            {/* Line 3: Membership Status Badge */}
-            <div className="mt-1 flex items-center">
+
+            {/* Line 3: Membership Status */}
+            <div className="mt-0.5 flex items-center">
               {isVIP ? (
-                <span className="inline-flex items-center gap-1 text-[9px] xs:text-[9.5px] text-emerald-400 font-extrabold uppercase tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
-                  <Sparkles className="w-2.5 h-2.5 text-emerald-400 shrink-0" />
-                  <span>👑 {t('membroVIP')}</span>
+                <span className={`inline-flex items-center gap-1.5 text-[10.5px] font-medium ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-400'}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  {t('membroVIP')}
                 </span>
               ) : hasActiveSubscription ? (
-                <span className="inline-flex items-center gap-1 text-[9px] xs:text-[9.5px] text-indigo-400 font-extrabold uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/20 px-2 py-0.5 rounded-md">
-                  <CheckCircle className="w-2.5 h-2.5 text-indigo-400 shrink-0" />
-                  <span>⭐ {t('assinantePRO')}</span>
+                <span className={`inline-flex items-center gap-1.5 text-[10.5px] font-medium ${theme === 'light' ? 'text-zinc-600' : 'text-zinc-400'}`}>
+                  <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                  {t('assinantePRO')}
                 </span>
               ) : (
-                <div className="inline-flex items-center gap-1.5 flex-wrap">
-                  <span className="text-[9px] xs:text-[9.5px] text-amber-400 font-extrabold uppercase tracking-wider inline-flex items-center gap-1 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded-md">
-                    <Zap className="w-2.5 h-2.5 text-amber-400 shrink-0" /> {t('contaGratis')}
+                <div className="inline-flex items-center gap-2 flex-wrap">
+                  <span className="text-[10.5px] text-amber-500 font-medium inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                    {t('contaGratis')}
                   </span>
                   <button
                     onClick={() => setShowPaymentInfoModal(true)}
-                    className="text-[8.5px] xs:text-[9px] bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 border border-emerald-500/30 font-bold px-1.5 py-0.5 rounded-md uppercase tracking-wider transition-all cursor-pointer inline-flex items-center gap-0.5"
+                    className="text-[10px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-500 border border-emerald-500/25 font-medium px-2 py-0.5 rounded-md transition-colors cursor-pointer"
                   >
                     {t('assinar')}
                   </button>
@@ -5563,15 +5554,15 @@ function MainApp() {
           </div>
         </div>
 
-        {/* Top Right Controls - Clean, focused header */}
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Hot button to subscribe for desktop trial accounts */}
+        {/* Top Right Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Desktop trial subscribe button */}
           {isWithinFiveDaysTrial && !isVIP && !hasActiveSubscription && (
             <button
               onClick={() => setShowPaymentInfoModal(true)}
-              className="hidden lg:flex h-9.5 px-3.5 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white items-center gap-2 cursor-pointer border border-emerald-500/25 shadow-md hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shrink-0 whitespace-nowrap"
+              className="hidden lg:flex h-9.5 px-3.5 rounded-lg text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 items-center gap-1.5 cursor-pointer border-none transition-colors shrink-0 whitespace-nowrap"
             >
-              <Sparkles className="w-4 h-4 text-amber-300" /> {t('ativarPremium')}
+              {t('ativarPremium')}
             </button>
           )}
 
@@ -5579,32 +5570,32 @@ function MainApp() {
           <button
             type="button"
             onClick={handleOpenIncome}
-            className={`relative w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+            className={`relative w-9.5 h-9.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer border shrink-0 ${
               theme === 'light'
-                ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 text-emerald-700 shadow-2xs'
-                : 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-400'
+                ? 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 text-emerald-700'
+                : 'bg-emerald-500/10 hover:bg-emerald-500/20 border-emerald-500/25 text-emerald-400'
             }`}
             title="Adicionar Ganho / Renda"
             aria-label="Adicionar Ganho ou Renda"
           >
             <Wallet className="w-4 h-4 shrink-0" />
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center shadow-sm ring-1 ring-slate-950/30">
+            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 text-zinc-950 flex items-center justify-center">
               <Plus className="w-2.5 h-2.5 stroke-[3.2]" />
             </span>
           </button>
 
-          {/* Button: Modo Privacidade (Olhinho - Ocultar Valores) */}
+          {/* Button: Modo Privacidade (Olhinho) */}
           <button
             type="button"
             onClick={togglePrivacyMode}
-            className={`w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+            className={`w-9.5 h-9.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer border shrink-0 ${
               hideValues
                 ? theme === 'light'
-                  ? 'bg-indigo-50 border-indigo-200 text-indigo-600 shadow-2xs'
-                  : 'bg-indigo-500/15 border-indigo-500/30 text-indigo-400'
+                  ? 'bg-zinc-900 border-zinc-900 text-white'
+                  : 'bg-white/[0.12] border-white/[0.18] text-white'
                 : theme === 'light'
-                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
-                : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                ? 'bg-white border-zinc-200 hover:bg-zinc-50 text-zinc-700'
+                : 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border-white/[0.08]'
             }`}
             title={hideValues ? 'Mostrar valores financeiros' : 'Ocultar valores (Modo Privacidade)'}
             aria-label={hideValues ? 'Mostrar valores financeiros' : 'Ocultar valores financeiros'}
@@ -5616,18 +5607,18 @@ function MainApp() {
           <button
             type="button"
             onClick={() => setIsMobileMenuOpen(true)}
-            className={`relative w-9.5 h-9.5 rounded-xl flex items-center justify-center transition-all cursor-pointer border shrink-0 hover:scale-[1.03] active:scale-[0.97] ${
+            className={`relative w-9.5 h-9.5 rounded-lg flex items-center justify-center transition-colors cursor-pointer border shrink-0 ${
               theme === 'light'
-                ? 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700 shadow-2xs'
-                : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                ? 'bg-white border-zinc-200 hover:bg-zinc-50 text-zinc-700'
+                : 'bg-white/[0.04] hover:bg-white/[0.08] text-zinc-300 border-white/[0.08]'
             }`}
             title="Menu de Opções"
             aria-label="Menu de Opções"
           >
-            <MoreVertical className="w-4.5 h-4.5 text-slate-400 group-hover:text-white" />
+            <MoreVertical className="w-4 h-4" />
             {isAdmin && adminUnreadNewUsersCount > 0 && (
               <span
-                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-white text-[9px] font-black flex items-center justify-center shadow-md ring-2 ring-slate-950 animate-pulse"
+                className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-zinc-950 text-[9px] font-bold flex items-center justify-center font-mono tabular-nums"
                 title={`${adminUnreadNewUsersCount} novo(s) cadastro(s)`}
               >
                 {adminUnreadNewUsersCount > 9 ? '9+' : adminUnreadNewUsersCount}
@@ -5958,182 +5949,181 @@ function MainApp() {
           {/* Search bar + Summary cards above the month selector */}
           {(activeTab === 'dashboard' || activeTab === 'contas' || activeTab === 'variaveis' || activeTab === 'parcelas' || activeTab === 'fixos') && (
             <div className="space-y-3 mb-4">
-              {/* Quick Search Bar positioned cleanly above Sobra Estimada de Caixa */}
+              {/* Quick Search Bar */}
               <button
                 type="button"
                 onClick={() => setIsQuickSearchOpen(true)}
-                className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl border text-left transition-all cursor-pointer group ${
+                className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-colors cursor-pointer group ${
                   theme === 'light'
-                    ? 'bg-white hover:bg-slate-50 border-slate-200/90 hover:border-indigo-300 text-slate-500 shadow-2xs'
-                    : 'bg-white/[0.03] hover:bg-white/[0.06] border-white/10 hover:border-indigo-500/40 text-slate-400'
+                    ? 'bg-white hover:bg-zinc-50 border-zinc-200 text-zinc-500'
+                    : 'bg-[#111114] hover:bg-[#16161a] border-white/[0.08] text-zinc-400'
                 }`}
                 aria-label="Pesquisar gastos, cobranças ou metas"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Search className="w-4 h-4 text-indigo-400 shrink-0 group-hover:scale-110 transition-transform" />
-                  <span className={`text-xs sm:text-[13px] truncate ${
-                    theme === 'light' ? 'text-slate-500 group-hover:text-slate-700' : 'text-slate-400 group-hover:text-slate-200'
+                  <Search className={`w-4 h-4 shrink-0 ${theme === 'light' ? 'text-zinc-400' : 'text-zinc-500'}`} />
+                  <span className={`text-[13px] truncate ${
+                    theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'
                   }`}>
                     Pesquisar gastos, contas, cobranças ou metas...
                   </span>
                 </div>
-                <span className={`hidden sm:inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg border shrink-0 ${
+                <span className={`hidden sm:inline-flex items-center gap-1 text-[10.5px] font-mono font-medium px-1.5 py-0.5 rounded-md border shrink-0 ${
                   theme === 'light'
-                    ? 'bg-slate-100 border-slate-200 text-slate-500'
-                    : 'bg-slate-900/80 border-white/10 text-slate-400'
+                    ? 'bg-zinc-100 border-zinc-200 text-zinc-500'
+                    : 'bg-white/[0.04] border-white/[0.08] text-zinc-400'
                 }`}>
-                  Ctrl + K
+                  Ctrl K
                 </span>
               </button>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Card 1: Sobra Estimada de Caixa */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ scale: 1.015, y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleOpenIncome}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleOpenIncome();
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label="Abrir entradas e configuração de renda"
-                className={`p-4 sm:p-5 rounded-3xl ${
-                  theme === 'light' 
-                    ? 'bg-gradient-to-br from-[#f0fdf4] to-white border-emerald-200/90 text-slate-900 shadow-sm shadow-emerald-100/20 hover:border-emerald-400 active:bg-emerald-50/70' 
-                    : 'bg-gradient-to-br from-[#0c2617]/55 to-slate-950/25 border-emerald-500/25 text-white shadow-xl hover:border-emerald-500/55 active:bg-emerald-950/40'
-                } border flex flex-col gap-3 cursor-pointer transition-all group select-none relative overflow-hidden`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest block mb-1`}>
-                      💎 {t('sobraEstimada')}
-                    </span>
-                    <h3 className={`font-mono tabular-nums text-2xl font-black ${theme === 'light' ? 'text-emerald-700' : 'text-emerald-450'} tracking-tight leading-none`}>
-                      <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
-                    </h3>
-                  </div>
-
-                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-all duration-200 group-hover:scale-105 ${
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {/* Card 1: Saldo disponível */}
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={handleOpenIncome}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleOpenIncome();
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Abrir entradas e configuração de renda"
+                  className={`p-4 sm:p-5 rounded-2xl ${
                     theme === 'light'
-                      ? 'bg-emerald-50 border-emerald-200 text-emerald-600 group-hover:bg-emerald-100'
-                      : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400 group-hover:bg-emerald-500/25'
-                  }`}>
-                    <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
-                  </div>
-                </div>
+                      ? 'bg-white border-zinc-200 text-zinc-900 hover:border-zinc-300 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+                      : 'bg-[#111114] border-white/[0.08] text-zinc-100 hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+                  } border flex flex-col gap-3 cursor-pointer transition-colors group select-none relative overflow-hidden`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className={`text-[12px] font-medium ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'} flex items-center gap-1.5 mb-1.5`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                        {t('sobraEstimada')}
+                      </span>
+                      <h3 className={`font-mono tabular-nums text-[26px] font-semibold ${theme === 'light' ? 'text-zinc-950' : 'text-zinc-50'} tracking-tight leading-none`}>
+                        <AnimatedCurrency value={leftoverCash} format={formatCurrency} hideValues={hideValues} />
+                      </h3>
+                    </div>
 
-                <div className={`pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-bold ${
-                  theme === 'light'
-                    ? 'border-emerald-200/70 text-emerald-700'
-                    : 'border-emerald-500/15 text-emerald-400/90'
-                }`}>
-                  <span className="tabular-nums truncate">
-                    Total de entrada: {displayCurrency(totalInflowsSum)}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 font-extrabold whitespace-nowrap shrink-0 text-emerald-500">
-                    Ver entradas
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </motion.div>
-
-              {/* Card 2: Total a Pagar Pendente */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ scale: 1.015, y: -1 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => setIsPendingDebtListOpen(true)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    setIsPendingDebtListOpen(true);
-                  }
-                }}
-                role="button"
-                tabIndex={0}
-                aria-label="Abrir lista de contas pendentes a pagar"
-                className={`p-4 sm:p-5 rounded-3xl ${
-                  theme === 'light' 
-                    ? 'bg-white border-rose-200/80 shadow-sm shadow-slate-100/20 text-slate-900 hover:border-rose-400 active:bg-rose-50/50' 
-                    : 'bg-slate-950/45 border-rose-500/20 text-white shadow-xl hover:border-rose-500/50 active:bg-rose-950/30'
-                } border flex flex-col gap-3 cursor-pointer transition-all group select-none relative overflow-hidden`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span className={`text-[10px] font-black ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'} uppercase tracking-widest block mb-1`}>
-                      💸 {t('totalPendente')}
-                    </span>
-                    <h3 className="font-mono tabular-nums text-2xl font-black text-rose-450 tracking-tight leading-none">
-                      <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
-                    </h3>
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                      theme === 'light'
+                        ? 'bg-zinc-50 border-zinc-200 text-zinc-500 group-hover:text-zinc-900'
+                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 group-hover:text-zinc-100'
+                    }`}>
+                      <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
                   </div>
 
-                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 border transition-all duration-200 group-hover:scale-105 ${
+                  <div className={`pt-2.5 border-t flex items-center justify-between gap-2 text-[11.5px] font-normal ${
                     theme === 'light'
-                      ? 'bg-rose-50 border-rose-200 text-rose-600 group-hover:bg-rose-100'
-                      : 'bg-rose-500/15 border-rose-500/30 text-rose-400 group-hover:bg-rose-500/25'
+                      ? 'border-zinc-100 text-zinc-500'
+                      : 'border-white/[0.06] text-zinc-400'
                   }`}>
-                    <ChevronRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
+                    <span className="tabular-nums truncate">
+                      Total de entrada: {displayCurrency(totalInflowsSum)}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 font-medium whitespace-nowrap shrink-0 text-emerald-500">
+                      Ver entradas
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
                   </div>
-                </div>
+                </motion.div>
 
-                <div className={`pt-2.5 border-t flex items-center justify-between gap-2 text-[10.5px] font-bold ${
-                  theme === 'light'
-                    ? 'border-slate-200/80 text-slate-600'
-                    : 'border-white/10 text-slate-400'
-                }`}>
-                  <span className="tabular-nums truncate">
-                    {t('comprometidoMes')}: {displayCurrency(totalSpentInMonth)}
-                  </span>
-                  <span className="inline-flex items-center gap-0.5 font-extrabold whitespace-nowrap shrink-0 text-rose-400">
-                    Ver contas
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </motion.div>
+                {/* Card 2: Total a Pagar Pendente */}
+                <motion.div
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.16, delay: 0.03, ease: [0.16, 1, 0.3, 1] }}
+                  whileTap={{ scale: 0.99 }}
+                  onClick={() => setIsPendingDebtListOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setIsPendingDebtListOpen(true);
+                    }
+                  }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Abrir lista de contas pendentes a pagar"
+                  className={`p-4 sm:p-5 rounded-2xl ${
+                    theme === 'light'
+                      ? 'bg-white border-zinc-200 text-zinc-900 hover:border-zinc-300 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+                      : 'bg-[#111114] border-white/[0.08] text-zinc-100 hover:border-white/[0.16] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
+                  } border flex flex-col gap-3 cursor-pointer transition-colors group select-none relative overflow-hidden`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <span className={`text-[12px] font-medium ${theme === 'light' ? 'text-zinc-500' : 'text-zinc-400'} flex items-center gap-1.5 mb-1.5`}>
+                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                        {t('totalPendente')}
+                      </span>
+                      <h3 className={`font-mono tabular-nums text-[26px] font-semibold ${theme === 'light' ? 'text-rose-700' : 'text-rose-400'} tracking-tight leading-none`}>
+                        <AnimatedCurrency value={pendingTotalDebt} format={formatCurrency} hideValues={hideValues} />
+                      </h3>
+                    </div>
+
+                    <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                      theme === 'light'
+                        ? 'bg-zinc-50 border-zinc-200 text-zinc-500 group-hover:text-zinc-900'
+                        : 'bg-white/[0.04] border-white/[0.08] text-zinc-400 group-hover:text-zinc-100'
+                    }`}>
+                      <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                  </div>
+
+                  <div className={`pt-2.5 border-t flex items-center justify-between gap-2 text-[11.5px] font-normal ${
+                    theme === 'light'
+                      ? 'border-zinc-100 text-zinc-500'
+                      : 'border-white/[0.06] text-zinc-400'
+                  }`}>
+                    <span className="tabular-nums truncate">
+                      {t('comprometidoMes')}: {displayCurrency(totalSpentInMonth)}
+                    </span>
+                    <span className="inline-flex items-center gap-0.5 font-medium whitespace-nowrap shrink-0 text-rose-400">
+                      Ver contas
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                </motion.div>
               </div>
             </div>
           )}
 
           {/* Ledger Calendar Month Navigator */}
-          <div className={`flex items-center justify-center p-3.5 rounded-2xl border ${
-            theme === 'light' ? 'bg-white border-slate-205 shadow-sm text-slate-900' : 'bg-white/3 border-white/5 text-white'
+          <div className={`flex items-center justify-center p-2.5 rounded-xl border ${
+            theme === 'light' ? 'bg-white border-zinc-200 text-zinc-900' : 'bg-[#111114] border-white/[0.08] text-zinc-100'
           } mb-4`}>
-            {/* Centered Month Navigator alignment */}
             <div className="flex items-center gap-3">
               <button
                 onClick={() => handleMonthTurn(-1)}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
-                  theme === 'light' 
-                    ? 'bg-slate-50 border-slate-200 hover:bg-slate-100/70 text-slate-800' 
-                    : 'bg-slate-900 border-white/5 hover:border-white/10 text-white'
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                  theme === 'light'
+                    ? 'bg-zinc-50 border-zinc-200 hover:bg-zinc-100 text-zinc-700'
+                    : 'bg-white/[0.04] border-white/[0.08] hover:bg-white/[0.08] text-zinc-200'
                 }`}
               >
-                <ChevronLeft className="w-5 h-5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
-              <h4 className={`font-display font-black text-sm uppercase tracking-widest select-none min-w-[200px] text-center ${
-                theme === 'light' ? 'text-slate-800' : 'text-white'
+              <h4 className={`font-display font-semibold text-[13.5px] tracking-tight select-none min-w-[180px] text-center ${
+                theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'
               }`}>
-                {monthsPortuguese[calendarDate.getMonth()].toUpperCase()} {calendarDate.getFullYear()}
+                {monthsPortuguese[calendarDate.getMonth()]} {calendarDate.getFullYear()}
               </h4>
               <button
                 onClick={() => handleMonthTurn(1)}
-                className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-all cursor-pointer ${
-                  theme === 'light' 
-                    ? 'bg-slate-50 border-slate-200 hover:bg-slate-100/70 text-slate-800' 
-                    : 'bg-slate-900 border-white/5 hover:border-white/10 text-white'
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center transition-colors cursor-pointer ${
+                  theme === 'light'
+                    ? 'bg-zinc-50 border-zinc-200 hover:bg-zinc-100 text-zinc-700'
+                    : 'bg-white/[0.04] border-white/[0.08] hover:bg-white/[0.08] text-zinc-200'
                 }`}
               >
-                <ChevronRight className="w-5 h-5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
           </div>
@@ -7547,7 +7537,7 @@ function MainApp() {
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.96, y: 24 }}
               transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-              className="bg-[#0f1524] border border-white/10 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 flex flex-col max-h-[85vh] space-y-4"
+              className="bg-[#111114] border border-white/[0.1] w-full max-w-lg rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl relative z-10 flex flex-col max-h-[85vh] space-y-4"
             >
               <div className="flex justify-center pb-1 sm:hidden">
                 <div className="w-10 h-1 rounded-full bg-white/15" />
@@ -7555,28 +7545,28 @@ function MainApp() {
 
               <div className="flex items-start justify-between">
                 <div>
-                  <h4 className="font-display font-extrabold text-sm text-white uppercase tracking-wider mb-1 flex items-center gap-2">
+                  <h4 className="font-display font-semibold text-base text-white mb-0.5 flex items-center gap-2">
                     <Receipt className="w-4 h-4 text-rose-400" /> {t('contasPendentesDoMes', 'Contas Pendentes do Mês')}
                   </h4>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-zinc-400">
                     {t('selecioneLancamentoPendente', 'Selecione qualquer lançamento pendente de')} {monthsList[calendarDate.getMonth()]} {t('paraDarBaixaOuParcelar', 'para dar baixa ou parcelar.')}
                   </p>
                 </div>
                 <button
                   onClick={() => setIsPendingDebtListOpen(false)}
-                  className="p-1.5 rounded-lg bg-slate-900 border border-white/10 text-slate-400 hover:text-white text-xs cursor-pointer"
+                  className="p-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-zinc-400 hover:text-white cursor-pointer"
                 >
-                  ✕
+                  <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              <div className="overflow-y-auto flex-1 pr-1 space-y-3 max-h-[50vh] min-h-[200px]">
+              <div className="overflow-y-auto flex-1 pr-1 space-y-2.5 max-h-[50vh] min-h-[200px]">
                 {activeMonthTransactions.filter(
                   t => !t.is_skipped && (t.type === 'fixos' || t.type === 'variaveis' || t.type === 'parcelas') && (getItemMonthlyAmount(t) - getItemPaidAmount(t)) > 0.009
                 ).length === 0 ? (
-                  <div className="p-8 text-center border border-dashed border-white/5 rounded-2xl text-slate-400 text-xs py-12 flex flex-col items-center justify-center h-full">
-                    <CheckCircle className="w-8 h-8 text-emerald-500 mb-3" />
-                    🎉 {t('parabensNenhumaContaPendente', 'Parabéns! Nenhuma conta pendente para')} {monthsList[calendarDate.getMonth()]} {t('deText', 'de')} {calendarDate.getFullYear()}. 🎉
+                  <div className="p-8 text-center border border-dashed border-white/[0.08] rounded-xl text-zinc-400 text-xs py-12 flex flex-col items-center justify-center h-full">
+                    <CheckCircle className="w-7 h-7 text-emerald-500 mb-3" />
+                    {t('parabensNenhumaContaPendente', 'Nenhuma conta pendente para')} {monthsList[calendarDate.getMonth()]} {t('deText', 'de')} {calendarDate.getFullYear()}.
                   </div>
                 ) : (
                   activeMonthTransactions
@@ -8203,9 +8193,9 @@ function MainApp() {
                       <button
                         type="button"
                         onClick={handleLancarPagamento}
-                        className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-[10.5px] font-black uppercase tracking-wider rounded-xl transition-all cursor-pointer border-none shrink-0"
+                        className="px-4 py-2 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 text-xs font-semibold rounded-lg transition-colors cursor-pointer border-none shrink-0"
                       >
-                        🚀 {t('lancar', 'Lançar')}
+                        {t('lancar', 'Lançar')}
                       </button>
                     </div>
                   </div>
@@ -8234,7 +8224,7 @@ function MainApp() {
                 className={`w-full h-[94dvh] sm:h-auto sm:max-h-[90vh] sm:max-w-2xl rounded-t-3xl sm:rounded-3xl shadow-2xl relative z-10 flex flex-col border overflow-hidden ${
                   isLight
                     ? 'bg-white border-slate-200 text-slate-900'
-                    : 'bg-[#0f1524] border-white/10 text-white'
+                    : 'bg-[#111114] border-white/[0.08] text-zinc-100'
                 }`}
               >
                 {/* Header */}
@@ -8590,7 +8580,7 @@ function MainApp() {
                 animate={{ scale: 1, y: 0 }}
                 exit={{ scale: 0.96, y: 24 }}
                 transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                className="bg-[#0f1524] border border-white/10 w-full max-w-sm rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4"
+                className="bg-[#111114] border border-white/[0.08] w-full max-w-sm rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4"
               >
                 <div className="flex justify-center pb-1 sm:hidden">
                   <div className="w-10 h-1 rounded-full bg-white/15" />
@@ -8751,7 +8741,7 @@ function MainApp() {
               className={`relative z-10 w-72 sm:w-80 max-w-[85vw] h-full flex flex-col shadow-2xl border-l backdrop-blur-2xl ${
                 theme === 'light'
                   ? 'bg-white/98 border-slate-200 text-slate-900 shadow-slate-900/20'
-                  : 'bg-[#0b0f1a]/98 border-white/10 text-white shadow-black/80'
+                  : 'bg-[#0d0d10]/98 border-white/[0.08] text-zinc-100 shadow-black/80'
               }`}
             >
               {/* Drawer Header */}
@@ -9202,7 +9192,7 @@ function MainApp() {
               className={`w-full max-w-sm rounded-3xl p-5 sm:p-6 shadow-2xl relative z-10 space-y-4 border ${
                 theme === 'light'
                   ? 'bg-white border-slate-200 text-slate-900'
-                  : 'bg-[#0f1524] border-emerald-500/25 text-white'
+                  : 'bg-[#111114] border-white/[0.1] text-zinc-100'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
@@ -9318,7 +9308,7 @@ function MainApp() {
               className={`w-full max-w-sm rounded-3xl p-6 shadow-2xl relative z-10 text-center space-y-5 border transition-all ${
                 theme === 'light' 
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-100/30' 
-                  : 'bg-[#0f1524] border-white/10 text-white'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100'
               }`}
             >
               {/* Logout Icon Graphic */}
@@ -9385,7 +9375,7 @@ function MainApp() {
               className={`w-full max-w-sm rounded-3xl p-6 shadow-2xl relative z-10 text-center space-y-5 border transition-all ${
                 theme === 'light' 
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-100/30' 
-                  : 'bg-[#0f1524] border-white/10 text-white'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100'
               }`}
             >
               {/* Alert Warning Icon Graphic */}
@@ -9479,13 +9469,13 @@ function MainApp() {
         )}
       </AnimatePresence>
       {/* UNIFIED FULLY-RESPONSIVE DOCKED BOTTOM BAR (MOBILE) */}
-      <div className={`fixed bottom-0 left-0 right-0 z-50 border-t backdrop-blur-xl transition-all duration-300 lg:hidden ${
-        theme === 'light' 
-          ? 'bg-white/95 border-slate-200/80 shadow-[0_-8px_30px_rgb(0,0,0,0.04)] text-slate-850' 
-          : 'bg-[#090d1af5] border-white/5 shadow-[0_-8px_30px_rgb(0,0,0,0.4)] text-slate-100'
-      } px-1 pb-safe pt-1.5 flex items-center justify-around h-16`}>
+      <div className={`fixed bottom-0 left-0 right-0 z-50 border-t backdrop-blur-md transition-colors duration-200 lg:hidden ${
+        theme === 'light'
+          ? 'bg-white/95 border-zinc-200 text-zinc-900'
+          : 'bg-[#09090b]/95 border-white/[0.08] text-zinc-100'
+      } px-1 pb-safe pt-1 h-16 flex items-center justify-around`}>
         <div className="max-w-4xl w-full mx-auto flex items-center justify-around h-full">
-          {( () => {
+          {(() => {
             const tabs = [
               { id: 'dashboard', val: t('dashboard'), icon: LayoutDashboard },
               { id: 'contas', val: t('fixas'), icon: Receipt },
@@ -9511,35 +9501,35 @@ function MainApp() {
                 }}
                 className="flex flex-col items-center justify-center flex-1 min-w-0 min-h-[44px] h-full py-1 px-0.5 cursor-pointer relative group transition-colors"
               >
-                <div className={`relative p-1.5 rounded-xl transition-colors duration-150 ${
-                  isSelected 
+                <div className={`relative p-1.5 rounded-lg transition-colors duration-150 ${
+                  isSelected
                     ? theme === 'light'
-                      ? 'text-indigo-600 font-bold' 
-                      : 'text-indigo-300 font-bold'
+                      ? 'text-zinc-950'
+                      : 'text-white'
                     : theme === 'light'
-                      ? 'text-slate-500 group-hover:text-slate-800'
-                      : 'text-slate-400 group-hover:text-white'
+                      ? 'text-zinc-400 group-hover:text-zinc-700'
+                      : 'text-zinc-500 group-hover:text-zinc-200'
                 }`}>
                   {isSelected && (
                     <motion.div
                       layoutId="mobile-nav-active"
-                      transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                      className={`absolute inset-0 rounded-xl ${
-                        theme === 'light' ? 'bg-indigo-50' : 'bg-indigo-500/20'
+                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                      className={`absolute inset-0 rounded-lg ${
+                        theme === 'light' ? 'bg-zinc-100' : 'bg-white/[0.09]'
                       }`}
                     />
                   )}
-                  <Icon className={`w-5 h-5 relative z-10 ${tab.id === 'cobrancas' && !isSelected ? 'text-amber-500' : ''}`} />
+                  <Icon className="w-[19px] h-[19px] relative z-10" strokeWidth={isSelected ? 2 : 1.75} />
                   {tab.id === 'cobrancas' && pendingCobrancasCount > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 z-20 min-w-[15px] h-3.5 px-1 rounded-full text-[8.5px] font-black bg-amber-500 text-slate-950 flex items-center justify-center font-mono tabular-nums leading-none shadow-xs ring-1 ring-white dark:ring-slate-950">
+                    <span className="absolute -top-0.5 -right-0.5 z-20 min-w-[15px] h-3.5 px-1 rounded-full text-[8.5px] font-semibold bg-amber-500 text-zinc-950 flex items-center justify-center font-mono tabular-nums leading-none">
                       {pendingCobrancasCount > 9 ? '9+' : pendingCobrancasCount}
                     </span>
                   )}
                 </div>
-                <span className={`text-[8.5px] xs:text-[9px] font-black tracking-tight mt-0.5 transition-colors truncate max-w-full ${
-                  isSelected 
-                    ? theme === 'light' ? 'text-indigo-600 font-extrabold' : 'text-indigo-300 font-extrabold'
-                    : theme === 'light' ? 'text-slate-500 font-semibold' : 'text-slate-400 font-semibold'
+                <span className={`text-[9px] tracking-tight mt-0.5 transition-colors truncate max-w-full ${
+                  isSelected
+                    ? theme === 'light' ? 'text-zinc-950 font-semibold' : 'text-white font-semibold'
+                    : theme === 'light' ? 'text-zinc-500 font-medium' : 'text-zinc-500 font-medium'
                 }`}>
                   {tab.val}
                 </span>
@@ -9560,7 +9550,7 @@ function MainApp() {
           <motion.div
             initial={{ scale: 0.95, y: 20 }}
             animate={{ scale: 1, y: 0 }}
-            className="bg-[#0f1524] border border-emerald-500/20 w-full max-w-md rounded-3xl p-5 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-4 text-left max-h-[90vh] overflow-y-auto"
+            className="bg-[#111114] border border-white/[0.1] w-full max-w-md rounded-2xl p-5 sm:p-6 shadow-2xl relative z-50 flex flex-col space-y-4 text-left max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5">
@@ -9784,35 +9774,32 @@ function MainApp() {
                 : 'bg-gradient-to-b from-slate-900 to-[#0e1627] border-emerald-500/20 text-white shadow-emerald-500/10'
             }`}
           >
-            {/* Animated Celebration Icon */}
-            <div className="relative mx-auto w-20 h-20 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-3xl shadow-lg shadow-emerald-500/15 animate-bounce">
-              🏆
-              <span className="absolute -top-1 -right-1 text-base">✨</span>
-              <span className="absolute -bottom-1 -left-1 text-base">🎉</span>
+            <div className="relative mx-auto w-14 h-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500">
+              <CheckCircle className="w-7 h-7" strokeWidth={1.75} />
             </div>
 
             <div className="space-y-3">
-              <span className="text-[10px] text-emerald-400 font-extrabold uppercase tracking-widest bg-emerald-500/10 border border-emerald-400/25 px-3 py-1 rounded-full inline-flex items-center gap-1.5 justify-center">
-                🎉 Objetivo Concluído!
+              <span className="text-[11px] text-emerald-500 font-medium bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-md inline-block">
+                Objetivo concluído
               </span>
-              <h2 className={`font-display font-black text-xl leading-tight ${theme === 'light' ? 'text-slate-900' : 'text-white'}`}>
-                Parabéns pela competência por ter pago todo parcelamento!
+              <h2 className={`font-display font-semibold text-xl leading-tight ${theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'}`}>
+                Parcelamento quitado com sucesso
               </h2>
-              <div className={`p-4 rounded-2xl text-left border ${
-                theme === 'light' ? 'bg-slate-50 border-slate-100' : 'bg-slate-950/40 border-white/5'
+              <div className={`p-4 rounded-xl text-left border ${
+                theme === 'light' ? 'bg-zinc-50 border-zinc-200' : 'bg-[#0c0c0f] border-white/[0.08]'
               }`}>
-                <div className="text-[11px] text-slate-500 uppercase font-black tracking-wider">Lançamento quitado:</div>
-                <div className={`text-base font-bold mt-0.5 truncate ${theme === 'light' ? 'text-slate-800' : 'text-white'}`}>
+                <div className="text-[11px] text-zinc-500 font-medium">Lançamento quitado</div>
+                <div className={`text-base font-semibold mt-0.5 truncate ${theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'}`}>
                   {celebratedTx?.name || 'Gasto Parcelado'}
                 </div>
                 {celebratedTx?.amount && (
-                  <div className="text-xs text-slate-400 mt-1">
-                    Valor total original: <strong className="font-semibold text-emerald-400">{formatCurrency(celebratedTx.amount)}</strong>
+                  <div className="text-xs text-zinc-400 mt-1 tabular-nums">
+                    Valor total original: <strong className="font-semibold text-emerald-500">{formatCurrency(celebratedTx.amount)}</strong>
                   </div>
                 )}
               </div>
-              <p className={`text-xs leading-relaxed ${theme === 'light' ? 'text-slate-600' : 'text-slate-400'}`}>
-                Você atingiu a liquidação total desse planejamento financeiro e demonstrou excelente responsabilidade econômica. Cada parcelamento finalizado é um grande passo rumo à sua liberdade e tranquilidade! Continue guiando seus gastos com precisão. 🏆✨
+              <p className={`text-xs leading-relaxed ${theme === 'light' ? 'text-zinc-600' : 'text-zinc-400'}`}>
+                Você concluiu o pagamento integral deste parcelamento.
               </p>
             </div>
 
@@ -9821,9 +9808,9 @@ function MainApp() {
                 setShowCelebrationModal(false);
                 setCelebratedTx(null);
               }}
-              className="w-full py-3.5 bg-gradient-to-r from-emerald-600 to-emerald-500 hover:from-emerald-500 hover:to-emerald-450 text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-all cursor-pointer shadow-lg shadow-emerald-500/15 active:scale-[0.98] border-none"
+              className="w-full py-2.5 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold text-xs rounded-lg transition-colors cursor-pointer border-none"
             >
-              Excelente, obrigado! 🌟
+              Concluir
             </button>
           </motion.div>
         </div>
@@ -9850,16 +9837,16 @@ function MainApp() {
               className={`w-full max-w-md rounded-3xl p-6 shadow-2xl relative z-50 border transition-all ${
                 theme === 'light'
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-100/40'
-                  : 'bg-[#0f1524] border-white/10 text-white shadow-black/50'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100 shadow-black/50'
               }`}
             >
               <div className="flex items-center justify-between pb-4 border-b border-dashed border-white/5">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">💸</span>
-                  <h4 className={`font-display font-extrabold text-sm uppercase tracking-wider ${
-                    theme === 'light' ? 'text-slate-800' : 'text-white'
+                  <CreditCard className="w-4 h-4 text-zinc-400" />
+                  <h4 className={`font-display font-semibold text-sm ${
+                    theme === 'light' ? 'text-zinc-900' : 'text-zinc-100'
                   }`}>
-                    Parcela deste Mês
+                    Parcela deste mês
                   </h4>
                 </div>
                 <button
@@ -10130,7 +10117,7 @@ function MainApp() {
               className={`w-full max-w-lg rounded-3xl p-6 md:p-7 shadow-2xl relative z-50 border transition-all overflow-hidden ${
                 theme === 'light'
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-200/50'
-                  : 'bg-[#0b0f1a] border-white/10 text-white shadow-black/80'
+                  : 'bg-[#0d0d10] border-white/[0.08] text-zinc-100 shadow-black/80'
               }`}
             >
               {/* Background accent decorations */}
@@ -10234,16 +10221,16 @@ function MainApp() {
                 <button
                   type="button"
                   onClick={handleOpenFaqFromUpdateAlert}
-                  className="flex-1 py-3 text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white font-bold text-xs uppercase tracking-wider rounded-2xl transition-all cursor-pointer text-center bg-transparent border border-slate-200 dark:border-white/10"
+                  className="flex-1 py-2.5 text-zinc-600 hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white font-medium text-xs rounded-lg transition-colors cursor-pointer text-center bg-transparent border border-zinc-200 dark:border-white/[0.1]"
                 >
-                  Ver no FAQ 📖
+                  Ver no FAQ
                 </button>
                 <button
                   type="button"
                   onClick={handleDismissUpdateAlert}
-                  className="flex-1 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-xs uppercase tracking-wider rounded-2xl transition-all cursor-pointer shadow-lg shadow-emerald-500/20 text-center border-none"
+                  className="flex-1 py-2.5 bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold text-xs rounded-lg transition-colors cursor-pointer text-center border-none"
                 >
-                  Entendi, Começar Agora 🚀
+                  Entendi
                 </button>
               </div>
             </motion.div>
@@ -10269,7 +10256,7 @@ function MainApp() {
               className={`w-full max-w-md rounded-3xl p-6 md:p-8 shadow-2xl relative z-50 border transition-all overflow-hidden ${
                 theme === 'light'
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-200/50'
-                  : 'bg-[#0b0f1a] border-white/10 text-white shadow-black/80'
+                  : 'bg-[#0d0d10] border-white/[0.08] text-zinc-100 shadow-black/80'
               }`}
             >
               <div className="absolute -top-16 -right-16 w-32 h-32 bg-indigo-500/10 rounded-full blur-2xl pointer-events-none" />
@@ -10279,9 +10266,9 @@ function MainApp() {
                   <Sparkles className="w-6 h-6 text-indigo-400" />
                 </div>
                 
-                <div className="space-y-1.5">
-                  <h3 className="font-display font-black text-xl tracking-tight">
-                    Como deseja ser chamado? ✨
+                <div className="space-y-1">
+                  <h3 className="font-display font-semibold text-lg tracking-tight">
+                    Como deseja ser chamado?
                   </h3>
                   <p className={`text-xs leading-relaxed font-light ${
                     theme === 'light' ? 'text-slate-600' : 'text-slate-400'
@@ -10401,15 +10388,10 @@ function MainApp() {
             onClick={() => setIsRecentItemsOpen(true)}
             className={`group fixed bottom-[136px] right-6 z-45 w-11 h-11 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer border ${
               theme === 'light'
-                ? 'bg-indigo-600 border-indigo-700 text-white shadow-indigo-600/35 hover:bg-indigo-500 hover:border-indigo-600'
-                : 'bg-[#0f1524]/95 border-indigo-500/40 text-indigo-400 shadow-indigo-500/20 hover:border-indigo-400 hover:text-indigo-300 hover:bg-indigo-950/40 backdrop-blur-md'
+                ? 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50 hover:text-zinc-950 shadow-black/10'
+                : 'bg-[#111114]/95 border-white/[0.12] text-zinc-300 hover:text-white hover:bg-[#18181b] backdrop-blur-md shadow-black/50'
             }`}
             title={t('ultimosLancamentos', 'Últimos Lançamentos')}
-            style={{
-              boxShadow: theme === 'light' 
-                ? "0 8px 22px -4px rgba(79, 70, 229, 0.45)"
-                : "0 8px 24px -4px rgba(99, 102, 241, 0.35)"
-            }}
           >
             <div className="relative">
               <Clock className="w-5.5 h-5.5 shrink-0 stroke-[2.2]" />
@@ -10446,7 +10428,7 @@ function MainApp() {
               className={`w-full max-w-lg rounded-3xl p-6 shadow-2xl relative z-50 flex flex-col max-h-[85vh] border transition-all ${
                 theme === 'light'
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-200/50'
-                  : 'bg-[#0b0f1a] border-white/10 text-white shadow-black/80'
+                  : 'bg-[#0d0d10] border-white/[0.08] text-zinc-100 shadow-black/80'
               }`}
             >
               {/* Header */}
@@ -10797,8 +10779,8 @@ class AppErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full bg-[#070a13] text-slate-100 flex items-center justify-center p-6">
-          <div className="max-w-md w-full rounded-3xl bg-[#0b0f1a] border border-white/10 p-7 text-center space-y-4 shadow-2xl">
+        <div className="min-h-screen w-full bg-[#09090b] text-zinc-100 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl bg-[#111114] border border-white/[0.08] p-7 text-center space-y-4 shadow-2xl">
             <div className="w-12 h-12 mx-auto rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
               <AlertTriangle className="w-6 h-6" />
             </div>

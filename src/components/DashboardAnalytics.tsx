@@ -1035,8 +1035,8 @@ export default function DashboardAnalytics({
                 <span className="text-[10px] font-black uppercase text-indigo-400 tracking-widest block mb-1">
                   {t('sejaMuitoBemVindo', 'Seja muito bem-vindo ao FinançasPro Premium')}
                 </span>
-                <h2 className="font-display font-black text-2xl tracking-tight leading-none mb-2">
-                  {t('prontoEstruturarVida', 'Pronto para estruturar sua vida financeira?')} 🚀
+                <h2 className="font-display font-semibold text-xl tracking-tight leading-snug mb-2">
+                  {t('prontoEstruturarVida', 'Pronto para estruturar sua vida financeira?')}
                 </h2>
                 <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'} leading-relaxed font-light`}>
                   {t('descPainelPrimeiroAcesso', 'Seu painel de análise avançada e inteligência está esperando seu primeiro lançamento. Como este é o seu primeiro acesso e não há transações cadastradas ainda, siga o guia passo a passo abaixo para desbloquear suas métricas em poucos segundos:')}
@@ -1553,24 +1553,24 @@ export default function DashboardAnalytics({
                       transactions.length === 0 ? (
                         <span><strong>{t('prontoComecar', 'Pronto para começar')}:</strong> {t('adicioneContasGanhos', 'Adicione suas contas e ganhos para ver como está seu planejamento financeiro de')} {formatMonthKey(currentMonthKey)}.</span>
                       ) : leftover > 0 ? (
-                        <span>💎 <strong>{t('excelenteResultado', 'Excelente resultado!')}</strong> {t('sobrouText', 'Sobrou')} <strong>{fmt(leftover)}</strong> {t('livreBolsoText', 'livre no seu bolso após o pagamento das despesas planejadas para este mês. Você fez um ótimo controle do dinheiro em')} {formatMonthKey(currentMonthKey)}! {t('esseSaldoExcelente', 'Esse saldo é excelente para poupar ou realizar metas.')}</span>
+                        <span><strong>{t('excelenteResultado', 'Excelente resultado!')}</strong> {t('sobrouText', 'Sobrou')} <strong>{fmt(leftover)}</strong> {t('livreBolsoText', 'livre no seu bolso após o pagamento das despesas planejadas para este mês. Você fez um ótimo controle do dinheiro em')} {formatMonthKey(currentMonthKey)}! {t('esseSaldoExcelente', 'Esse saldo é excelente para poupar ou realizar metas.')}</span>
                       ) : leftover < 0 ? (
-                        <span>🚨 <strong>{t('atencaoGastoAlto', 'Atenção (Gasto um pouco alto):')}</strong> {t('superaramDinheiro', 'Seus gastos e contas superaram o dinheiro disponível deste mês em')} <strong>{fmt(Math.abs(leftover))}</strong>. {t('recomendamosPriorizar', 'No momento, você gastou mais do que ganhou. Recomendamos priorizar contas básicas e evitar compras extras até equilibrar o saldo.')}</span>
+                        <span><strong>{t('atencaoGastoAlto', 'Atenção (Gasto elevado):')}</strong> {t('superaramDinheiro', 'Seus gastos e contas superaram o dinheiro disponível deste mês em')} <strong>{fmt(Math.abs(leftover))}</strong>. {t('recomendamosPriorizar', 'No momento, você gastou mais do que ganhou. Recomendamos priorizar contas básicas e evitar compras extras até equilibrar o saldo.')}</span>
                       ) : (
-                        <span>⚠️ <strong>{t('saldoLimitePerfeito', 'Saldo no limite perfeito:')}</strong> {t('voceFechouMes', 'Você fechou o mês de')} {formatMonthKey(currentMonthKey)} {t('equilibradoEm', 'equilibrado em')} <strong>R$ 0,00</strong>. {t('naoHaSaldoNegativo', 'Não há saldo negativo, mas também não sobrou nenhuma quantia livre para poupar. Tente controlar pequenas despesas extras para fazer sobrar dinheiro no próximo mês.')}</span>
+                        <span><strong>{t('saldoLimitePerfeito', 'Saldo no limite:')}</strong> {t('voceFechouMes', 'Você fechou o mês de')} {formatMonthKey(currentMonthKey)} {t('equilibradoEm', 'equilibrado em')} <strong>R$ 0,00</strong>. {t('naoHaSaldoNegativo', 'Não há saldo negativo, mas também não sobrou nenhuma quantia livre para poupar. Tente controlar pequenas despesas extras para fazer sobrar dinheiro no próximo mês.')}</span>
                       )
                     ) : (
                       // Historical Long-Term Advice / Planejamento Geral
                       allTransactions.length === 0 ? (
                         <span><strong>{t('semHistoricoSuficiente', 'Sem histórico suficiente:')}</strong> {t('cadastreContasDia', 'Cadastre as contas do seu dia a dia e logo você verá dicas de evolução detalhadas aqui.')}</span>
                       ) : pastUnreconciledTx.length > 0 ? (
-                        <span>🔴 <strong>{t('lembreteContasPendentes', 'Lembrete de contas pendentes:')}</strong> {t('encontramosContasAnteriores', 'Encontramos')} <strong>{pastUnreconciledTx.length} {pastUnreconciledTx.length === 1 ? t('contaMesesAnteriores', 'conta de meses anteriores') : t('contasMesesAnteriores', 'conta(s) de meses anteriores')}</strong> {t('aindaNaoPagas', 'que ainda não foram marcadas como pagas. Para manter seu controle em ordem, mude para os meses passados no topo da tela e registre a quitação delas se já tiver pago.')}</span>
+                        <span><strong>{t('lembreteContasPendentes', 'Lembrete de contas pendentes:')}</strong> {t('encontramosContasAnteriores', 'Encontramos')} <strong>{pastUnreconciledTx.length} {pastUnreconciledTx.length === 1 ? t('contaMesesAnteriores', 'conta de meses anteriores') : t('contasMesesAnteriores', 'conta(s) de meses anteriores')}</strong> {t('aindaNaoPagas', 'que ainda não foram marcadas como pagas. Para manter seu controle em ordem, mude para os meses passados no topo da tela e registre a quitação delas se já tiver pago.')}</span>
                       ) : installmentRatio > 40 ? (
-                        <span>⚠️ <strong>{t('cuidadoPesoParcelas', 'Cuidado com o peso de parcelas:')}</strong> {t('parcelamentosComprometem', 'Seus parcelamentos no cartão comprometem')} <strong>{Math.round(installmentRatio)}%</strong> {t('historicoFinanceiroText', 'do seu histórico financeiro')} ({fmt(totalParcelasAll)}). {t('eviteNovosParcelamentos', 'Muitas compras parceladas prendem sua renda futura. Evite novos parcelamentos até aliviar essa porcentagem!')}</span>
+                        <span><strong>{t('cuidadoPesoParcelas', 'Cuidado com o peso de parcelas:')}</strong> {t('parcelamentosComprometem', 'Seus parcelamentos no cartão comprometem')} <strong>{Math.round(installmentRatio)}%</strong> {t('historicoFinanceiroText', 'do seu histórico financeiro')} ({fmt(totalParcelasAll)}). {t('eviteNovosParcelamentos', 'Muitas compras parceladas prendem sua renda futura. Evite novos parcelamentos até aliviar essa porcentagem!')}</span>
                       ) : globalHealthScore >= 75 ? (
-                        <span>💎 <strong>{t('organizacaoBrilhante', 'Organização brilhante!')}</strong> {t('faturasAntigasPagas', 'Suas faturas antigas estão pagas, você não tem nenhuma pendência pendente e seus parcelamentos comprometem apenas')} <strong>{Math.round(installmentRatio)}%</strong> {t('doSeuOrcamento', 'do seu orçamento — uma margem perfeitamente saudável de segurança!')}</span>
+                        <span><strong>{t('organizacaoBrilhante', 'Organização saudável:')}</strong> {t('faturasAntigasPagas', 'Suas faturas antigas estão pagas, você não tem nenhuma pendência e seus parcelamentos comprometem apenas')} <strong>{Math.round(installmentRatio)}%</strong> {t('doSeuOrcamento', 'do seu orçamento — uma margem saudável de segurança.')}</span>
                       ) : (
-                        <span>📈 <strong>{t('rumoAoEquilibrio', 'Rumo ao equilíbrio!:')}</strong> {t('nivelGeralControle', 'O seu nível geral de controle está em')} <strong>{globalHealthScore} {t('pontos', 'pontos')}</strong>. {t('concentreseSobra', 'Concentre-se em fazer sobrar um dinheirinho mês a mês para subir sua nota.')}</span>
+                        <span><strong>{t('rumoAoEquilibrio', 'Rumo ao equilíbrio:')}</strong> {t('nivelGeralControle', 'O seu nível geral de controle está em')} <strong>{globalHealthScore} {t('pontos', 'pontos')}</strong>. {t('concentreseSobra', 'Concentre-se em fazer sobrar um dinheirinho mês a mês para subir sua nota.')}</span>
                       )
                     )}
                   </p>
@@ -1596,30 +1596,27 @@ export default function DashboardAnalytics({
         whileHover={{ scale: 1.01 }}
         whileTap={{ scale: 0.99 }}
         onClick={() => setShowIntelligentAlertsModal(true)}
-        className={`w-full text-left p-6 rounded-3xl border transition-all duration-300 relative overflow-hidden group shadow-lg cursor-pointer ${
-          isLight 
-            ? 'bg-white hover:bg-slate-50 border-slate-200/80 shadow-slate-100/35 hover:shadow-slate-250/50 text-slate-800' 
-            : 'bg-gradient-to-br from-[#0a0f1d] to-[#060a15] hover:to-[#080d1d] border-white/5 shadow-black/25 text-slate-100'
+        className={`w-full text-left p-5 rounded-2xl border transition-colors duration-150 relative overflow-hidden group cursor-pointer ${
+          isLight
+            ? 'bg-white hover:bg-zinc-50 border-zinc-200 text-zinc-900 shadow-[0_1px_2px_rgba(9,9,11,0.04)]'
+            : 'bg-[#111114] hover:bg-[#151519] border-white/[0.08] text-zinc-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]'
         }`}
       >
-        {/* Animated sheen effect */}
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-500/40 to-transparent" />
-        
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 relative z-10">
-          <div className="flex items-start gap-4">
-            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border ${
-              isLight 
-                ? 'bg-indigo-50 border-indigo-150 text-indigo-600' 
-                : 'bg-indigo-500/10 border-indigo-500/20 text-indigo-400 glow-indigo'
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+          <div className="flex items-start gap-3.5">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              isLight
+                ? 'bg-zinc-50 border-zinc-200 text-zinc-700'
+                : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'
             }`}>
-              <ShieldAlert className="w-6 h-6" />
+              <ShieldAlert className="w-5 h-5" strokeWidth={1.75} />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full ${
-                  isLight ? 'bg-indigo-50 text-indigo-700' : 'bg-indigo-500/15 text-indigo-400'
+                <span className={`text-[11px] font-medium px-2 py-0.5 rounded-md ${
+                  isLight ? 'bg-zinc-100 text-zinc-700' : 'bg-white/[0.06] text-zinc-300'
                 }`}>
-                  🧠 {t('diagnosticoExclusivo', 'Diagnóstico Exclusivo')}
+                  {t('diagnosticoExclusivo', 'Diagnóstico')}
                 </span>
                 {uniqueSystemAlerts.length > 0 && (
                   <span className={`text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full ${
@@ -1738,15 +1735,15 @@ export default function DashboardAnalytics({
 
                 {/* 2. List of Deduplicated Alerts */}
                 <div className="space-y-2">
-                  <h5 className={`text-[10px] font-black uppercase tracking-widest ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    ⚠️ {t('alertasCaixaFaturas', 'Alertas de Caixa & Faturas')}
+                  <h5 className={`text-[11px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                    {t('alertasCaixaFaturas', 'Alertas de Caixa & Faturas')}
                   </h5>
                   {uniqueSystemAlerts.length === 0 ? (
-                    <div className={`p-4 rounded-2xl border text-center ${
-                      isLight ? 'bg-emerald-50 border-emerald-100 text-emerald-800' : 'bg-emerald-500/5 border-emerald-500/15 text-emerald-400'
+                    <div className={`p-4 rounded-xl border text-center ${
+                      isLight ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-emerald-500/[0.06] border-emerald-500/20 text-emerald-400'
                     }`}>
-                      <p className="text-xs font-bold uppercase tracking-wider">🎉 {t('saudeExcelente', 'Saúde financeira está excelente!')}</p>
-                      <p className="text-[10.5px] text-slate-400 mt-1">{t('nenhumDesvioDetectado', 'Nenhum desvio foi detectado no balanceamento das suas despesas.')}</p>
+                      <p className="text-xs font-semibold">{t('saudeExcelente', 'Saúde financeira está equilibrada')}</p>
+                      <p className="text-[11px] text-zinc-400 mt-1">{t('nenhumDesvioDetectado', 'Nenhum desvio foi detectado no balanceamento das suas despesas.')}</p>
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -2452,8 +2449,8 @@ export default function DashboardAnalytics({
                 <span className={`text-[11px] font-bold uppercase tracking-wider ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                   Selecione uma categoria para abrir o detalhamento de gastos em tela cheia:
                 </span>
-                <span className="text-[10px] text-emerald-500 font-bold hidden sm:inline">
-                  ✨ Clique em qualquer categoria
+                <span className="text-[11px] text-zinc-500 font-medium hidden sm:inline">
+                  Clique em uma categoria para detalhar
                 </span>
               </div>
 

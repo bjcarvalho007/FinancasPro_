@@ -490,13 +490,13 @@ export default function CobrancasWorkspace({
   return (
     <div
       className={`fixed inset-0 z-[55] flex flex-col overflow-hidden transition-colors ${
-        isLight ? 'bg-[#f4f7fa] text-slate-900' : 'bg-[#070a13] text-slate-100'
+        isLight ? 'bg-[#f7f7f8] text-zinc-900' : 'bg-[#09090b] text-zinc-100'
       }`}
     >
       {/* Top Full-Screen Bar */}
       <header
         className={`shrink-0 border-b backdrop-blur-xl px-4 sm:px-6 lg:px-8 py-3.5 ${
-          isLight ? 'bg-white/95 border-slate-200' : 'bg-[#0b101d]/95 border-white/10'
+          isLight ? 'bg-white/95 border-zinc-200' : 'bg-[#09090b]/95 border-white/[0.08]'
         }`}
       >
         <div className="max-w-7xl mx-auto space-y-3">
@@ -507,10 +507,10 @@ export default function CobrancasWorkspace({
               onClick={onClose}
               aria-label="Voltar"
               title="Voltar"
-              className={`h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold border transition-colors cursor-pointer shrink-0 ${
+              className={`h-9 sm:h-10 px-3 sm:px-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium border transition-colors cursor-pointer shrink-0 ${
                 isLight
-                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700'
-                  : 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-200'
+                  ? 'bg-zinc-100 hover:bg-zinc-200/80 border-zinc-200 text-zinc-700'
+                  : 'bg-white/[0.04] hover:bg-white/[0.08] border-white/[0.08] text-zinc-200'
               }`}
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -518,11 +518,17 @@ export default function CobrancasWorkspace({
             </button>
 
             <div className="flex items-center justify-center gap-2.5 min-w-0 flex-1 px-1">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-500 shrink-0">
-                <HandCoins className="w-5 h-5" />
+              <div
+                className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                  isLight
+                    ? 'bg-zinc-100 border-zinc-200 text-zinc-700'
+                    : 'bg-white/[0.04] border-white/[0.08] text-zinc-200'
+                }`}
+              >
+                <HandCoins className="w-4 h-4" />
               </div>
               <div className="min-w-0 text-left sm:text-center">
-                <h1 className="font-display font-black text-base sm:text-xl tracking-tight leading-tight text-balance">
+                <h1 className="font-display font-semibold text-base sm:text-lg tracking-[-0.02em] leading-tight text-balance">
                   Cobranças e Valores a Receber
                 </h1>
               </div>
@@ -535,33 +541,33 @@ export default function CobrancasWorkspace({
           {/* Centered Month Filter Bar (All viewports) */}
           <div
             className={`pt-2.5 border-t flex items-center justify-center ${
-              isLight ? 'border-slate-200/80' : 'border-white/10'
+              isLight ? 'border-zinc-200/80' : 'border-white/[0.07]'
             }`}
           >
             <div
-              className={`inline-flex items-center gap-1 h-10 px-1.5 rounded-xl border ${
-                isLight ? 'bg-slate-100 border-slate-200' : 'bg-slate-900/90 border-white/10'
+              className={`inline-flex items-center gap-1 h-9 px-1 rounded-xl border ${
+                isLight ? 'bg-zinc-100/90 border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
               }`}
             >
               <button
                 type="button"
                 onClick={() => onChangeMonth(-1)}
-                className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                  isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
+                className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                  isLight ? 'hover:bg-white text-zinc-600' : 'hover:bg-white/[0.08] text-zinc-300'
                 }`}
                 aria-label="Mês anterior"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-3 text-xs sm:text-sm font-bold capitalize min-w-[140px] sm:min-w-[160px] text-center inline-flex items-center justify-center gap-2 whitespace-nowrap">
-                <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+              <span className="px-3 text-xs sm:text-[13px] font-medium capitalize min-w-[140px] sm:min-w-[160px] text-center inline-flex items-center justify-center gap-2 whitespace-nowrap">
+                <Calendar className={`w-3.5 h-3.5 shrink-0 ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`} />
                 <span>{formatMonthKey(currentMonthKey)}</span>
               </span>
               <button
                 type="button"
                 onClick={() => onChangeMonth(1)}
-                className={`w-8 h-8 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
-                  isLight ? 'hover:bg-white text-slate-600' : 'hover:bg-white/10 text-slate-300'
+                className={`w-7 h-7 rounded-lg flex items-center justify-center cursor-pointer transition-colors ${
+                  isLight ? 'hover:bg-white text-zinc-600' : 'hover:bg-white/[0.08] text-zinc-300'
                 }`}
                 aria-label="Próximo mês"
               >
@@ -579,51 +585,57 @@ export default function CobrancasWorkspace({
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div
               className={`p-4 rounded-2xl border ${
-                isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0d1323] border-white/10'
+                isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
               }`}
             >
-              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-amber-500">
-                <span>Saldo a Receber</span>
-                <Clock className="w-3.5 h-3.5" />
+              <div className={`flex items-center justify-between text-[11px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  <span>Saldo a receber</span>
+                </span>
+                <Clock className="w-3.5 h-3.5 text-zinc-500" />
               </div>
-              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-amber-400 mt-1.5">
+              <div className={`text-xl sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums mt-2 ${isLight ? 'text-zinc-950' : 'text-zinc-50'}`}>
                 {formatCurrency(kpis.totalRemaining)}
               </div>
-              <div className={`text-[11px] mt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              <div className={`text-[11px] mt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
                 {kpis.openCount} {kpis.openCount === 1 ? 'cobrança em aberto' : 'cobranças em aberto'}
               </div>
             </div>
 
             <div
               className={`p-4 rounded-2xl border ${
-                isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0d1323] border-white/10'
+                isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
               }`}
             >
-              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-emerald-500">
-                <span className="truncate">Recebido em {formatMonthKey(currentMonthKey)}</span>
-                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <div className={`flex items-center justify-between text-[11px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                <span className="truncate inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <span className="truncate">Recebido ({formatMonthKey(currentMonthKey)})</span>
+                </span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
               </div>
-              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-emerald-400 mt-1.5">
+              <div className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums text-emerald-500 mt-2">
                 +{formatCurrency(kpis.receivedInMonth)}
               </div>
-              <div className="text-[11px] text-emerald-500/80 mt-1 font-medium">
+              <div className={`text-[11px] mt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
                 Somado na renda deste mês
               </div>
             </div>
 
             <div
               className={`p-4 rounded-2xl border ${
-                isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0d1323] border-white/10'
+                isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
               }`}
             >
-              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-indigo-400">
-                <span>Total Já Quitado</span>
-                <Coins className="w-3.5 h-3.5" />
+              <div className={`flex items-center justify-between text-[11px] font-medium ${isLight ? 'text-zinc-500' : 'text-zinc-400'}`}>
+                <span>Total já quitado</span>
+                <Coins className="w-3.5 h-3.5 text-zinc-500" />
               </div>
-              <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-indigo-400 mt-1.5">
+              <div className={`text-xl sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums mt-2 ${isLight ? 'text-zinc-950' : 'text-zinc-100'}`}>
                 {formatCurrency(kpis.totalReceivedAllTime)}
               </div>
-              <div className={`text-[11px] mt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              <div className={`text-[11px] mt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
                 {kpis.recoveryPct}% do total cadastrado recuperado
               </div>
             </div>
@@ -632,29 +644,29 @@ export default function CobrancasWorkspace({
               className={`p-4 rounded-2xl border ${
                 kpis.overdueCount > 0
                   ? isLight
-                    ? 'bg-rose-50/80 border-rose-200 shadow-xs'
-                    : 'bg-rose-950/20 border-rose-500/25'
+                    ? 'bg-rose-50/60 border-rose-200'
+                    : 'bg-[#141013] border-rose-500/25'
                   : isLight
-                  ? 'bg-white border-slate-200 shadow-xs'
-                  : 'bg-[#0d1323] border-white/10'
+                  ? 'bg-white border-zinc-200'
+                  : 'bg-[#111114] border-white/[0.08]'
               }`}
             >
               <div
-                className={`flex items-center justify-between text-[10px] font-black uppercase tracking-wider ${
-                  kpis.overdueCount > 0 ? 'text-rose-500' : isLight ? 'text-slate-500' : 'text-slate-400'
+                className={`flex items-center justify-between text-[11px] font-medium ${
+                  kpis.overdueCount > 0 ? 'text-rose-500' : isLight ? 'text-zinc-500' : 'text-zinc-400'
                 }`}
               >
                 <span>Vencidas / Atenção</span>
                 <AlertTriangle className="w-3.5 h-3.5" />
               </div>
               <div
-                className={`text-xl sm:text-2xl font-black font-mono tabular-nums mt-1.5 ${
-                  kpis.overdueCount > 0 ? 'text-rose-500' : isLight ? 'text-slate-700' : 'text-slate-300'
+                className={`text-xl sm:text-2xl font-semibold tracking-[-0.02em] tabular-nums mt-2 ${
+                  kpis.overdueCount > 0 ? 'text-rose-500' : isLight ? 'text-zinc-900' : 'text-zinc-200'
                 }`}
               >
                 {formatCurrency(kpis.overdueTotal)}
               </div>
-              <div className={`text-[11px] mt-1 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
+              <div className={`text-[11px] mt-1 ${isLight ? 'text-zinc-500' : 'text-zinc-500'}`}>
                 {kpis.overdueCount === 0
                   ? 'Nenhuma parcela vencida'
                   : `${kpis.overdueCount} ${kpis.overdueCount === 1 ? 'cobrança vencida' : 'cobranças vencidas'}`}
@@ -665,15 +677,15 @@ export default function CobrancasWorkspace({
           {/* Filter, Scope, Sort & Search Toolbar */}
           <div
             className={`p-3 sm:p-3.5 rounded-2xl border flex flex-col xl:flex-row xl:items-center justify-between gap-3 ${
-              isLight ? 'bg-white border-slate-200 shadow-xs' : 'bg-[#0d1323] border-white/10'
+              isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
             }`}
           >
             {/* Left: Period Scope & Status Filters */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 min-w-0">
               {/* Period Scope */}
               <div
-                className={`p-1 rounded-xl inline-flex items-center gap-1 self-start shrink-0 ${
-                  isLight ? 'bg-slate-100' : 'bg-slate-950/80'
+                className={`p-1 rounded-xl inline-flex items-center gap-1 self-start shrink-0 border ${
+                  isLight ? 'bg-zinc-100 border-zinc-200' : 'bg-[#09090b] border-white/[0.06]'
                 }`}
               >
                 <button
@@ -793,14 +805,18 @@ export default function CobrancasWorkspace({
           {/* Cobranças Cards Grid */}
           {filteredCobrancas.length === 0 ? (
             <div
-              className={`p-10 sm:p-14 rounded-3xl border text-center space-y-3 ${
-                isLight ? 'bg-white border-slate-200' : 'bg-[#0d1323] border-white/10'
+              className={`p-10 sm:p-14 rounded-2xl border text-center space-y-3 ${
+                isLight ? 'bg-white border-zinc-200' : 'bg-[#111114] border-white/[0.08]'
               }`}
             >
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/15 text-amber-500 flex items-center justify-center mx-auto">
-                <Users className="w-6 h-6" />
+              <div
+                className={`w-11 h-11 rounded-xl border flex items-center justify-center mx-auto ${
+                  isLight ? 'bg-zinc-100 border-zinc-200 text-zinc-700' : 'bg-white/[0.04] border-white/[0.08] text-zinc-300'
+                }`}
+              >
+                <Users className="w-5 h-5" />
               </div>
-              <div className="font-display font-bold text-base">
+              <div className="font-display font-semibold text-base tracking-[-0.01em]">
                 {cobrancasAll.length === 0
                   ? 'Nenhuma cobrança cadastrada ainda'
                   : 'Nenhuma cobrança encontrada com este filtro'}
@@ -831,9 +847,13 @@ export default function CobrancasWorkspace({
                 <button
                   type="button"
                   onClick={openCreateModal}
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-md"
+                  className={`font-medium px-4 py-2 rounded-xl text-xs flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    isLight
+                      ? 'bg-zinc-900 hover:bg-zinc-800 text-white'
+                      : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950'
+                  }`}
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-3.5 h-3.5" />
                   <span>Nova Cobrança</span>
                 </button>
               </div>
@@ -865,14 +885,14 @@ export default function CobrancasWorkspace({
                       m.isQuitado
                         ? isLight
                           ? 'bg-emerald-50/40 border-emerald-200'
-                          : 'bg-[#0b171b] border-emerald-500/25'
+                          : 'bg-[#0d1312] border-emerald-500/20'
                         : m.isOverdue
                         ? isLight
-                          ? 'bg-white border-rose-300 shadow-xs'
-                          : 'bg-[#12101c] border-rose-500/35'
+                          ? 'bg-white border-rose-300'
+                          : 'bg-[#141013] border-rose-500/30'
                         : isLight
-                        ? 'bg-white border-slate-200 shadow-xs'
-                        : 'bg-[#0d1323] border-white/10'
+                        ? 'bg-white border-zinc-200'
+                        : 'bg-[#111114] border-white/[0.08]'
                     }`}
                   >
                     {/* Compact Summary Row (Click to Expand All Details) */}
@@ -2029,9 +2049,13 @@ export default function CobrancasWorkspace({
             exit={{ opacity: 0, scale: 0.9, y: 16 }}
             transition={{ type: 'spring', stiffness: 320, damping: 24 }}
             onClick={openCreateModal}
-            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] h-11 sm:h-12 px-4 sm:px-5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer shadow-[0_12px_28px_rgba(245,158,11,0.35)] border border-amber-300/60 transition-all active:scale-95 whitespace-nowrap shrink-0"
+            className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[60] h-11 sm:h-12 px-4 sm:px-5 rounded-xl font-medium text-xs sm:text-sm flex items-center gap-2 cursor-pointer border shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-all active:scale-95 whitespace-nowrap shrink-0 ${
+              isLight
+                ? 'bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-900'
+                : 'btn-mono-light bg-zinc-100 hover:bg-white text-zinc-950 border-white/20'
+            }`}
           >
-            <Plus className="w-4 h-4 stroke-[2.75] shrink-0" />
+            <Plus className="w-4 h-4 stroke-[2.25] shrink-0" />
             <span>Nova Cobrança</span>
           </motion.button>
         )}

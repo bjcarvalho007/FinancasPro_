@@ -136,7 +136,7 @@ export default function QuickSearchModal({
           className={`relative z-10 w-full max-w-2xl rounded-t-3xl sm:rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[88vh] ${
             isLight
               ? 'bg-white border-slate-200 text-slate-900'
-              : 'bg-[#0f1524] border-white/10 text-slate-100'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100'
           }`}
         >
           {/* Mobile bottom-sheet handle */}

@@ -269,7 +269,7 @@ export default function UserProfileModal({
           className={`relative z-10 w-full max-w-lg max-h-[92vh] flex flex-col rounded-3xl border shadow-2xl overflow-hidden ${
             isLight
               ? 'bg-white border-slate-200 text-slate-900'
-              : 'bg-[#0b101d] border-white/10 text-slate-100'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100'
           }`}
         >
           {/* Header Banner */}

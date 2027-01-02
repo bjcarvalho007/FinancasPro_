@@ -412,7 +412,7 @@ export default function TransactionFormModal({
           className={`${
             isLight
               ? 'bg-white border-slate-200 text-slate-900 shadow-2xl shadow-slate-900/10'
-              : 'bg-[#0f1524] border-white/10 text-white shadow-2xl'
+              : 'bg-[#111114] border-white/[0.08] text-zinc-100 shadow-2xl'
           } border w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 sm:p-6 md:p-8 relative overflow-visible max-h-[92vh] overflow-y-auto z-10`}
         >
           {/* Mobile bottom-sheet handle */}
@@ -1171,7 +1171,7 @@ export default function TransactionFormModal({
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.9, opacity: 0 }}
             className={`p-6 rounded-3xl max-w-xs w-full shadow-2xl space-y-4 text-center relative z-[131] border ${
-              isLight ? 'bg-white border-slate-200 text-slate-900' : 'bg-[#0f1524] border-white/10 text-white'
+              isLight ? 'bg-white border-zinc-200 text-zinc-900' : 'bg-[#111114] border-white/[0.08] text-zinc-100'
             }`}
           >
             <div className={`w-14 h-14 rounded-2xl border flex items-center justify-center mx-auto text-3xl shadow-xs ${

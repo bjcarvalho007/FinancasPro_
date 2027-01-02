@@ -167,7 +167,7 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
           className={`w-11 h-11 rounded-full flex items-center justify-center shadow-lg transition-all cursor-pointer border ${
             theme === 'light'
               ? 'bg-slate-900 border-slate-800 text-white shadow-slate-900/15 hover:bg-slate-800'
-              : 'bg-[#0f1524]/95 border-emerald-500/30 text-emerald-400 shadow-emerald-500/10 hover:border-emerald-400 hover:text-emerald-300 font-bold'
+              : 'bg-[#111114]/95 border-white/[0.12] text-zinc-200 hover:border-white/25 hover:text-white font-medium'
           }`}
           title="FAQ & Como Funciona o FinançasPro"
         >
@@ -199,7 +199,7 @@ export default function OnboardingTutorial({ theme, isOpen, onClose, onOpen, ini
               className={`w-full max-w-xl rounded-3xl p-6 md:p-7 shadow-2xl relative overflow-hidden z-20 border ${
                 theme === 'light'
                   ? 'bg-white border-slate-200 text-slate-900'
-                  : 'bg-[#0f1524] border-white/10 text-white'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100'
               }`}
             >
               {/* Background ambient lighting */}

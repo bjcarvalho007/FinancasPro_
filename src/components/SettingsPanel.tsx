@@ -1240,7 +1240,7 @@ export default function SettingsPanel({
               className={`w-full max-w-sm rounded-3xl p-6 shadow-2xl relative z-10 text-center space-y-5 border transition-all ${
                 currentTheme === 'light' 
                   ? 'bg-white border-slate-200 text-slate-900 shadow-slate-100/30' 
-                  : 'bg-[#0f1524] border-white/10 text-white'
+                  : 'bg-[#111114] border-white/[0.08] text-zinc-100'
               }`}
             >
               <div className={`mx-auto w-12 h-12 rounded-2xl flex items-center justify-center border transition-all ${
